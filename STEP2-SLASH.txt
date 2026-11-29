@@ -200,3 +200,52 @@ NEW SLIDERS IN THE SLASH PANEL (COPY VALUES includes them)
 LOOKING AT IT (debug)
   index.html?demo=clang             swings into a crate (the clang, the stun), then plays on
   index.html?demo=clang&freeze=6    ... and freezes 6 physics frames after the clang
+
+
+STEP 2E: OWNER PLAYTEST FIXES (low junk, reset, simpler panel, one finger release, clearer clang)
+================================================================================================
+
+LOW JUNK NO LONGER BLOCKS THE SWORD
+  - Only junk that reaches the blade stops it. A single tyre lying flat (0.26 m, below the knee) is
+    swung over: no clang, the swing goes on. Stacked tyres, drums (upright or tipped), cars, crates,
+    scrap heaps, containers, fences, bales and poles still clang.
+  - The rule: the prop's collision top against JUNK HEIGHT (new slider, ADVANCED, default 0.45 m =
+    knee height). Junk at least that tall stops the blade even if the blade passes a little over it
+    (the line reads from above). Lower junk only stops a blade that really swings that low (a deep
+    crouch with a very low BLADE HEIGHT).
+
+RESET AND DEFAULTS
+  - Every slider (SLASH and CAMERA) shows its default next to the value: "22.0 m/s (default 22.0)".
+    A changed value turns orange.
+  - Tap a value: that one slider goes back to its default.
+  - RESET (next to COPY VALUES, in both panels): every slider back to its default. Mode, draw style
+    and quality stay as they are.
+
+THE SLASH PANEL, SIMPLER
+  BASIC (always shown), each with a one-line hint under it:
+    SWING SPEED   how fast the blade runs along the line you draw
+    SWING RANGE   size of the dotted ring: how far he can cut without walking
+    RECOVERY      the short wait after a full swing before the next one
+    STUN TIME     how long he is dazed after the blade bounces off junk
+    HIT IMPACT    how hard a cut lands: freeze, camera kick and flash together (new, x1.00)
+    GOO           how much green goo splashes out of a cut robot
+  ADVANCED (tap to open): everything else, also with plain hints and plainer names:
+    LINE LENGTH (was INK), SMOOTH SWING (was SWING EASE), STEP BACK, LUNGE, CROUCH, HOP ON BIG SWINGS
+    (was HOP AT), BLADE ON LINE (was IK STIFFNESS), BODY DELAY (was FOLLOW LAG), BLADE LEAN, BLADE
+    HEIGHT (was TIP HEIGHT), JUNK HEIGHT (new), RING SEE-THROUGH (was RING ALPHA), NORMAL HIT SPEED
+    (was IMPACT REF), DASH SPEED, DRAW SLOW-MO, HIT-STOP, SHAKE, KILL SLOW-MO, KILL SLOW TIME, PART
+    FLING, BODY TWIST, SETTLE, CLOTH LAG, BOUNCE STRENGTH, CLANG HIT-STOP, SPARKS.
+  COPY VALUES still lists every value (new: hit_impact=, clang_height=).
+
+ONE FINGER: DRAW THEN RELEASE TOO
+  - The DRAW, RELEASE / LIVE buttons now work in both modes. Default DRAW THEN RELEASE: time slows
+    while the finger is down, the line shows as a dashed cobalt preview and HINGE waits; when you lift
+    he dashes along it at full speed, cutting what he passes (the line turns solid and is used up as
+    he goes). A tiny wiggle does nothing. LIVE is the old behaviour (he dashes while you draw).
+
+THE CLANG READS BETTER
+  Checked in the web build with a release swing into a car and a drum (index.html?demo=clang&target=car
+  or &target=barrel, &freeze=N to freeze after the clang, &repeat=1 to watch it again every 2 s).
+  Made clearer: a bigger, longer warm flash at the contact, more and bigger sparks, a longer clang
+  freeze (90 ms), a farther blade rebound (0.8 m), a bigger stagger back (0.32 m) and a stronger
+  camera kick (0.28). Stun stays 0.3 s.

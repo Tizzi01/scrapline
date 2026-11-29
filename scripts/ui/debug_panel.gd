@@ -3,6 +3,8 @@ extends Control
 ## The CAMERA debug panel: a toggle button (top right) opens live sliders for pitch, distance, FOV.
 ## And follow smoothing, the outline width (LINE WIDTH), shadow softness, sun height, three presets, the OUTLINE ON / OFF switch, an FPS / draw-call readout,.
 ## And a "Copy values" box the owner can send us.
+## Every slider (CAMERA and SLASH) shows its value and its default ("22.0 m/s (default 22.0)");.
+## Tapping that value puts the one slider back to its default, RESET puts them all back.
 
 var rig: CamRig
 var toggle: Button
@@ -12,7 +14,9 @@ var copy_note: Label
 var fps_label: Label
 var outline_btn: Button
 var sliders := {}        ## Key to FSlider.
-var values := {}         ## Key to Label.
+var values := {}         ## Key to Button (the value; tap = back to the default).
+var cam_defaults := {}   ## Key to the value at start (RESET).
+var reset_btn: Button
 var preset_buttons := {} ## Name to Button.
 var last_copy := ""
 var _fps_t := 0.0
@@ -25,7 +29,12 @@ var stick: FloatStick
 var slash_toggle: Button
 var slash_panel: PanelContainer
 var slash_sliders := {}   ## Key to FSlider.
-var slash_values := {}    ## Key to Label.
+var slash_values := {}    ## Key to Button (the value; tap = back to the default).
+var slash_rows := {}      ## Key to the row (VBox: name and value, slider, hint).
+var slash_reset_btn: Button
+var advanced_btn: Button
+var advanced_box: VBoxContainer
+var advanced_open := false
 var mode_buttons := {}    ## 0 / 1 to Button.
 var style_buttons := {}   ## 0 DRAW THEN RELEASE / 1 LIVE to Button.
 var quality_buttons := {} ## -1 AUTO / 0 LOW / 1 MED / 2 HIGH -> Button
@@ -89,13 +98,15 @@ func setup(r: CamRig) -> void:
 	fps_label.add_theme_color_override("font_color", UIStyle.MUTED)
 	v.add_child(fps_label)
 	for row in ROWS:
+		cam_defaults[row[0]] = _value(row[0])
+	for row in ROWS:
 		var h := HBoxContainer.new()
 		h.add_theme_constant_override("separation", 10)
 		var l := Label.new()
 		l.text = row[1]
-		l.custom_minimum_size = Vector2(210, 0)
+		l.custom_minimum_size = Vector2(200, 0)
 		l.add_theme_font_override("font", UIStyle.bold(1))
-		l.add_theme_font_size_override("font_size", 30)
+		l.add_theme_font_size_override("font_size", 28)
 		h.add_child(l)
 		var s := FSlider.new()
 		s.name = "Slider_" + String(row[0])
@@ -105,10 +116,8 @@ func setup(r: CamRig) -> void:
 		var key: String = row[0]
 		s.changed.connect(func(val: float) -> void: _on_slider(key, val))
 		h.add_child(s)
-		var vl := Label.new()
-		vl.custom_minimum_size = Vector2(150, 0)
-		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		vl.add_theme_font_size_override("font_size", 30)
+		var vl := _value_button(func() -> void: reset_cam_slider(key))
+		vl.custom_minimum_size = Vector2(310, 0)
 		h.add_child(vl)
 		v.add_child(h)
 		sliders[key] = s
@@ -141,6 +150,14 @@ func setup(r: CamRig) -> void:
 	cb.custom_minimum_size = Vector2(0, 112)
 	cb.pressed.connect(_on_copy)
 	oh.add_child(cb)
+	reset_btn = Button.new()
+	reset_btn.name = "CamReset"
+	reset_btn.text = "RESET"
+	reset_btn.focus_mode = Control.FOCUS_NONE
+	reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reset_btn.custom_minimum_size = Vector2(0, 112)
+	reset_btn.pressed.connect(reset_camera)
+	oh.add_child(reset_btn)
 	v.add_child(oh)
 	copy_box = TextEdit.new()
 	copy_box.name = "CopyBox"
@@ -153,7 +170,7 @@ func setup(r: CamRig) -> void:
 	copy_note.add_theme_font_size_override("font_size", 26)
 	copy_note.add_theme_color_override("font_color", UIStyle.MUTED)
 	copy_note.autowrap_mode = TextServer.AUTOWRAP_WORD
-	copy_note.text = "Tap COPY VALUES, then paste the line to us."
+	copy_note.text = "Tap COPY VALUES, then paste the line to us. Tap a value to put that slider back to its default; RESET puts them all back."
 	v.add_child(copy_note)
 	panel.visible = false
 	sync()
@@ -235,7 +252,7 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	v.add_child(mh)
 	var sh := HBoxContainer.new()
 	sh.add_theme_constant_override("separation", 12)
-	for m in [[0, "DRAW, RELEASE"], [1, "LIVE"]]:
+	for m in [[0, "DRAW, RELEASE"], [1, "LIVE"]]:   # Both modes: A swings, B dashes.
 		var b := Button.new()
 		b.text = m[1]
 		b.toggle_mode = true
@@ -282,40 +299,157 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	cb.custom_minimum_size = Vector2(0, 104)
 	cb.pressed.connect(_on_slash_copy)
 	bh.add_child(cb)
+	slash_reset_btn = Button.new()
+	slash_reset_btn.name = "SlashReset"
+	slash_reset_btn.text = "RESET"
+	slash_reset_btn.focus_mode = Control.FOCUS_NONE
+	slash_reset_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slash_reset_btn.custom_minimum_size = Vector2(0, 104)
+	slash_reset_btn.pressed.connect(reset_slash)
+	bh.add_child(slash_reset_btn)
 	v.add_child(bh)
 	slash_copy_box = TextEdit.new()
 	slash_copy_box.editable = false
 	slash_copy_box.custom_minimum_size = Vector2(0, 150)
 	slash_copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	v.add_child(slash_copy_box)
+	var note := Label.new()
+	note.text = "Tap a value to put that slider back to its default. RESET puts every slider back."
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	note.add_theme_font_size_override("font_size", 24)
+	note.add_theme_color_override("font_color", UIStyle.MUTED)
+	v.add_child(note)
+	v.add_child(_heading("BASIC"))
+	advanced_box = VBoxContainer.new()
+	advanced_box.add_theme_constant_override("separation", 4)
 	for row in SlashSettings.SLIDERS:
-		var h := HBoxContainer.new()
-		h.add_theme_constant_override("separation", 8)
-		var l := Label.new()
-		l.text = row[1]
-		l.custom_minimum_size = Vector2(250, 0)
-		l.add_theme_font_override("font", UIStyle.bold(1))
-		l.add_theme_font_size_override("font_size", 28)
-		h.add_child(l)
-		var sl2 := FSlider.new()
-		sl2.custom_minimum_size = Vector2(0, 74)
-		sl2.name = "Slash_" + String(row[0])
-		sl2.min_v = row[2]
-		sl2.max_v = row[3]
-		sl2.step = row[4]
-		var key: String = row[0]
-		sl2.changed.connect(func(val: float) -> void: _on_slash_slider(key, val))
-		h.add_child(sl2)
-		var vl := Label.new()
-		vl.custom_minimum_size = Vector2(150, 0)
-		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-		vl.add_theme_font_size_override("font_size", 28)
-		h.add_child(vl)
-		v.add_child(h)
-		slash_sliders[key] = sl2
-		slash_values[key] = vl
+		if row[7]:
+			v.add_child(_slash_row(row))
+	advanced_btn = Button.new()
+	advanced_btn.name = "AdvancedToggle"
+	advanced_btn.focus_mode = Control.FOCUS_NONE
+	advanced_btn.custom_minimum_size = Vector2(0, 100)
+	advanced_btn.pressed.connect(func() -> void: set_advanced(not advanced_open))
+	v.add_child(advanced_btn)
+	for row in SlashSettings.SLIDERS:
+		if not row[7]:
+			advanced_box.add_child(_slash_row(row))
+	v.add_child(advanced_box)
+	set_advanced(false)
 	slash_panel.visible = false
 	sync_slash()
+
+
+## One SLASH slider: the name and the value (tap = default) on top, the slider, a plain hint below.
+func _slash_row(row: Array) -> VBoxContainer:
+	var key: String = row[0]
+	var box := VBoxContainer.new()
+	box.name = "Row_" + key
+	box.add_theme_constant_override("separation", 0)
+	var top := HBoxContainer.new()
+	var l := Label.new()
+	l.text = row[1]
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_font_override("font", UIStyle.bold(1))
+	l.add_theme_font_size_override("font_size", 28)
+	top.add_child(l)
+	var vl := _value_button(func() -> void: reset_slash_slider(key))
+	top.add_child(vl)
+	box.add_child(top)
+	var sl2 := FSlider.new()
+	sl2.custom_minimum_size = Vector2(0, 70)
+	sl2.name = "Slash_" + key
+	sl2.min_v = row[2]
+	sl2.max_v = row[3]
+	sl2.step = row[4]
+	sl2.changed.connect(func(val: float) -> void: _on_slash_slider(key, val))
+	box.add_child(sl2)
+	var hint := Label.new()
+	hint.text = String(row[6])
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
+	hint.add_theme_font_size_override("font_size", 24)
+	hint.add_theme_color_override("font_color", UIStyle.MUTED)
+	box.add_child(hint)
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 10)
+	box.add_child(gap)
+	slash_sliders[key] = sl2
+	slash_values[key] = vl
+	slash_rows[key] = box
+	return box
+
+
+func _heading(text: String) -> Label:
+	var h := Label.new()
+	h.text = text
+	h.add_theme_font_override("font", UIStyle.bold(2))
+	h.add_theme_font_size_override("font_size", 30)
+	h.add_theme_color_override("font_color", UIStyle.accent())
+	return h
+
+
+## The value of a slider as a flat button: tap = back to the default.
+func _value_button(on_tap: Callable) -> Button:
+	var b := Button.new()
+	b.flat = true
+	b.focus_mode = Control.FOCUS_NONE
+	b.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	b.custom_minimum_size = Vector2(0, 52)
+	b.add_theme_font_size_override("font_size", 26)
+	b.pressed.connect(on_tap)
+	return b
+
+
+## "22.0 m/s (default 22.0)": the value with its unit, the default as a number.
+static func value_text(fmt: String, val: float, def: float) -> String:
+	return "%s (default %s)" % [_fmt(fmt, val), _num(fmt, def)]
+
+
+static func _fmt(fmt: String, val: float) -> String:
+	return fmt % (roundi(val) if fmt.contains("%d") else val)
+
+
+static func _num(fmt: String, val: float) -> String:
+	var re := RegEx.create_from_string("%[0-9.]*[df]")
+	var m := re.search(fmt)
+	var spec := m.get_string() if m != null else "%.2f"
+	var pre := fmt.substr(0, fmt.find("%")) if fmt.find("%") > 0 else ""
+	return pre + (spec % (roundi(val) if spec.ends_with("d") else val))
+
+
+## Values that differ from the default are drawn in the accent colour, the rest muted.
+static func _style_value(b: Button, changed: bool) -> void:
+	var c := UIStyle.accent() if changed else UIStyle.MUTED
+	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+		b.add_theme_color_override(k, c)
+
+
+func set_advanced(on: bool) -> void:
+	advanced_open = on
+	advanced_box.visible = on
+	advanced_btn.text = ("HIDE ADVANCED" if on else "ADVANCED (%d more)" % advanced_box.get_child_count())
+
+
+## RESET: every SLASH slider back to the value the game started with (mode, style and quality stay).
+func reset_slash() -> void:
+	for row in SlashSettings.SLIDERS:
+		slasher.settings.set(row[0], slasher.defaults.get(row[0]))
+	sync_slash()
+
+
+func reset_slash_slider(key: String) -> void:
+	slasher.settings.set(key, slasher.defaults.get(key))
+	sync_slash()
+
+
+## RESET: every CAMERA slider back to the value at start.
+func reset_camera() -> void:
+	for row in ROWS:
+		_on_slider(row[0], cam_defaults[row[0]])
+
+
+func reset_cam_slider(key: String) -> void:
+	_on_slider(key, cam_defaults[key])
 
 
 func set_slash_open(on: bool) -> void:
@@ -366,8 +500,10 @@ func sync_slash() -> void:
 		var key: String = row[0]
 		var val: float = st.get(key)
 		(slash_sliders[key] as FSlider).set_value_silent(val)
-		var fmt: String = row[5]
-		(slash_values[key] as Label).text = fmt % (roundi(val) if fmt.contains("%d") else val)
+		var def: float = slasher.defaults.get(key)
+		var vb := slash_values[key] as Button
+		vb.text = value_text(row[5], val, def)
+		_style_value(vb, absf(val - def) > float(row[4]) * 0.5)
 	for m in mode_buttons:
 		(mode_buttons[m] as Button).button_pressed = (m == st.mode)
 	for m in style_buttons:
@@ -433,8 +569,10 @@ func sync() -> void:
 		var key: String = row[0]
 		var val := _value(key)
 		(sliders[key] as FSlider).set_value_silent(val)
-		var fmt: String = row[5]
-		(values[key] as Label).text = fmt % (roundi(val) if fmt.contains("%d") else val)
+		var def: float = cam_defaults.get(key, val)
+		var vb := values[key] as Button
+		vb.text = value_text(row[5], val, def)
+		_style_value(vb, absf(val - def) > float(row[4]) * 0.5)
 	outline_btn.text = "OUTLINE ON" if Looks.outline_on else "OUTLINE OFF"
 	last_copy = copy_values_text()
 	copy_box.text = last_copy

@@ -6,7 +6,7 @@ extends Node3D
 ## Come from settings/slash.tres (sparks) and the QUALITY level. No textures (CPUParticles3D and.
 ## Plain meshes work on every renderer, also the web).
 
-@export var sparks_per_burst := 16     ## At SPARKS 1.
+@export var sparks_per_burst := 24     ## At SPARKS 1.
 @export var star_count := 3
 @export var star_radius := 0.3         ## Orbit radius over the head (m).
 @export var star_height := 2.0         ## Orbit height over HINGE's feet (m, he is 1.73 m tall).
@@ -54,7 +54,7 @@ static func star_material() -> StandardMaterial3D:
 static func spark_mesh() -> BoxMesh:
 	if _spark_mesh == null:
 		_spark_mesh = BoxMesh.new()
-		_spark_mesh.size = Vector3(0.024, 0.2, 0.024)
+		_spark_mesh.size = Vector3(0.03, 0.26, 0.03)
 		_spark_mesh.material = spark_material()
 	return _spark_mesh
 
@@ -97,7 +97,7 @@ func burst(at: Vector3, normal: Vector3, dir: Vector3, amount := 1.0) -> int:
 	p.name = "Sparks"
 	p.mesh = spark_mesh()
 	p.amount = maxi(3, n)
-	p.lifetime = 0.34
+	p.lifetime = 0.42
 	p.one_shot = true
 	p.explosiveness = 1.0
 	p.local_coords = false
@@ -105,7 +105,7 @@ func burst(at: Vector3, normal: Vector3, dir: Vector3, amount := 1.0) -> int:
 	p.direction = (nf * 0.75 - d * 0.45 + Vector3.UP * 0.55).normalized()
 	p.spread = 58.0
 	p.initial_velocity_min = 3.5
-	p.initial_velocity_max = 9.0
+	p.initial_velocity_max = 10.5
 	p.gravity = Vector3(0, -18.0, 0)
 	p.damping_min = 2.0
 	p.damping_max = 5.0

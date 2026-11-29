@@ -276,33 +276,65 @@ func _query_num(key: String, def: float) -> float:
 	return q.substr(i + key.length() + 1).split("&")[0].to_float()
 
 
-## ?demo=clang: a scripted swing into Crate_A. The blade bounces off (sparks, flash, hit-stop, stun,.
-## Dizzy stars). &freeze=N freezes and physics frames after the clang (screenshots); without it the.
-## Game goes on normally.
+## ?demo=clang: a scripted DRAW THEN RELEASE swing into Crate_A. The blade bounces off (sparks,.
+## Flash, hit-stop, stun, dizzy stars). &target=car (Car1) or &target=barrel (BarrelPush4) swings into.
+## That tall prop instead, from its side, so the blade starts in open air. &freeze=N freezes and physics.
+## Frames after the clang (screenshots); &repeat=1 swings again every 2 s (to watch it live); without.
+## Them the game goes on normally.
 func _demo_clang() -> void:
-	var crate := chapter.layout_root.get_node_or_null("Crate_A") as Node3D
-	if crate == null:
+	var q := _query()
+	var target := "Crate_A"
+	if q.contains("target=car"):
+		target = "Car1"
+	elif q.contains("target=barrel"):
+		target = "BarrelPush4"
+	var prop := chapter.layout_root.get_node_or_null(target) as JunkProp
+	if prop == null:
+		print("DEMO clang: no %s" % target)
 		return
-	player.teleport(crate.global_position + Vector3(0, 0, 1.9))
-	player.facing = 0.0
-	rig.snap()
-	for i in 30:
-		await get_tree().physics_frame
-	var h := player.global_position
-	var cam := rig.cam
-	var b0 := slasher.bounces
-	slasher.press(cam.unproject_position(h + Vector3(-1.6, 0, -1.5)))
-	for i in 13:
-		slasher.drag(cam.unproject_position(h + Vector3(lerpf(-1.6, 1.6, i / 12.0), 0, -1.5)))
-		await get_tree().physics_frame
-	slasher.release(cam.unproject_position(h + Vector3(1.6, 0, -1.5)))
-	for i in 90:
-		await get_tree().physics_frame
-		if slasher.bounces > b0:
-			break
-	print("DEMO clang bounces=%d state=%d" % [slasher.bounces - b0, slasher.state])
-	if _query().contains("freeze="):
-		for i in int(_query_num("freeze", 4.0)):
+	# Stand south-west of the prop so the line starts in the open and runs east into its west side.
+	var box := _body_box(prop)
+	var h0 := Vector3(box.position.x - 0.5, 0.0, box.end.z + 1.3)
+	if target == "Crate_A":
+		h0 = prop.global_position + Vector3(0, 0, 1.9)
+	while true:
+		player.teleport(h0)
+		player.facing = 0.0
+		rig.snap()
+		for i in 30:
 			await get_tree().physics_frame
-		slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
-		Engine.time_scale = 0.0001
+		var h := player.global_position
+		var cam := rig.cam
+		var b0 := slasher.bounces
+		var x0 := -1.6 if target == "Crate_A" else -1.9
+		var x1 := 1.6 if target == "Crate_A" else 1.6
+		slasher.press(cam.unproject_position(h + Vector3(x0, 0, -1.6)))
+		for i in 13:
+			slasher.drag(cam.unproject_position(h + Vector3(lerpf(x0, x1, i / 12.0), 0, -1.6)))
+			await get_tree().physics_frame
+		slasher.release(cam.unproject_position(h + Vector3(x1, 0, -1.6)))
+		for i in 90:
+			await get_tree().physics_frame
+			if slasher.bounces > b0:
+				break
+		var hit: Node = slasher.last_clang.get("prop") if slasher.bounces > b0 else null
+		print("DEMO clang target=%s bounces=%d prop=%s state=%d top=%.2f" % [target, slasher.bounces - b0, hit.name if hit != null else "-", slasher.state, slasher.top_height(prop.body)])
+		if q.contains("freeze="):
+			for i in int(_query_num("freeze", 4.0)):
+				await get_tree().physics_frame
+			slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
+			Engine.time_scale = 0.0001
+			return
+		if not q.contains("repeat=1"):
+			return
+		await get_tree().create_timer(2.0).timeout
+
+
+## The world box of a prop's collision shapes.
+func _body_box(prop: JunkProp) -> AABB:
+	var box := AABB(prop.global_position, Vector3.ZERO)
+	for c in prop.body.get_children():
+		var cs := c as CollisionShape3D
+		if cs != null and cs.shape != null:
+			box = box.merge(cs.global_transform * Slasher._shape_aabb(cs.shape))
+	return box

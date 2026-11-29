@@ -5,7 +5,7 @@ extends Resource
 
 @export_group("Control")
 @export_enum("STICK + DRAW", "ONE FINGER") var mode := 0  ## A = fixed stick and draw the swing, B = draw a dash line.
-@export_enum("DRAW THEN RELEASE", "LIVE") var draw_style := 0  ## A only. DRAW THEN RELEASE: draw a line inside the ring, lift = Hinge swings along it. LIVE: the blade follows the finger in real time.
+@export_enum("DRAW THEN RELEASE", "LIVE") var draw_style := 0  ## Both modes. DRAW THEN RELEASE: draw the line (a preview), lift = Hinge swings / dashes along it. LIVE: the blade follows the finger (A) or Hinge dashes while you draw (B).
 @export_range(1.0, 5.0, 0.05) var ring_radius := 2.6       ## SWING RANGE (m): the dotted ring under Hinge is the AREA he can cut without walking. Any line inside it works.
 @export_range(0.25, 1.0, 0.05) var stroke_turns := 0.75    ## INK per stroke = this x the ring's circumference (0.75 = "270 degrees"), refilled at once after the swing. Also caps one swing's rotation around Hinge to this x 360 degrees (no spiral spins).
 @export_range(0.0, 40.0, 1.0) var arm_px := 10.0            ## Finger travel (px, 1080 wide layout) before a ONE FINGER dash starts.
@@ -40,6 +40,7 @@ extends Resource
 @export_range(0.05, 1.0, 0.01) var ring_alpha_draw := 0.5   ## ... and while a line is drawn.
 
 @export_group("Juice")
+@export_range(0.0, 2.5, 0.05) var hit_impact := 1.0          ## HIT IMPACT: one knob for how hard a cut lands (scales the hit-stop, the camera kick and the flash; 1 = normal).
 @export_range(0.0, 120.0, 1.0) var hitstop_ms := 40.0        ## HIT-STOP on each cut (ms, real time), at the reference blade speed.
 @export_range(0.0, 0.6, 0.01) var shake := 0.14              ## SHAKE strength (m of camera kick along the swing).
 @export_range(0.02, 0.5, 0.01) var shake_time := 0.16        ## How long the shake lasts (s).
@@ -56,12 +57,13 @@ extends Resource
 @export_group("Clang (junk props)")
 @export_range(0.0, 1.0, 0.01) var stun_time := 0.3           ## STUN TIME: after the blade bounces off junk Hinge cannot move or swing for this long (s, game time).
 @export_range(0.0, 2.0, 0.05) var bounce_strength := 1.0     ## BOUNCE STRENGTH: scales the blade's rebound, HINGE's stagger back and the shove on pushable props.
-@export_range(0.0, 150.0, 1.0) var clang_hitstop_ms := 70.0  ## CLANG HIT-STOP: freeze when the blade hits junk (ms, real time).
+@export_range(0.0, 1.6, 0.05) var clang_height := 0.45      ## Junk HEIGHT: junk whose top is lower than this (m) never stops the blade (a lying tyre is 0.26 m); a blade that really swings lower than it still hits what it touches.
+@export_range(0.0, 150.0, 1.0) var clang_hitstop_ms := 90.0  ## CLANG HIT-STOP: freeze when the blade hits junk (ms, real time).
 @export_range(0.0, 3.0, 0.05) var sparks := 1.0              ## SPARKS: how many sparks fly off the metal (1 = normal).
-@export_range(0.0, 1.5, 0.05) var bounce_back := 0.55        ## How far the blade tip rebounds back along the line (m, at bounce strength 1).
+@export_range(0.0, 1.5, 0.05) var bounce_back := 0.8        ## How far the blade tip rebounds back along the line (m, at bounce strength 1).
 @export_range(0.03, 0.3, 0.01) var recoil_time := 0.11       ## How long the rebound takes (s); the rest of the stun is the wobble.
-@export_range(0.0, 0.6, 0.01) var stagger_back := 0.22       ## How far HINGE's body is knocked back by the clang (m, at bounce strength 1).
-@export_range(0.0, 0.6, 0.01) var clang_shake := 0.2         ## Camera kick on a clang (back against the swing).
+@export_range(0.0, 0.6, 0.01) var stagger_back := 0.32       ## How far HINGE's body is knocked back by the clang (m, at bounce strength 1).
+@export_range(0.0, 0.6, 0.01) var clang_shake := 0.28         ## Camera kick on a clang (back against the swing).
 @export_range(0.0, 6.0, 0.1) var prop_shove := 2.2           ## Pushable props (drums, single tyres) are knocked this fast (m / s, at bounce strength 1).
 
 @export_group("Body swing")
@@ -70,38 +72,41 @@ extends Resource
 @export_range(4.0, 40.0, 0.5) var body_speed := 18.0     ## How fast the body settles back after the swing (spring stiffness, 1 / s).
 @export_range(0.0, 2.0, 0.05) var cloth_lag := 1.0       ## Follow-through of the hood tip, back flap and sash.
 
-## The slider rows for the SLASH debug panel: [key, label, min, max, step, format].
+## The slider rows for the SLASH debug panel: [key, label, min, max, step, format, hint, basic].
+## Basic = true: shown in the short BASIC list; the rest appear under ADVANCED.
 const SLIDERS := [
-	["ring_radius", "SWING RANGE", 1.0, 5.0, 0.05, "%.2f m"],
-	["stroke_turns", "INK", 0.25, 1.0, 0.05, "%.2f turn"],
-	["swing_speed", "SWING SPEED", 4.0, 60.0, 0.5, "%.1f m/s"],
-	["swing_ease", "SWING EASE", 0.0, 1.0, 0.05, "%.2f"],
-	["step_back", "STEP BACK", 0.0, 1.2, 0.05, "%.2f m"],
-	["lunge", "LUNGE", 0.0, 1.6, 0.05, "%.2f m"],
-	["crouch", "CROUCH", 0.0, 0.4, 0.01, "%.2f m"],
-	["hop_threshold", "HOP AT", 90.0, 300.0, 5.0, "%d deg"],
-	["ik_stiffness", "IK STIFFNESS", 0.0, 1.0, 0.05, "%.2f"],
-	["follow_lag", "FOLLOW LAG", 0.0, 0.3, 0.01, "%.2f s"],
-	["blade_lean", "BLADE LEAN", -0.6, 1.0, 0.05, "%.2f"],
-	["tip_height", "TIP HEIGHT", 0.3, 1.4, 0.02, "%.2f m"],
-	["ring_alpha", "RING ALPHA", 0.05, 1.0, 0.01, "%.2f"],
-	["recovery_full", "RECOVERY", 0.0, 1.0, 0.01, "%.2f s"],
-	["impact_ref_speed", "IMPACT REF", 3.0, 40.0, 0.5, "%.1f m/s"],
-	["dash_speed", "DASH SPEED", 4.0, 60.0, 0.5, "%.1f m/s"],
-	["draw_slowmo", "DRAW SLOW-MO", 0.05, 1.0, 0.01, "x%.2f"],
-	["hitstop_ms", "HIT-STOP", 0.0, 120.0, 1.0, "%d ms"],
-	["shake", "SHAKE", 0.0, 0.6, 0.01, "%.2f"],
-	["kill_slowmo", "KILL SLOW-MO", 0.05, 1.0, 0.01, "x%.2f"],
-	["kill_slowmo_time", "KILL SLOW TIME", 0.0, 0.6, 0.01, "%.2f s"],
-	["goo_amount", "GOO", 0.0, 3.0, 0.05, "x%.2f"],
-	["part_fling", "PART FLING", 0.0, 12.0, 0.1, "%.1f"],
-	["body_twist", "BODY TWIST", 0.0, 1.5, 0.05, "%.2f"],
-	["settle", "SETTLE", 0.1, 1.0, 0.05, "%.2f"],
-	["cloth_lag", "CLOTH LAG", 0.0, 2.0, 0.05, "%.2f"],
-	["stun_time", "STUN TIME", 0.0, 1.0, 0.01, "%.2f s"],
-	["bounce_strength", "BOUNCE STRENGTH", 0.0, 2.0, 0.05, "x%.2f"],
-	["clang_hitstop_ms", "CLANG HIT-STOP", 0.0, 150.0, 1.0, "%d ms"],
-	["sparks", "SPARKS", 0.0, 3.0, 0.05, "x%.2f"],
+	["swing_speed", "SWING SPEED", 4.0, 60.0, 0.5, "%.1f m/s", "how fast the blade runs along the line you draw", true],
+	["ring_radius", "SWING RANGE", 1.0, 5.0, 0.05, "%.2f m", "size of the dotted ring: how far he can cut without walking", true],
+	["recovery_full", "RECOVERY", 0.0, 1.0, 0.01, "%.2f s", "the short wait after a full swing before the next one", true],
+	["stun_time", "STUN TIME", 0.0, 1.0, 0.01, "%.2f s", "how long he is dazed after the blade bounces off junk", true],
+	["hit_impact", "HIT IMPACT", 0.0, 2.5, 0.05, "x%.2f", "how hard a cut lands: freeze, camera kick and flash together", true],
+	["goo_amount", "GOO", 0.0, 3.0, 0.05, "x%.2f", "how much green goo splashes out of a cut robot", true],
+	["stroke_turns", "LINE LENGTH", 0.25, 1.0, 0.05, "%.2f turn", "how long one line can be (0.75 = three quarters of the ring)", false],
+	["swing_ease", "SMOOTH SWING", 0.0, 1.0, 0.05, "%.2f", "0 = the blade moves at one speed, 1 = it speeds up and slows down", false],
+	["step_back", "STEP BACK", 0.0, 1.2, 0.05, "%.2f m", "how far he steps back when you cut close to him", false],
+	["lunge", "LUNGE", 0.0, 1.6, 0.05, "%.2f m", "how far he steps forward when you cut far from him", false],
+	["crouch", "CROUCH", 0.0, 0.4, 0.01, "%.2f m", "how low he bends for close cuts and deep lunges", false],
+	["hop_threshold", "HOP ON BIG SWINGS", 90.0, 300.0, 5.0, "%d deg", "a swing turning more than this makes him hop (300 = never)", false],
+	["ik_stiffness", "BLADE ON LINE", 0.0, 1.0, 0.05, "%.2f", "1 = the blade tip stays exactly on your line, lower = looser", false],
+	["follow_lag", "BODY DELAY", 0.0, 0.3, 0.01, "%.2f s", "how far his hips and feet lag behind the blade", false],
+	["blade_lean", "BLADE LEAN", -0.6, 1.0, 0.05, "%.2f", "0 = blade points straight out, 1 = it leans along the line", false],
+	["tip_height", "BLADE HEIGHT", 0.3, 1.4, 0.02, "%.2f m", "how high the blade tip swings for normal cuts (close cuts go lower)", false],
+	["clang_height", "JUNK HEIGHT", 0.0, 1.6, 0.05, "%.2f m", "junk lower than this does not stop the blade (a lying tyre is 0.26 m)", false],
+	["ring_alpha", "RING SEE-THROUGH", 0.05, 1.0, 0.01, "%.2f", "how visible the dotted ring is", false],
+	["impact_ref_speed", "NORMAL HIT SPEED", 3.0, 40.0, 0.5, "%.1f m/s", "blade speed that gives a normal hit; faster cuts hit harder", false],
+	["dash_speed", "DASH SPEED", 4.0, 60.0, 0.5, "%.1f m/s", "ONE FINGER: how fast he dashes along the line", false],
+	["draw_slowmo", "DRAW SLOW-MO", 0.05, 1.0, 0.01, "x%.2f", "ONE FINGER: game speed while your finger is down", false],
+	["hitstop_ms", "HIT-STOP", 0.0, 120.0, 1.0, "%d ms", "the short freeze on each cut", false],
+	["shake", "SHAKE", 0.0, 0.6, 0.01, "%.2f", "how hard the camera kicks on a cut", false],
+	["kill_slowmo", "KILL SLOW-MO", 0.05, 1.0, 0.01, "x%.2f", "game speed for a moment after a robot is destroyed", false],
+	["kill_slowmo_time", "KILL SLOW TIME", 0.0, 0.6, 0.01, "%.2f s", "how long that kill slow-mo lasts", false],
+	["part_fling", "PART FLING", 0.0, 12.0, 0.1, "%.1f", "how hard cut-off parts fly away", false],
+	["body_twist", "BODY TWIST", 0.0, 1.5, 0.05, "%.2f", "how much his hips, waist and chest turn into the swing", false],
+	["settle", "SETTLE", 0.1, 1.0, 0.05, "%.2f", "low = his body overshoots and wobbles, 1 = no wobble", false],
+	["cloth_lag", "CLOTH LAG", 0.0, 2.0, 0.05, "%.2f", "how much the hood tip, back flap and sash trail behind", false],
+	["bounce_strength", "BOUNCE STRENGTH", 0.0, 2.0, 0.05, "x%.2f", "how hard the blade bounces back off junk", false],
+	["clang_hitstop_ms", "CLANG HIT-STOP", 0.0, 150.0, 1.0, "%d ms", "the freeze when the blade hits junk", false],
+	["sparks", "SPARKS", 0.0, 3.0, 0.05, "x%.2f", "how many sparks fly when the blade hits junk", false],
 ]
 
 
