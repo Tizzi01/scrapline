@@ -16,13 +16,19 @@ extends Node3D
 ## INK: one stroke may be at most stroke_turns x the ring's circumference long (0.75 = "270.
 ## Degrees") and may wind at most the same 270 degrees around Hinge (no spiral spins). The ink is.
 ## Full again for the next stroke. After each swing there is a short RECOVERY scaled by the length.
+## Junk CANNOT BE CUT: if the blade (hilt to tip) touches a junk prop during a mode A swing, it.
+## BOUNCES OFF (the swing stops at the contact, the tip rebounds back along the line), the metal.
+## CLANGs (sparks, a warm flash, a hit-stop, a camera kick, the clang_sound hook) and Hinge is.
+## STUNNED for stun_time (no movement, no new stroke, a wobble and dizzy stars). Pushable junk gets.
+## A shove. Robots before the junk on the same swing are still cut. See prop_contact().
 ## Every value is in settings/slash.tres.
 
 signal cut(dummy: CyborgDummy, result: String)
 signal swing_started
 signal swing_ended(length: float)
+signal clanged(at: Vector3, prop: Node3D, power: float)   ## The blade bounced off junk (sound / haptics hook).
 
-enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER }
+enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER, STUN }
 enum { WIND, PATH, OVER }
 
 @export var tuning: SlashSettings   ## Res://settings/slash.tres (a runtime copy is edited by the panel).
@@ -34,6 +40,9 @@ enum { WIND, PATH, OVER }
 @export var reach_near := 1.05      ## A tip closer than this to Hinge makes him step back (m, for a 1.09 m blade).
 @export var reach_far := 1.4        ## A tip farther than this makes him lunge (m, for a 1.09 m blade).
 @export var body_gap := 0.85        ## The step / lunge keeps his body this far from a robot's centre (m).
+@export var clang_sound: AudioStream ## SOUND HOOK: the clang when the blade hits junk (empty = silent; no audio yet).
+@export var sweep_step := 0.1       ## The blade sweep against junk is checked at least every this many metres (no tunnelling).
+@export var low_ray_y := 0.15       ## The sweep is also checked this high over the ground, so flat junk (a lying tyre) is hit.
 
 var settings: SlashSettings
 var player: Player
@@ -42,6 +51,7 @@ var spawner: DummySpawner
 var juice: Juice
 var goo: GooFx
 var trail: SlashTrail
+var clang: ClangFx
 var ring: SwingRing
 var line: StrokeLine
 var path_line: MeshInstance3D
@@ -59,6 +69,11 @@ var recover_total := 0.0
 var cuts := 0
 var kills := 0
 var swings := 0
+var bounces := 0            ## Swings that bounced off junk.
+var shoves := 0             ## Pushable props knocked by a bounce.
+var last_clang := {}        ## The last contact: at, normal, prop, collider, f, speed, power, tip.
+var stun_left := 0.0        ## Game time left in the stun (s).
+var stun_total := 0.0
 var last_impact := 1.0      ## Impact strength of the last cut (1 = at impact_ref_speed).
 var last_hit_speed := 0.0   ## Blade tip speed at the last cut (m / s).
 var tip := Vector3.ZERO     ## The tip TARGET this frame (world), on the drawn line during PATH.
@@ -93,6 +108,13 @@ var _dash_prev := Vector3.ZERO
 var _dash_over := 0.0           ## Time spent at the end of the line (a prop may block the last part).
 var _drawn_s := -1.0
 var _drawn_n := 0
+# The bounce.
+var _stun_t := 0.0
+var _bounce_from := Vector3.ZERO   ## The tip (flat offset from Hinge) at the contact.
+var _bounce_to := Vector3.ZERO     ## ... where it rebounds to.
+var _bounce_h := 0.8
+var _bounce_dir := Vector3.FORWARD ## The way the blade was moving (flat).
+var _bounce_root := Vector3.ZERO
 
 
 func _ready() -> void:
@@ -116,6 +138,9 @@ func _ready() -> void:
 	trail = SlashTrail.new()
 	trail.name = "Trail"
 	add_child(trail)
+	clang = ClangFx.new()
+	clang.name = "Clang"
+	add_child(clang)
 	ring = SwingRing.new()
 	ring.name = "Ring"
 	ring.radius = settings.ring_radius
@@ -159,7 +184,11 @@ func max_len() -> float:
 
 
 func busy() -> bool:
-	return state == SWING or state == DASH or state == ARMED or state == DRAW
+	return state == SWING or state == DASH or state == ARMED or state == DRAW or state == STUN
+
+
+func stunned() -> bool:
+	return state == STUN
 
 
 # ------------------------------------------------------------------ input (from SlashInput)
@@ -240,6 +269,12 @@ func cancel() -> void:
 	if player != null:
 		player.dash_to = Vector3.INF
 		player.collision_mask = Player.MASK_NORMAL
+		player.stunned = false
+	stun_left = 0.0
+	clang.stop_dizzy()
+	var sp := pose()
+	if sp != null:
+		sp.stagger = 0.0
 	_drive(false)
 
 
@@ -438,6 +473,7 @@ func _finish_path() -> void:
 
 func _step_path(dt: float) -> void:
 	_t += dt
+	var s_before := swing_s
 	var h := hero_pos()
 	var ground_y := player.global_position.y if player != null else 0.0
 	var rel := Vector3.ZERO
@@ -493,9 +529,26 @@ func _step_path(dt: float) -> void:
 			if u >= 1.0:
 				_end_swing()
 				return
+	# Junk: the blade sweeping from last frame's pose to this one; a touch = cut up to it, then bounce.
+	var tip_w := h + rel + Vector3.UP * (ground_y + height)
+	if _have_prev and cutting and dt > 0.0:
+		var hilt_now := _hilt_now(h, rel)
+		var c := prop_contact(_hilt_prev, _tip_prev, hilt_now, tip_w)
+		if not c.is_empty():
+			var f: float = c["f"]
+			var speed := Vector2(tip_w.x - _tip_prev.x, tip_w.z - _tip_prev.z).length() / dt
+			var tip_f := _tip_prev.lerp(tip_w, f)
+			var hilt_f := _hilt_prev.lerp(hilt_now, f)
+			if f > 0.001 and speed >= settings.min_cut_speed:
+				tip = tip_f
+				var cd := tip_f - _tip_prev
+				cd.y = 0.0
+				_cut_poly(PackedVector2Array([_v2(_hilt_prev), _v2(_tip_prev), _v2(tip_f), _v2(hilt_f)]), cd, speed)
+			_bounce(c, tip_f, tip_w - _tip_prev, speed, s_before)
+			return
 	tip_rel = rel
 	tip_tan = tan
-	tip = h + rel + Vector3.UP * (ground_y + height)
+	tip = tip_w
 	root_off = _clear_of_enemies(h, off if off != Vector3.INF else root_offset_for(off_rel))
 	var new_blade := yaw_of(rel) if Vector2(rel.x, rel.z).length() > 0.05 else blade
 	omega = wrapf(new_blade - blade, -PI, PI) / maxf(dt, 1e-4)
@@ -756,13 +809,15 @@ static func impact_material() -> ShaderMaterial:
 
 
 ## A quick white-cobalt impact flash at the cut (real time, so it plays through the hit-stop).
-func _impact(at: Vector3, big: bool, k := 1.0) -> void:
+func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size := 1.0) -> void:
 	if has_meta("no_impact"):
 		return
 	if _flash_mesh == null:
 		_flash_mesh = QuadMesh.new()
 		_flash_mesh.size = Vector2.ONE
 	var m := impact_material().duplicate() as ShaderMaterial
+	if rim.a > 0.0:
+		m.set_shader_parameter("rim", rim)
 	var mi := MeshInstance3D.new()
 	mi.mesh = _flash_mesh
 	mi.material_override = m
@@ -770,7 +825,7 @@ func _impact(at: Vector3, big: bool, k := 1.0) -> void:
 	mi.top_level = true
 	add_child(mi)
 	mi.global_position = at
-	var s0 := (0.5 if not big else 0.8) * clampf(0.7 + 0.3 * k, 0.75, 1.3)
+	var s0 := (0.5 if not big else 0.8) * clampf(0.7 + 0.3 * k, 0.75, 1.3) * size
 	mi.scale = Vector3.ONE * s0
 	var tw := mi.create_tween()
 	tw.set_ignore_time_scale(true)
@@ -778,6 +833,192 @@ func _impact(at: Vector3, big: bool, k := 1.0) -> void:
 	tw.tween_property(mi, "scale", Vector3.ONE * s0 * 3.2, 0.13).set_ease(Tween.EASE_OUT)
 	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, 0.13)
 	tw.chain().tween_callback(mi.queue_free)
+
+
+# ------------------------------------------------------------------ junk: bounce, clang, stun
+
+## THE BLADE AGAINST junk. Sweeps the blade (hilt to tip) from last frame's pose (h0, t0) to this.
+## One (h1, t1) in sub-steps no more than sweep_step apart at the faster end, so even the fastest.
+## Swing cannot tunnel through a thin prop. Per sub-step: a ray along the blade (at its real height,.
+## And again low over the ground so flat junk like a lying tyre counts too, as the cut line reads.
+## From above) and a ray along the tip's path. Only JunkProp bodies count (not the arena walls, the.
+## Floor, robots or cut parts). Returns {} or the first contact: position, normal, collider, prop.
+## (the JunkProp) and f (the share of this frame's motion that was still clear, 0..1).
+func prop_contact(h0: Vector3, t0: Vector3, h1: Vector3, t1: Vector3) -> Dictionary:
+	if not is_inside_tree():
+		return {}
+	var space := get_world_3d().direct_space_state
+	var move := maxf(t0.distance_to(t1), h0.distance_to(h1))
+	var n := clampi(ceili(move / maxf(sweep_step, 0.02)), 1, 64)
+	var prev_t := t0
+	for j in n + 1:
+		var u := float(j) / n
+		var hj := h0.lerp(h1, u)
+		var tj := t0.lerp(t1, u)
+		var r := _junk_ray(space, hj, tj)
+		if r.is_empty():
+			r = _junk_ray(space, _low(hj), _low(tj))
+		if r.is_empty() and j > 0:
+			r = _junk_ray(space, prev_t, tj)
+			if r.is_empty():
+				r = _junk_ray(space, _low(prev_t), _low(tj))
+		if not r.is_empty():
+			r["f"] = maxf(0.0, float(j - 1) / n)
+			return r
+		prev_t = tj
+	return {}
+
+
+func _low(p: Vector3) -> Vector3:
+	return Vector3(p.x, (player.global_position.y if player != null else 0.0) + low_ray_y, p.z)
+
+
+func _junk_ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> Dictionary:
+	if a.distance_squared_to(b) < 1e-6:
+		return {}
+	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
+	var ex: Array[RID] = []
+	if player != null:
+		ex.append(player.get_rid())
+	q.exclude = ex
+	for i in 4:
+		var r := space.intersect_ray(q)
+		if r.is_empty():
+			return {}
+		var prop := junk_of(r["collider"])
+		if prop != null:
+			r["prop"] = prop
+			return r
+		ex.append(r["rid"])
+		q.exclude = ex
+	return {}
+
+
+## The JunkProp a collider belongs to (its Body), or null (walls, floor, the player, robots).
+static func junk_of(o: Object) -> JunkProp:
+	if o == null or not is_instance_valid(o) or not (o is Node):
+		return null
+	var p := (o as Node).get_parent()
+	return p as JunkProp if p is JunkProp else null
+
+
+## The blade hit junk: stop the swing at the contact, clang, shove a pushable, stun Hinge.
+func _bounce(c: Dictionary, tip_c: Vector3, motion: Vector3, speed: float, s_before: float) -> void:
+	var f: float = c["f"]
+	var k := impact_for(speed)
+	var h := hero_pos()
+	var gy := player.global_position.y if player != null else 0.0
+	var mdir := Vector3(motion.x, 0.0, motion.z)
+	if mdir.length() < 1e-3:
+		mdir = tip_tan if tip_tan.length() > 0.01 else dir_of(blade)
+	mdir = mdir.normalized()
+	_bounce_dir = mdir
+	_bounce_h = clampf(tip_c.y - gy, 0.2, 1.5)
+	_bounce_from = Vector3(tip_c.x - h.x, 0.0, tip_c.z - h.z)
+	var back := settings.bounce_back * settings.bounce_strength
+	_bounce_to = _bounce_from - mdir * back
+	if not live:
+		var cs := lerpf(s_before, swing_s, f)
+		swing_s = cs
+		var along := stroke.at(maxf(0.0, cs - back))
+		# Rebound back along the drawn line (straight back when the line starts at the junk).
+		if along.distance_to(_bounce_from) >= back * 0.5:
+			_bounce_to = along
+	_bounce_root = root_off
+	state = STUN
+	stun_total = settings.stun_time
+	stun_left = stun_total
+	_stun_t = 0.0
+	bounces += 1
+	stroke_len = swing_s if not live else stroke.length
+	var at: Vector3 = c["position"]
+	var normal: Vector3 = c["normal"]
+	last_clang = {"at": at, "normal": normal, "prop": c["prop"], "collider": c["collider"], "f": f, "speed": speed, "power": k, "tip": tip_c}
+	line.fade_out(0.12)
+	_meter_off()
+	juice.hitstop(settings.clang_hitstop_ms * clampf(0.6 + 0.4 * k, 0.7, 1.4))
+	juice.shake(settings.clang_shake * k, settings.shake_time * 1.2, -mdir)
+	clang.burst(at, normal, mdir, settings.sparks * clampf(0.6 + 0.4 * k, 0.7, 1.5))
+	_impact(at, false, k, ClangFx.SPARK_COL, 0.75)
+	_shove(c["collider"], mdir, normal, k)
+	if player != null:
+		player.stunned = true
+		clang.dizzy(player, stun_total)
+	_play_sound(clang_sound, at, k)
+	clanged.emit(at, c["prop"], k)
+	_step_stun(0.0)
+
+
+## Pushable junk (upright drums, single tyres) gets knocked along the swing.
+func _shove(collider: Object, mdir: Vector3, normal: Vector3, k: float) -> void:
+	var rb := collider as RigidBody3D
+	if rb == null or not rb.is_in_group("pushable"):
+		return
+	var into := Vector3(-normal.x, 0.0, -normal.z)
+	var d := (mdir * 0.6 + (into.normalized() if into.length() > 0.01 else mdir) * 0.4).normalized()
+	var v := settings.prop_shove * settings.bounce_strength * clampf(0.7 + 0.3 * k, 0.8, 1.4)
+	if v <= 0.0:
+		return
+	rb.sleeping = false
+	rb.apply_central_impulse(d * v * rb.mass)
+	shoves += 1
+
+
+## SOUND HOOK: plays `stream` at `at` when one is set (none yet, so the game stays silent).
+func _play_sound(stream: AudioStream, at: Vector3, k: float) -> void:
+	if stream == null:
+		return
+	var p := AudioStreamPlayer3D.new()
+	p.stream = stream
+	p.volume_db = linear_to_db(clampf(0.6 + 0.4 * k, 0.5, 1.2))
+	add_child(p)
+	p.global_position = at
+	p.finished.connect(p.queue_free)
+	p.play()
+
+
+## The stun: the tip rebounds back along the line, the body is knocked back and wobbles, then.
+## Settles; no input reaches Hinge until it ends.
+func _step_stun(dt: float) -> void:
+	_stun_t += dt
+	stun_left = maxf(0.0, stun_total - _stun_t)
+	var h := hero_pos()
+	var gy := player.global_position.y if player != null else 0.0
+	var u := clampf(_stun_t / maxf(settings.recoil_time, 0.01), 0.0, 1.0)
+	var e := 1.0 - pow(1.0 - u, 3.0)
+	var k := clampf(_stun_t / maxf(stun_total, 0.001), 0.0, 1.0)
+	var side := Vector3(-_bounce_dir.z, 0.0, _bounce_dir.x)
+	var rel := _bounce_from.lerp(_bounce_to, e) + side * sin(_stun_t * 22.0) * 0.06 * (1.0 - k)
+	tip_rel = rel
+	tip_tan = -_bounce_dir
+	tip = h + rel + Vector3.UP * (gy + _bounce_h + 0.12 * e)
+	var knock := -_bounce_dir * settings.stagger_back * settings.bounce_strength * e * (1.0 - smoothstep(0.6, 1.0, k))
+	root_off = _bounce_root.lerp(Vector3.ZERO, smoothstep(0.0, 1.0, k)) + knock
+	_drive(true, tip, tip_tan, root_off, settings.crouch * 0.5, 0.0, true)
+	var sp := pose()
+	if sp != null:
+		sp.stagger = (1.0 - smoothstep(0.6, 1.0, k)) * clampf(0.6 + 0.4 * settings.bounce_strength, 0.3, 1.4)
+	ring.set_ready(k)
+	if _stun_t >= stun_total:
+		_end_stun()
+
+
+func _end_stun() -> void:
+	state = IDLE
+	stun_left = 0.0
+	stroke.reset()
+	line.clear()
+	trail.clear()
+	ring.set_ready(1.0)
+	_meter_off()
+	if player != null:
+		player.stunned = false
+	var sp := pose()
+	if sp != null:
+		sp.stagger = 0.0
+	clang.stop_dizzy()
+	_drive(false)
+	swing_ended.emit(stroke_len)
 
 
 # ------------------------------------------------------------------ frame
@@ -803,6 +1044,8 @@ func _physics_process(dt: float) -> void:
 			_step_path(dt)
 		DASH:
 			_step_dash(dt)
+		STUN:
+			_step_stun(dt)
 		RECOVER:
 			recover_left -= dt
 			ring.set_ready(1.0 - recover_left / maxf(0.001, recover_total))

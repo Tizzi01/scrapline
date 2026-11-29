@@ -60,6 +60,13 @@ func _ready() -> void:
 	await _test_slash_mode_b()
 	await _test_walker()
 	await _test_katana()
+	# Junk cannot be cut: bounce, clang, stun.
+	_test_clang_settings()
+	await _test_clang_crate()
+	await _test_clang_input_ignored()
+	await _test_clang_dummy_then_barrel()
+	await _test_clang_tyre()
+	await _test_clang_no_tunnel()
 	print("TESTS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -224,6 +231,10 @@ func _test_push_barrel() -> void:
 	await drive(Vector2(-1, 0), 90)
 	var moved := body.global_position.distance_to(start)
 	check("walking into a barrel pushes it", moved > 0.3, "moved %.2f m" % moved)
+	# Put it back so later tests (the slash in open ground) do not swing into it.
+	body.global_position = start
+	body.linear_velocity = Vector3.ZERO
+	await steps(2)
 
 
 func _test_camera_presets() -> void:
@@ -822,7 +833,7 @@ func _test_slash_mode_a() -> void:
 		if sl.state == Slasher.RECOVER:
 			short_rec = sl.recover_total
 			break
-	check("the swing ends with a recovery scaled by the line length", short_rec >= sl.settings.recovery_min - 0.001 and short_rec < sl.settings.recovery_full, "recovery=%.2f s for %.2f m" % [short_rec, sl.stroke.length])
+	check("the swing ends with a recovery scaled by the line length", short_rec >= sl.settings.recovery_min - 0.001 and short_rec < sl.settings.recovery_full, "recovery=%.2f s for %.2f m clang=%s at %s hero=%s" % [short_rec, sl.stroke.length, (sl.last_clang.get("prop") as Node).name if sl.last_clang.get("prop") != null else "-", sl.last_clang.get("at"), player.global_position])
 	# No new swing during the recovery.
 	_touch(_px(Vector3(0.5, 0, -1.0)), true)
 	_drag(_px(Vector3(-0.5, 0, -1.0)))
@@ -1254,3 +1265,312 @@ func _test_ground_calm() -> void:
 	s.set_from_ratio(0.5)
 	var back := Looks.ground_variation()
 	check("GROUND VAR slider scales all ground variation live (one theme value)", flat < 0.001 and absf(back - 1.0) < 0.001 and panel.copy_values_text().contains("ground=1.00"), "0 -> %.2f, mid -> %.2f" % [flat, back])
+
+
+# ====================================================================== junk: bounce, clang, stun
+
+## An open spot (nothing solid within r of it, the robots farther than r and 1.5 m), or INF.
+func _open_spot(r: float, skip := Vector3.INF) -> Vector3:
+	var space := player.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := SphereShape3D.new()
+	s.radius = r
+	q.shape = s
+	q.collision_mask = 1
+	var ex: Array[RID] = [player.get_rid()]
+	q.exclude = ex
+	for gz in range(-10, 11):
+		for gx in range(-9, 10):
+			var p := Vector3(gx, 0, gz)
+			if skip != Vector3.INF and p.distance_to(skip) < r * 2.0 + 1.0:
+				continue
+			q.transform = Transform3D(Basis(), p + Vector3(0, 0.7, 0))
+			var ok := true
+			for h in space.intersect_shape(q, 16):
+				if Slasher.junk_of(h["collider"]) != null or h["collider"] is RigidBody3D:
+					ok = false
+			for d in _sl()._targets():
+				if Vector2(d.global_position.x - p.x, d.global_position.z - p.z).length() < r + 1.5:
+					ok = false
+			if ok:
+				return p
+	return Vector3.INF
+
+
+## A real crate prop (props/crate.tscn) placed at `at` for a test.
+func _test_crate(at: Vector3) -> JunkProp:
+	var c := (load("res://props/crate.tscn") as PackedScene).instantiate() as JunkProp
+	c.name = "TestCrate"
+	chapter.add_child(c)
+	c.global_position = at
+	return c
+
+
+## Put Hinge at `p` facing north (-Z), idle, ready to swing.
+func _stand(p: Vector3) -> void:
+	await _settle_slash()
+	_sl().set_mode(0)
+	_sl().set_style(0)
+	player.teleport(p)
+	player.facing = 0.0
+	(player.get_node("ModelPivot") as Node3D).rotation.y = 0.0
+	rig.snap()
+	await steps(20)
+
+
+## Draw a straight line left to right `ahead` metres north of Hinge and lift (DRAW THEN RELEASE).
+func _swing_across(ahead: float, half := 1.8) -> void:
+	await _draw_line(_seg(Vector3(-half, 0, -ahead), Vector3(half, 0, -ahead), 12))
+
+
+func _wait_state(st: int, max_frames := 400) -> bool:
+	var sl := _sl()
+	for i in max_frames:
+		if sl.state == st:
+			return true
+		await steps(1)
+	return sl.state == st
+
+
+func _test_clang_crate() -> void:
+	var sl := _sl()
+	var p := _open_spot(3.2)
+	check("clang: an open spot for the junk tests", p != Vector3.INF, "spot=%s" % p)
+	if p == Vector3.INF:
+		return
+	var crate := _test_crate(p + Vector3(0, 0, -1.7))
+	await _stand(p)
+	var b0 := sl.bounces
+	var c0 := sl.cuts
+	var stops0 := sl.juice.hitstops
+	var bursts0 := sl.clang.bursts
+	await _swing_across(1.5)
+	var hit := await _wait_state(Slasher.STUN, 200)
+	var lc := sl.last_clang
+	var tip_c: Vector3 = lc.get("tip", Vector3.ZERO)
+	# The tip at the contact must still be outside the crate (the swing stopped at the touch).
+	var local := crate.global_transform.affine_inverse() * tip_c
+	var inside := absf(local.x) < 0.5 - 0.02 and absf(local.z) < 0.5 - 0.02 and local.y < 1.0
+	var at: Vector3 = lc.get("at", Vector3.ZERO)
+	var at_l := crate.global_transform.affine_inverse() * at
+	var on_surface := absf(at_l.x) <= 0.56 and absf(at_l.z) <= 0.56
+	check("clang: a swing into a crate stops at the contact (bounce, not a cut)", hit and sl.bounces == b0 + 1 and lc.get("prop") == crate and sl.swing_s < sl.stroke.length * 0.7 and not inside and on_surface and sl.cuts == c0, "s=%.2f / %.2f tip local=%s at local=%s" % [sl.swing_s, sl.stroke.length, local, at_l])
+	check("clang: sparks, flash, hit-stop and camera kick", sl.clang.bursts == bursts0 + 1 and sl.clang.last_spark_count >= 8 and sl.juice.hitstops > stops0 and sl.juice._shake_amp > 0.05 and sl.clang_sound == null, "sparks=%d hitstops=%d shake=%.2f" % [sl.clang.last_spark_count, sl.juice.hitstops - stops0, sl.juice._shake_amp])
+	# The stun: game time from the contact until Hinge is free again.
+	var from_tip := sl._bounce_from
+	var mdir := sl._bounce_dir
+	var stun_game := 0.0
+	var max_back := 0.0
+	var stars := false
+	var wobble := 0.0
+	for i in 600:
+		if sl.state != Slasher.STUN:
+			break
+		await steps(1)
+		if sl.state == Slasher.STUN:
+			stun_game += sl.get_physics_process_delta_time()
+		max_back = maxf(max_back, (sl.tip_rel - from_tip).dot(-mdir))
+		stars = stars or (sl.clang.dizzy_on() and sl.clang.stars.size() >= 3 and sl.clang.stars[0].visible)
+		wobble = maxf(wobble, sl.pose().stagger)
+	var stun_ok := absf(stun_game + sl.get_physics_process_delta_time() - sl.settings.stun_time) < 0.035 or absf(stun_game - sl.settings.stun_time) < 0.035
+	check("clang: HINGE is stunned for STUN TIME (0.3 s) and then free", absf(sl.settings.stun_time - 0.3) < 0.001 and stun_ok and sl.state == Slasher.IDLE and not player.stunned, "stunned %.3f s of game time" % stun_game)
+	check("clang: the blade recoils back along the line, the body wobbles, dizzy stars", max_back > 0.3 and wobble > 0.3 and stars and not sl.clang.dizzy_on() and sl.pose().stagger == 0.0, "recoil=%.2f m wobble=%.2f stars=%s" % [max_back, wobble, stars])
+	crate.queue_free()
+	await steps(2)
+
+
+func _test_clang_input_ignored() -> void:
+	var sl := _sl()
+	var p := _open_spot(3.2)
+	if p == Vector3.INF:
+		return
+	var crate := _test_crate(p + Vector3(0, 0, -1.7))
+	await _stand(p)
+	await _swing_across(1.5)
+	await _wait_state(Slasher.STUN, 200)
+	var pos0 := player.global_position
+	var face0 := player.facing
+	var swings0 := sl.swings
+	# The stick (the test drives the same input the stick gives) and a new stroke while stunned.
+	player.use_override = true
+	player.override_input = Vector2(1, 0)
+	_touch(_px(Vector3(-1.0, 0, 0.8)), true)
+	var ignored := true
+	var frames := 0
+	for i in 600:
+		if sl.state != Slasher.STUN:
+			break
+		_drag(_px(Vector3(-1.0 + 0.1 * (i % 20), 0, 0.8)))
+		await steps(1)
+		frames += 1
+		if sl.state == Slasher.STUN:
+			ignored = ignored and player.move_input.length() < 0.001 and sl.swings == swings0 and absf(wrapf(player.facing - face0, -PI, PI)) < 0.05
+	var moved_in_stun := Vector2(player.global_position.x - pos0.x, player.global_position.z - pos0.z).length()
+	_touch(_px(Vector3(0.5, 0, 0.8)), false)
+	await steps(2)
+	check("clang: stick and draw input are ignored during the stun", ignored and moved_in_stun < 0.03 and sl.swings == swings0 and sl.state == Slasher.IDLE, "moved %.3f m in %d frames, swings +%d, state=%d ignored=%s" % [moved_in_stun, frames, sl.swings - swings0, sl.state, ignored])
+	# Free again: the same stick input moves him, a new stroke draws.
+	await steps(20)
+	var moved_after := player.global_position.distance_to(pos0)
+	player.override_input = Vector2.ZERO
+	player.use_override = false
+	await steps(10)
+	_touch(_px(Vector3(-0.8, 0, -0.8)), true)
+	_drag(_px(Vector3(0.0, 0, -1.2)))
+	await steps(1)
+	var draws := sl.state == Slasher.DRAW
+	_touch(_px(Vector3(0.0, 0, -1.2)), false)
+	await _wait_idle(400)
+	check("clang: after the stun HINGE moves and swings again", moved_after > 0.2 and draws, "moved %.2f m, new stroke=%s" % [moved_after, draws])
+	crate.queue_free()
+	await _settle_slash()
+
+
+func _pushable(kind: String) -> RigidBody3D:
+	for n in get_tree().get_nodes_in_group("pushable"):
+		var rb := n as RigidBody3D
+		var jp := Slasher.junk_of(rb)
+		if rb == null or jp == null:
+			continue
+		var path := (jp.get_script() as Script).resource_path
+		if path.contains(kind):
+			return rb
+	return null
+
+
+func _place_rb(rb: RigidBody3D, at: Vector3) -> void:
+	rb.global_position = Vector3(at.x, rb.global_position.y, at.z)
+	rb.linear_velocity = Vector3.ZERO
+	rb.angular_velocity = Vector3.ZERO
+	rb.sleeping = false
+
+
+func _test_clang_dummy_then_barrel() -> void:
+	var sl := _sl()
+	var d := sl.spawner.dummy if sl.spawner != null else null
+	var barrel := _pushable("barrel")
+	var p := _open_spot(3.2)
+	check("clang: a pushable drum and the dummy for the combo test", barrel != null and d != null and p != Vector3.INF)
+	if barrel == null or d == null or p == Vector3.INF:
+		return
+	var home := barrel.global_position
+	var d_home := d.global_position
+	_place_rb(barrel, p + Vector3(1.0, 0, -1.6))
+	d.global_position = p + Vector3(-0.7, 0, -1.5)
+	await _stand(p)
+	var order: Array[String] = []
+	var on_cut := func(_dd: CyborgDummy, _r: String) -> void: order.append("cut")
+	var on_clang := func(_a: Vector3, _p: Node3D, _k: float) -> void: order.append("clang")
+	sl.cut.connect(on_cut)
+	sl.clanged.connect(on_clang)
+	var b0 := sl.bounces
+	var start := barrel.global_position
+	await _swing_across(1.5, 1.9)
+	await _wait_state(Slasher.STUN, 200)
+	await _wait_idle(600)   # The clang hit-stop is real time: let the game clock run past the stun.
+	await steps(20)
+	sl.cut.disconnect(on_cut)
+	sl.clanged.disconnect(on_clang)
+	var first_cut := order.find("cut")
+	var clang_at := order.find("clang")
+	var cut_after := order.slice(clang_at + 1).has("cut") if clang_at >= 0 else false
+	check("clang: one swing through a dummy then a drum cuts the dummy, then bounces off the drum", first_cut >= 0 and clang_at > first_cut and not cut_after and sl.bounces == b0 + 1 and sl.last_clang.get("collider") == barrel, "order=%s" % [order])
+	var moved := barrel.global_position - start
+	moved.y = 0.0
+	check("clang: a pushable drum gets a shove along the swing", moved.length() > 0.12 and moved.x > 0.05 and sl.shoves > 0, "moved %.2f m %s" % [moved.length(), moved])
+	await _wait_idle(400)
+	_place_rb(barrel, home)
+	if is_instance_valid(d) and d.alive:
+		d.global_position = d_home
+	await _settle_slash()
+
+
+func _test_clang_tyre() -> void:
+	var sl := _sl()
+	var tyre := _pushable("tire_stack")
+	var p := _open_spot(3.2)
+	if tyre == null or p == Vector3.INF:
+		check("clang: a single pushable tyre", false, "tyre=%s spot=%s" % [tyre, p])
+		return
+	var home := tyre.global_position
+	_place_rb(tyre, p + Vector3(0.4, 0, -1.6))
+	await _stand(p)
+	var b0 := sl.bounces
+	var s0 := sl.shoves
+	var start := tyre.global_position
+	await _swing_across(1.6)
+	await _wait_state(Slasher.STUN, 200)
+	await _wait_idle(600)
+	await steps(20)
+	var moved := Vector2(tyre.global_position.x - start.x, tyre.global_position.z - start.z)
+	check("clang: a low lying tyre also stops the blade and is shoved", sl.bounces == b0 + 1 and sl.last_clang.get("collider") == tyre and sl.shoves == s0 + 1 and moved.length() > 0.1, "moved %.2f m" % moved.length())
+	await _wait_idle(400)
+	_place_rb(tyre, home)
+	await _settle_slash()
+
+
+## A thin post (8 cm) as a junk prop: a light pole with its collision swapped for a thin cylinder.
+func _thin_post(at: Vector3) -> JunkProp:
+	var jp := (load("res://props/light_pole.tscn") as PackedScene).instantiate() as JunkProp
+	jp.name = "TestPost"
+	chapter.add_child(jp)
+	jp.global_position = at
+	for c in jp.body.get_children():
+		if c is CollisionShape3D:
+			jp.body.remove_child(c)
+			c.free()
+	var cs := CollisionShape3D.new()
+	var cy := CylinderShape3D.new()
+	cy.radius = 0.04
+	cy.height = 2.5
+	cs.shape = cy
+	cs.position = Vector3(0, 1.25, 0)
+	jp.body.add_child(cs)
+	return jp
+
+
+func _test_clang_no_tunnel() -> void:
+	var sl := _sl()
+	var p := _open_spot(3.2)
+	if p == Vector3.INF:
+		return
+	var post := _thin_post(p + Vector3(0.3, 0, -1.5))
+	await steps(3)
+	# The sweep itself: one 3.8 m jump past the post in a single frame.
+	var h0 := p + Vector3(-0.3, 1.0, -0.3)
+	var h1 := p + Vector3(0.3, 1.0, -0.3)
+	var t0 := p + Vector3(-1.9, 0.8, -1.5)
+	var t1 := p + Vector3(1.9, 0.8, -1.5)
+	var space := player.get_world_3d().direct_space_state
+	var naive := sl._junk_ray(space, h0, t0).is_empty() and sl._junk_ray(space, h1, t1).is_empty()
+	var c := sl.prop_contact(h0, t0, h1, t1)
+	check("no tunnelling: the blade sweep finds an 8 cm post inside one 3.8 m frame jump", naive and not c.is_empty() and c.get("prop") == post and float(c.get("f", 1.0)) < 0.7, "found=%s f=%.2f" % [not c.is_empty(), float(c.get("f", -1.0))])
+	# A real swing at the fastest SWING SPEED (60 m/s, full ease = the fastest peak).
+	var speed0 := sl.settings.swing_speed
+	var ease0 := sl.settings.swing_ease
+	await _stand(p)
+	sl.settings.swing_speed = 60.0
+	sl.settings.swing_ease = 1.0
+	var b0 := sl.bounces
+	await _swing_across(1.5, 1.9)
+	var hit := await _wait_state(Slasher.STUN, 200)
+	# Where the post sits along the line (the tip must not have passed it).
+	var post_s := 1.9 + 0.3
+	check("no tunnelling: a max-speed swing still stops at a thin post", hit and sl.bounces == b0 + 1 and sl.last_clang.get("prop") == post and sl.swing_s <= post_s + 0.12, "s=%.2f post at %.2f speed=%.0f m/s" % [sl.swing_s, post_s, float(sl.last_clang.get("speed", 0.0))])
+	await _wait_idle(400)
+	sl.settings.swing_speed = speed0
+	sl.settings.swing_ease = ease0
+	post.queue_free()
+	await _settle_slash()
+
+
+func _test_clang_settings() -> void:
+	var sl := _sl()
+	var st := load("res://settings/slash.tres") as SlashSettings
+	var panel: DebugPanel = main.get("panel")
+	var missing := []
+	for k in ["stun_time", "bounce_strength", "clang_hitstop_ms", "sparks"]:
+		if not panel.slash_sliders.has(k):
+			missing.append(k)
+	var txt := sl.settings.copy_text()
+	check("clang sliders in the SLASH panel (STUN TIME, BOUNCE STRENGTH, CLANG HIT-STOP, SPARKS) and COPY VALUES", missing.is_empty() and absf(st.stun_time - 0.3) < 0.001 and txt.contains("stun_time=0.30") and txt.contains("bounce_strength=") and txt.contains("clang_hitstop_ms=") and txt.contains("sparks="), "missing=%s" % [missing])

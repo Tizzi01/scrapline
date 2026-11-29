@@ -12,6 +12,7 @@ static func materials() -> Array[Material]:
 		Looks.solid(), Looks.ground(), Looks.oil(), Looks.accent(), Looks.lamp(),
 		GooFx.drop_material(), GooFx.splat_material(), SlashTrail.material(),
 		CyborgDummy.glow_material(), CyborgDummy.flash_material(), Slasher.impact_material(),
+		ClangFx.spark_material(), ClangFx.star_material(),
 	]
 	var ring := ShaderMaterial.new()
 	ring.shader = SwingRing.shader()

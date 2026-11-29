@@ -165,3 +165,38 @@ LOOKING AT A SWING (debug)
   index.html?demo=slash              draws a line through the dummy, releases, freezes after the cut
   index.html?demo=slash&line=near    (or mid, far, zig) draws that line in open ground and freezes
                  &at=14&zoom=8       14 physics frames after the lift, with the camera 8 m away
+
+
+STEP 2D: JUNK CANNOT BE CUT (THE CLANG)
+=======================================
+
+WHAT HAPPENS
+  - KAGE cuts robots, not junk. Cars, oil drums, tyres, crates, scrap heaps, containers, fences, bales
+    and light poles stop the blade.
+  - If the blade (hilt to tip) touches junk during a swing, the swing STOPS right there and the blade
+    BOUNCES back along the line you drew, fast.
+  - CLANG: a burst of hot sparks off the metal, a small warm flash, a short freeze (hit-stop) and a
+    camera kick back against the swing. No sound yet: the game is ready for one (Slash node >
+    clang_sound, drop a clang .wav / .ogg there).
+  - HINGE is STUNNED for 0.3 s: he wobbles and leans back, a few dizzy stars circle his head, and the
+    stick, the keys and new strokes do nothing until it ends. Then he can move and swing at once (no
+    extra recovery).
+  - Drums and single tyres you can push also get knocked along the swing.
+  - Robots are still cut. If one swing passes a robot first and then junk, the robot is cut, then the
+    blade bounces off the junk. A robot behind the junk is safe.
+  - Fast swings cannot pass through thin junk: the blade is checked every 10 cm of its movement, also
+    low over the ground (a lying tyre stops it too, as the line reads from above).
+  - This is mode A (STICK + DRAW, both DRAW THEN RELEASE and LIVE). The ONE FINGER dash is unchanged
+    (HINGE's body already stops at junk there).
+
+NEW SLIDERS IN THE SLASH PANEL (COPY VALUES includes them)
+  STUN TIME         how long HINGE is stunned after a clang (s, 0.30)
+  BOUNCE STRENGTH   scales the blade's rebound, his stagger back and the shove on pushable junk (x1.00)
+  CLANG HIT-STOP    the freeze on a clang (ms, 70)
+  SPARKS            how many sparks fly (x1.00)
+  More in settings/slash.tres (group "Clang"): bounce_back (0.55 m), recoil_time (0.11 s),
+  stagger_back (0.22 m), clang_shake (0.20), prop_shove (2.2 m/s).
+
+LOOKING AT IT (debug)
+  index.html?demo=clang             swings into a crate (the clang, the stun), then plays on
+  index.html?demo=clang&freeze=6    ... and freezes 6 physics frames after the clang

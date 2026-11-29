@@ -16,6 +16,7 @@ var override_input := Vector2.ZERO
 var move_input := Vector2.ZERO             ## The input used this tick (x right, y down the screen).
 var facing := 0.0                          ## Yaw in radians (0 = facing up the screen, -Z).
 var dash_to := Vector3.INF                 ## ONE FINGER dash: Slasher sets the next point on the line.
+var stunned := false                       ## The blade bounced off junk: no movement input (Slasher sets it).
 const MASK_NORMAL := 1 | 4                 ## Props and walls, and enemies (layer 3) block the player.
 const MASK_DASH := 1                       ## A dash goes through enemies (it cuts them).
 @export var max_dash_speed := 45.0         ## ONE FINGER: never faster than this (m/s), even if the line jumps ahead.
@@ -64,7 +65,7 @@ func _physics_process(delta: float) -> void:
 	if dash_to != Vector3.INF:
 		_dash(delta)
 		return
-	move_input = read_input()
+	move_input = Vector2.ZERO if stunned else read_input()
 	var target := Vector3(move_input.x, 0.0, move_input.y) * tuning.speed
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
 	var k: float
