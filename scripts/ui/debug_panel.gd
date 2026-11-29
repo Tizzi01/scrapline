@@ -1,10 +1,7 @@
 class_name DebugPanel
 extends Control
-## The CAMERA debug panel: a toggle button (top right) opens live sliders for pitch, distance, FOV
-## and follow smoothing, the outline width (LINE WIDTH), shadow softness, sun height, three presets, the OUTLINE ON / OFF switch, an FPS / draw-call readout,
-## and a "Copy values" box the owner can send us.
-## Every slider (CAMERA and SLASH) shows its value and its default ("22.0 m/s (default 22.0)");
-## tapping that value puts the one slider back to its default, RESET puts them all back.
+# debug panels: CAMERA (camera + look sliders, presets, fps readout) and SLASH (every slash value)
+# every slider shows "value (default x)", tap the value = back to default, RESET = all back
 
 var rig: CamRig
 var toggle: Button
@@ -13,32 +10,33 @@ var copy_box: TextEdit
 var copy_note: Label
 var fps_label: Label
 var outline_btn: Button
-var sliders := {}        ## key -> FSlider
-var values := {}         ## key -> Button (the value; tap = back to the default)
-var cam_defaults := {}   ## key -> the value at start (RESET)
+var sliders := {}        # key -> FSlider
+var values := {}         # key -> value Button (tap = default)
+var cam_defaults := {}   # key -> value at start (for RESET)
 var reset_btn: Button
-var preset_buttons := {} ## name -> Button
+var preset_buttons := {} # name -> Button
 var last_copy := ""
 var _fps_t := 0.0
-var on_look_changed: Callable  ## main.gd: re-applies the sun for the chosen look
-var sun: DirectionalLight3D     ## the chapter sun (SHADOW SOFT slider); set before setup()
-# SLASH panel (step 2): control mode, WALKER button, every slash tuning value, copy values
+var on_look_changed: Callable  # main.gd, re-applies the sun for the look
+var sun: DirectionalLight3D     # chapter sun for SHADOW SOFT, set before setup()
+
+# ---- slash panel stuff (step 2)
 var slasher: Slasher
 var spawner: DummySpawner
 var stick: FloatStick
 var slash_toggle: Button
 var slash_panel: PanelContainer
-var slash_sliders := {}   ## key -> FSlider
-var slash_values := {}    ## key -> Button (the value; tap = back to the default)
-var slash_rows := {}      ## key -> the row (VBox: name + value, slider, hint)
+var slash_sliders := {}   # key -> FSlider
+var slash_values := {}    # key -> value Button (tap = default)
+var slash_rows := {}      # key -> row VBox (name + value, slider, hint)
 var slash_reset_btn: Button
 var advanced_btn: Button
 var advanced_box: VBoxContainer
 var advanced_open := false
-var mode_buttons := {}    ## 0 / 1 -> Button
-var style_buttons := {}   ## 0 DRAW THEN RELEASE / 1 LIVE -> Button
-var quality_buttons := {} ## -1 AUTO / 0 LOW / 1 MED / 2 HIGH -> Button
-var quality: Quality      ## main.gd sets it
+var mode_buttons := {}    # 0 / 1 -> Button
+var style_buttons := {}   # 0 draw then release / 1 live -> Button
+var quality_buttons := {} # -1 auto / 0 low / 1 med / 2 high -> Button
+var quality: Quality      # main.gd sets it
 var walker_btn: Button
 var slash_copy_box: TextEdit
 var slash_last_copy := ""
@@ -48,12 +46,14 @@ const ROWS := [
 	["distance", "DISTANCE", 8.0, 45.0, 0.5, "%.1f m"],
 	["fov", "FOV", 15.0, 75.0, 1.0, "%d deg"],
 	["smoothing", "SMOOTHING", 0.0, 0.6, 0.01, "%.2f s"],
-	["outline_width", "LINE WIDTH", 0.0, 0.08, 0.001, "%.3f m"],  ## theme outline_width, live
-	["shadow_soft", "SHADOW SOFT", 0.0, 6.0, 0.1, "%.1f"],         ## theme shadow_blur, live
-	["sun_height", "SUN HEIGHT", 15.0, 89.0, 1.0, "%d deg"],      ## theme sun_elevation, live
-	["ground_var", "GROUND VAR", 0.0, 2.0, 0.05, "%.2f"],          ## theme ground_variation, live
+	["outline_width", "LINE WIDTH", 0.0, 0.08, 0.001, "%.3f m"],  # theme outline_width, live
+	["shadow_soft", "SHADOW SOFT", 0.0, 6.0, 0.1, "%.1f"],         # theme shadow_blur, live
+	["sun_height", "SUN HEIGHT", 15.0, 89.0, 1.0, "%d deg"],      # theme sun_elevation, live
+	["ground_var", "GROUND VAR", 0.0, 2.0, 0.05, "%.2f"],          # theme ground_variation, live
 ]
 
+
+# ---- camera panel
 
 func setup(r: CamRig) -> void:
 	rig = r
@@ -61,6 +61,8 @@ func setup(r: CamRig) -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var top := UIStyle.top_inset(get_viewport_rect().size)
+
+	# toggle button top right
 	toggle = Button.new()
 	toggle.name = "CamToggle"
 	toggle.text = "CAMERA"
@@ -74,6 +76,8 @@ func setup(r: CamRig) -> void:
 	toggle.offset_bottom = top + 112
 	toggle.pressed.connect(func() -> void: set_open(not panel.visible))
 	add_child(toggle)
+
+	# the panel itself
 	panel = PanelContainer.new()
 	panel.name = "CamPanel"
 	var sb := StyleBoxFlat.new()
@@ -93,10 +97,14 @@ func setup(r: CamRig) -> void:
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 6)
 	panel.add_child(v)
+
+	# fps line
 	fps_label = Label.new()
 	fps_label.add_theme_font_size_override("font_size", 28)
 	fps_label.add_theme_color_override("font_color", UIStyle.MUTED)
 	v.add_child(fps_label)
+
+	# sliders, grab the start values first so RESET has them
 	for row in ROWS:
 		cam_defaults[row[0]] = _value(row[0])
 	for row in ROWS:
@@ -108,6 +116,7 @@ func setup(r: CamRig) -> void:
 		l.add_theme_font_override("font", UIStyle.bold(1))
 		l.add_theme_font_size_override("font_size", 28)
 		h.add_child(l)
+
 		var s := FSlider.new()
 		s.name = "Slider_" + String(row[0])
 		s.min_v = row[2]
@@ -116,12 +125,15 @@ func setup(r: CamRig) -> void:
 		var key: String = row[0]
 		s.changed.connect(func(val: float) -> void: _on_slider(key, val))
 		h.add_child(s)
+
 		var vl := _value_button(func() -> void: reset_cam_slider(key))
 		vl.custom_minimum_size = Vector2(310, 0)
 		h.add_child(vl)
 		v.add_child(h)
 		sliders[key] = s
 		values[key] = vl
+
+	# presets
 	var ph := HBoxContainer.new()
 	ph.add_theme_constant_override("separation", 12)
 	for pname in ["TOP 90", "STEEP 70", "ARCHERO 55"]:
@@ -135,6 +147,8 @@ func setup(r: CamRig) -> void:
 		ph.add_child(b)
 		preset_buttons[pname] = b
 	v.add_child(ph)
+
+	# outline / copy / reset row
 	var oh := HBoxContainer.new()
 	oh.add_theme_constant_override("separation", 12)
 	outline_btn = Button.new()
@@ -159,11 +173,13 @@ func setup(r: CamRig) -> void:
 	reset_btn.pressed.connect(reset_camera)
 	oh.add_child(reset_btn)
 	v.add_child(oh)
+
+	# copy box + note
 	copy_box = TextEdit.new()
 	copy_box.name = "CopyBox"
 	copy_box.editable = false
 	copy_box.context_menu_enabled = true
-	copy_box.custom_minimum_size = Vector2(0, 124)  # two lines (the line got longer)
+	copy_box.custom_minimum_size = Vector2(0, 124)  # two lines, the line got longer
 	copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	v.add_child(copy_box)
 	copy_note = Label.new()
@@ -172,6 +188,7 @@ func setup(r: CamRig) -> void:
 	copy_note.autowrap_mode = TextServer.AUTOWRAP_WORD
 	copy_note.text = "Tap COPY VALUES, then paste the line to us. Tap a value to put that slider back to its default; RESET puts them all back."
 	v.add_child(copy_note)
+
 	panel.visible = false
 	sync()
 
@@ -192,13 +209,15 @@ func set_open(on: bool) -> void:
 	sync()
 
 
-# ------------------------------------------------------------------ SLASH panel
+# ---- slash panel
 
 func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	slasher = sl
 	spawner = sp
 	stick = st
 	var top := UIStyle.top_inset(get_viewport_rect().size)
+
+	# toggle, sits left of the CAMERA one
 	slash_toggle = Button.new()
 	slash_toggle.name = "SlashToggle"
 	slash_toggle.text = "SLASH"
@@ -211,6 +230,8 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	slash_toggle.offset_bottom = top + 112
 	slash_toggle.pressed.connect(func() -> void: set_slash_open(not slash_panel.visible))
 	add_child(slash_toggle)
+
+	# panel + scroll
 	slash_panel = PanelContainer.new()
 	slash_panel.name = "SlashPanel"
 	var sb := StyleBoxFlat.new()
@@ -236,6 +257,8 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_theme_constant_override("separation", 4)
 	scroll.add_child(v)
+
+	# control mode buttons
 	var mh := HBoxContainer.new()
 	mh.add_theme_constant_override("separation", 12)
 	for m in [[0, "A  STICK + DRAW"], [1, "B  ONE FINGER"]]:
@@ -250,6 +273,8 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 		mh.add_child(b)
 		mode_buttons[mm] = b
 	v.add_child(mh)
+
+	# draw style buttons
 	var sh := HBoxContainer.new()
 	sh.add_theme_constant_override("separation", 12)
 	for m in [[0, "DRAW, RELEASE"], [1, "LIVE"]]:   # both modes: A swings, B dashes
@@ -264,6 +289,8 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 		sh.add_child(b)
 		style_buttons[ss] = b
 	v.add_child(sh)
+
+	# quality buttons
 	var qh := HBoxContainer.new()
 	qh.add_theme_constant_override("separation", 8)
 	var ql := Label.new()
@@ -283,6 +310,8 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 		qh.add_child(b)
 		quality_buttons[qq] = b
 	v.add_child(qh)
+
+	# walker / copy / reset row
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 12)
 	walker_btn = Button.new()
@@ -308,6 +337,8 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	slash_reset_btn.pressed.connect(reset_slash)
 	bh.add_child(slash_reset_btn)
 	v.add_child(bh)
+
+	# copy box + note
 	slash_copy_box = TextEdit.new()
 	slash_copy_box.editable = false
 	slash_copy_box.custom_minimum_size = Vector2(0, 150)
@@ -319,6 +350,8 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	note.add_theme_font_size_override("font_size", 24)
 	note.add_theme_color_override("font_color", UIStyle.MUTED)
 	v.add_child(note)
+
+	# basic rows (row[7] = basic), then the advanced toggle + hidden box
 	v.add_child(_heading("BASIC"))
 	advanced_box = VBoxContainer.new()
 	advanced_box.add_theme_constant_override("separation", 4)
@@ -335,17 +368,20 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 		if not row[7]:
 			advanced_box.add_child(_slash_row(row))
 	v.add_child(advanced_box)
+
 	set_advanced(false)
 	slash_panel.visible = false
 	sync_slash()
 
 
-## One SLASH slider: the name and the value (tap = default) on top, the slider, a plain hint below.
+# one slash row: name + value on top, slider, plain hint under it
 func _slash_row(row: Array) -> VBoxContainer:
 	var key: String = row[0]
 	var box := VBoxContainer.new()
 	box.name = "Row_" + key
 	box.add_theme_constant_override("separation", 0)
+
+	# name + value
 	var top := HBoxContainer.new()
 	var l := Label.new()
 	l.text = row[1]
@@ -356,6 +392,8 @@ func _slash_row(row: Array) -> VBoxContainer:
 	var vl := _value_button(func() -> void: reset_slash_slider(key))
 	top.add_child(vl)
 	box.add_child(top)
+
+	# slider
 	var sl2 := FSlider.new()
 	sl2.custom_minimum_size = Vector2(0, 70)
 	sl2.name = "Slash_" + key
@@ -364,6 +402,8 @@ func _slash_row(row: Array) -> VBoxContainer:
 	sl2.step = row[4]
 	sl2.changed.connect(func(val: float) -> void: _on_slash_slider(key, val))
 	box.add_child(sl2)
+
+	# hint + gap
 	var hint := Label.new()
 	hint.text = String(row[6])
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -373,6 +413,7 @@ func _slash_row(row: Array) -> VBoxContainer:
 	var gap := Control.new()
 	gap.custom_minimum_size = Vector2(0, 10)
 	box.add_child(gap)
+
 	slash_sliders[key] = sl2
 	slash_values[key] = vl
 	slash_rows[key] = box
@@ -388,7 +429,7 @@ func _heading(text: String) -> Label:
 	return h
 
 
-## The value of a slider as a flat button: tap = back to the default.
+# slider value as a flat button, tap = back to default
 func _value_button(on_tap: Callable) -> Button:
 	var b := Button.new()
 	b.flat = true
@@ -400,7 +441,9 @@ func _value_button(on_tap: Callable) -> Button:
 	return b
 
 
-## "22.0 m/s (default 22.0)": the value with its unit, the default as a number.
+# ---- value text
+
+# "22.0 m/s (default 22.0)", value with unit, default as a plain number
 static func value_text(fmt: String, val: float, def: float) -> String:
 	return "%s (default %s)" % [_fmt(fmt, val), _num(fmt, def)]
 
@@ -417,12 +460,17 @@ static func _num(fmt: String, val: float) -> String:
 	return pre + (spec % (roundi(val) if spec.ends_with("d") else val))
 
 
-## Values that differ from the default are drawn in the accent colour, the rest muted.
+# changed values get the accent colour, the rest muted
 static func _style_value(b: Button, changed: bool) -> void:
 	var c := UIStyle.accent() if changed else UIStyle.MUTED
-	for k in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color"]:
+	for k in [
+		"font_color", "font_hover_color", "font_pressed_color",
+		"font_focus_color", "font_hover_pressed_color"
+	]:
 		b.add_theme_color_override(k, c)
 
+
+# ---- slash actions
 
 func set_advanced(on: bool) -> void:
 	advanced_open = on
@@ -430,7 +478,7 @@ func set_advanced(on: bool) -> void:
 	advanced_btn.text = ("HIDE ADVANCED" if on else "ADVANCED (%d more)" % advanced_box.get_child_count())
 
 
-## RESET: every SLASH slider back to the value the game started with (mode, style and quality stay).
+# every slash slider back to the start value (mode, style, quality stay)
 func reset_slash() -> void:
 	for row in SlashSettings.SLIDERS:
 		slasher.settings.set(row[0], slasher.defaults.get(row[0]))
@@ -442,7 +490,7 @@ func reset_slash_slider(key: String) -> void:
 	sync_slash()
 
 
-## RESET: every CAMERA slider back to the value at start.
+# every camera slider back to the start value
 func reset_camera() -> void:
 	for row in ROWS:
 		_on_slider(row[0], cam_defaults[row[0]])
@@ -472,7 +520,7 @@ func set_style(st: int) -> void:
 	sync_slash()
 
 
-## -1 = AUTO (from the FPS), 0 / 1 / 2 = LOW / MED / HIGH.
+# -1 = auto (from fps), 0 / 1 / 2 = low / med / high
 func set_quality(q: int) -> void:
 	if quality != null:
 		if q < 0:
@@ -496,6 +544,8 @@ func sync_slash() -> void:
 	if slasher == null:
 		return
 	var st := slasher.settings
+
+	# sliders + value buttons
 	for row in SlashSettings.SLIDERS:
 		var key: String = row[0]
 		var val: float = st.get(key)
@@ -504,12 +554,17 @@ func sync_slash() -> void:
 		var vb := slash_values[key] as Button
 		vb.text = value_text(row[5], val, def)
 		_style_value(vb, absf(val - def) > float(row[4]) * 0.5)
+
+	# toggle buttons
 	for m in mode_buttons:
 		(mode_buttons[m] as Button).button_pressed = (m == st.mode)
 	for m in style_buttons:
 		(style_buttons[m] as Button).button_pressed = (m == st.draw_style)
 	for m in quality_buttons:
-		(quality_buttons[m] as Button).button_pressed = (m == -1 and Quality.auto) or (m == Quality.tier and not Quality.auto)
+		(quality_buttons[m] as Button).button_pressed = (
+			(m == -1 and Quality.auto) or (m == Quality.tier and not Quality.auto)
+		)
+
 	slash_last_copy = st.copy_text()
 	slash_copy_box.text = slash_last_copy
 
@@ -521,17 +576,19 @@ func _on_slash_copy() -> void:
 	slash_copy_box.select_all()
 
 
+# ---- camera actions
+
 func _on_slider(key: String, val: float) -> void:
 	if key == "outline_width":
 		Looks.set_outline_width(val)
 	elif key == "sun_height":
-		JunkTheme.get_default().sun_elevation = val  # runtime only (not saved)
+		JunkTheme.get_default().sun_elevation = val  # runtime only, not saved
 		if on_look_changed.is_valid():
 			on_look_changed.call()
 	elif key == "ground_var":
 		Looks.set_ground_variation(val)
 	elif key == "shadow_soft":
-		JunkTheme.get_default().shadow_blur = val   # runtime only (not saved), survives OUTLINE ON/OFF
+		JunkTheme.get_default().shadow_blur = val   # runtime only, survives OUTLINE ON/OFF
 		if sun != null:
 			sun.shadow_blur = val
 	else:
@@ -579,24 +636,41 @@ func sync() -> void:
 
 
 func copy_values_text() -> String:
-	return rig.copy_text() + (" outline=on" if Looks.outline_on else " outline=off") + " width=%.3f shadow=%.1f sun=%d ground=%.2f" % [Looks.outline_width(), _value("shadow_soft"), roundi(_value("sun_height")), _value("ground_var")]
+	return (
+		rig.copy_text()
+		+ (" outline=on" if Looks.outline_on else " outline=off")
+		+ " width=%.3f shadow=%.1f sun=%d ground=%.2f" % [
+			Looks.outline_width(), _value("shadow_soft"), roundi(_value("sun_height")), _value("ground_var")
+		]
+	)
 
 
 func _on_copy() -> void:
 	last_copy = copy_values_text()
 	copy_box.text = last_copy
 	var ok := _to_clipboard(last_copy)
-	copy_note.text = "Copied. Paste it to us (it is also in the box above)." if ok else "Select the text in the box above and copy it (Ctrl+C)."
+	copy_note.text = (
+		"Copied. Paste it to us (it is also in the box above)." if ok
+		else "Select the text in the box above and copy it (Ctrl+C)."
+	)
 	copy_box.select_all()
 
 
+# ---- clipboard + fps
+
 static func _to_clipboard(text: String) -> bool:
+	# web build, only works on a secure page
 	if OS.has_feature("web"):
-		var ok = JavaScriptBridge.eval("!!(window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText)", true)
+		var ok = JavaScriptBridge.eval(
+			"!!(window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText)", true
+		)
 		if ok == true:
-			JavaScriptBridge.eval("navigator.clipboard.writeText(%s).catch(function(){})" % JSON.stringify(text), true)
+			JavaScriptBridge.eval(
+				"navigator.clipboard.writeText(%s).catch(function(){})" % JSON.stringify(text), true
+			)
 			return true
 		return false
+
 	if DisplayServer.get_name() == "headless":
 		return false
 	DisplayServer.clipboard_set(text)
@@ -607,7 +681,13 @@ func _process(delta: float) -> void:
 	_fps_t -= delta
 	if _fps_t > 0.0 or panel == null or not panel.visible:
 		return
-	_fps_t = 0.5
-	var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
-	var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
-	fps_label.text = "FPS %d   draw calls %d   triangles %dk   %s x%.2f" % [Engine.get_frames_per_second(), dc, prims / 1000, Quality.label(), Quality.scale]
+	_fps_t = 0.5  # refresh twice a second
+	var dc := RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
+	)
+	var prims := RenderingServer.get_rendering_info(
+		RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME
+	)
+	fps_label.text = "FPS %d   draw calls %d   triangles %dk   %s x%.2f" % [
+		Engine.get_frames_per_second(), dc, prims / 1000, Quality.label(), Quality.scale
+	]

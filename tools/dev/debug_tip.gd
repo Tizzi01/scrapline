@@ -1,6 +1,6 @@
 extends SceneTree
-## Dev helper: runs HINGE east for a second and prints the katana tip height and the hand lift.
-##   godot --headless --path . --fixed-fps 60 -s res://tools/dev/debug_tip.gd
+# dev: runs HINGE east for a second, prints the katana tip height and the hand lift
+#   godot --headless --path . --fixed-fps 60 -s res://tools/dev/debug_tip.gd
 var main: Node
 var f := 0
 
@@ -17,13 +17,19 @@ func _process(_d: float) -> bool:
 	var player: Player = main.get_node("Player")
 	var hero: Node = player.get_node("ModelPivot").get("model")
 	var sp: SwingPose = hero.get("swing_pose")
+
+	# start in the south-west corner, hold the stick east
 	if f == 1:
 		player.teleport(Vector3(-9.5, 0, 9.0))
 		player.use_override = true
 		player.override_input = Vector2(1, 0)
+
+	# every 4 frames: tip height, then reset the min tracker
 	if f % 4 == 0:
 		var sn: Node3D = hero.get("sword_node")
 		var tipw := sn.global_transform * (sp.sword_axis_socket * float(hero.get("blade_len")))
-		print("f=%d lift=%.3f min=%.3f node_tip_y=%.3f axis=%s" % [f, sp.tip_lift, sp.min_tip_y, tipw.y, sp.sword_axis_socket])
+		print("f=%d lift=%.3f min=%.3f node_tip_y=%.3f axis=%s" % [
+			f, sp.tip_lift, sp.min_tip_y, tipw.y, sp.sword_axis_socket
+		])
 		sp.min_tip_y = 99.0
 	return f > 70

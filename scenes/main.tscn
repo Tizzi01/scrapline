@@ -1,33 +1,86 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene format=3 uid="uid://dh3jp3tbiogtn"]
 
-[ext_resource type="Script" path="res://scripts/main.gd" id="1_m"]
+[ext_resource type="Script" uid="uid://brhforcimw7nx" path="res://scripts/main.gd" id="1_m"]
 [ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_p"]
-[ext_resource type="Script" path="res://scripts/camera/cam_rig.gd" id="4_c"]
+[ext_resource type="Script" uid="uid://c2jbmxn2wg4od" path="res://scripts/camera/cam_rig.gd" id="4_c"]
 [ext_resource type="Resource" path="res://settings/camera.tres" id="5_s"]
-[ext_resource type="Script" path="res://scripts/enemies/dummy_spawner.gd" id="6_d"]
+[ext_resource type="Script" uid="uid://uis30dmyb01g" path="res://scripts/enemies/dummy_spawner.gd" id="6_d"]
 [ext_resource type="Resource" path="res://settings/dummy.tres" id="7_ds"]
-[ext_resource type="Script" path="res://scripts/combat/slasher.gd" id="8_sl"]
+[ext_resource type="Script" uid="uid://cct3e7itevjdl" path="res://scripts/combat/slasher.gd" id="8_sl"]
 [ext_resource type="Resource" path="res://settings/slash.tres" id="9_ss"]
+[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="10_hud"]
+[ext_resource type="PackedScene" path="res://scenes/fx/juice.tscn" id="11_juice"]
+[ext_resource type="PackedScene" path="res://scenes/fx/goo_fx.tscn" id="12_goo"]
+[ext_resource type="PackedScene" path="res://scenes/fx/slash_trail.tscn" id="13_trail"]
+[ext_resource type="PackedScene" path="res://scenes/fx/clang_fx.tscn" id="14_clang"]
+[ext_resource type="PackedScene" path="res://scenes/fx/swing_ring.tscn" id="15_ring"]
+[ext_resource type="PackedScene" path="res://scenes/fx/stroke_line.tscn" id="16_line"]
+[ext_resource type="Script" uid="uid://8m36q8woa1ve" path="res://scripts/core/quality.gd" id="17_q"]
+[ext_resource type="Resource" path="res://settings/quality.tres" id="18_qt"]
+[ext_resource type="Script" uid="uid://dpativc8x8vkt" path="res://scripts/enemies/attack/attack_director.gd" id="19_gqmmt"]
+[ext_resource type="Resource" path="res://settings/attack.tres" id="20_yc10j"]
+[ext_resource type="Script" uid="uid://bbny8k7g3hk8u" path="res://scripts/enemies/attack/wave_director.gd" id="21_yc10j"]
 
-[node name="Main" type="Node3D"]
+[node name="Main" type="Node3D" unique_id=948156354]
 script = ExtResource("1_m")
 
-[node name="Junkyard" parent="." instance=ExtResource("2_j")]
+[node name="Quality" type="Node" parent="." unique_id=161233817]
+script = ExtResource("17_q")
+levels = ExtResource("18_qt")
 
-[node name="Player" parent="." instance=ExtResource("3_p")]
+[node name="Junkyard" parent="." unique_id=811017259 instance=ExtResource("2_j")]
 
-[node name="CamRig" type="Node3D" parent="."]
+[node name="Player" parent="." unique_id=1485208151 instance=ExtResource("3_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
+
+[node name="CamRig" type="Node3D" parent="." unique_id=999666019]
 script = ExtResource("4_c")
 settings = ExtResource("5_s")
+target_path = NodePath("../Player")
 
-[node name="Dummies" type="Node3D" parent="."]
+[node name="Camera" type="Camera3D" parent="CamRig" unique_id=1783307218]
+transform = Transform3D(1, 0, 0, 0, 0.573576, 0.819152, 0, -0.819152, 0.573576, 0, 16.364, 15.398)
+current = true
+fov = 42.0
+near = 0.5
+far = 220.0
+
+[node name="Dummies" type="Node3D" parent="." unique_id=1332770597]
 script = ExtResource("6_d")
 settings = ExtResource("7_ds")
+spawn_marker = NodePath("../Junkyard/Spawns/DummySpawn")
 
-[node name="Slash" type="Node3D" parent="."]
+[node name="Slash" type="Node3D" parent="." unique_id=781252396]
 script = ExtResource("8_sl")
 tuning = ExtResource("9_ss")
 player_path = NodePath("../Player")
 rig_path = NodePath("../CamRig")
 spawner_path = NodePath("../Dummies")
+
+[node name="Juice" parent="Slash" unique_id=1108613013 instance=ExtResource("11_juice")]
+
+[node name="Goo" parent="Slash" unique_id=463935869 instance=ExtResource("12_goo")]
+
+[node name="Trail" parent="Slash" unique_id=171315688 instance=ExtResource("13_trail")]
+
+[node name="Clang" parent="Slash" unique_id=483167565 instance=ExtResource("14_clang")]
+top_level = true
+
+[node name="Ring" parent="Slash" unique_id=1561480810 instance=ExtResource("15_ring")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022, 4.5)
+top_level = true
+cast_shadow = 0
+
+[node name="StrokeLine" parent="Slash" unique_id=516480412 instance=ExtResource("16_line")]
+
+[node name="DashLine" type="MeshInstance3D" parent="Slash" unique_id=580405812]
+
+[node name="HUD" parent="." unique_id=1557976100 instance=ExtResource("10_hud")]
+
+[node name="AttackDirector" type="Node" parent="." unique_id=1073302938]
+script = ExtResource("19_gqmmt")
+settings = ExtResource("20_yc10j")
+
+[node name="WaveDirector" type="Node" parent="." unique_id=139625713]
+script = ExtResource("21_yc10j")

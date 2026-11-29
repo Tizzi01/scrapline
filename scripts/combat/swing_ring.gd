@@ -1,9 +1,8 @@
+@tool
 class_name SwingRing
 extends MeshInstance3D
-## The dotted SWING RANGE circle on the ground under HINGE (art/shaders/swing_ring.gdshader): the
-## AREA he can cut without walking. Subtle (settings ring_alpha, about 30%), a bit brighter while a
-## line is drawn (ring_alpha_draw). Slasher keeps it under the player and sets the INK meter (a thin
-## arc that shrinks as the ink is used) and the recovery refill (dots dim, then light up again).
+# the dotted swing range circle under HINGE, plus the ink meter arc and the recovery refill
+# Slasher keeps it under him and drives the meter / ready values
 
 var radius := 2.6
 var mat: ShaderMaterial
@@ -22,13 +21,22 @@ func _ready() -> void:
 	mat.set_shader_parameter("fade", _alpha)
 	mat.shader = shader()
 	mat.render_priority = 1
+
+	# colours
 	var th := JunkTheme.get_default()
 	mat.set_shader_parameter("meter_color", Color(th.slash_trail.lightened(0.2), 0.8))
 	mat.set_shader_parameter("dot_color", Color(1.0, 0.98, 0.94, 1.0))
 	set_alpha(0.3)
+
 	material_override = mat
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	set_radius(radius)
+
+
+# the mesh + material are made in code, so the editor never saves them into the scene
+func _validate_property(p: Dictionary) -> void:
+	if p.name == "mesh" or p.name == "material_override":
+		p.usage &= ~PROPERTY_USAGE_STORAGE
 
 
 func set_radius(r: float) -> void:
@@ -40,7 +48,7 @@ func set_radius(r: float) -> void:
 		mat.set_shader_parameter("radius", r)
 
 
-## The ring shader's angle for a flat offset (atan2(z, x)).
+# the shader's angle for a flat offset, atan2(z, x)
 static func angle_of(v: Vector3) -> float:
 	return atan2(v.z, v.x)
 
@@ -49,7 +57,7 @@ func follow(p: Vector3) -> void:
 	global_position = Vector3(p.x, 0.022, p.z)
 
 
-## used = 0..1 share of the allowed stroke, start = angle where it began (atan2(z, x)), dir = +1 / -1.
+# used = 0..1 of the allowed stroke, start = angle it began at, dir = +1 / -1
 func set_meter(on: bool, used: float, start: float, dir: float, span: float) -> void:
 	mat.set_shader_parameter("meter_on", 1.0 if on else 0.0)
 	mat.set_shader_parameter("meter", clampf(used, 0.0, 1.0))
@@ -58,7 +66,7 @@ func set_meter(on: bool, used: float, start: float, dir: float, span: float) -> 
 	mat.set_shader_parameter("meter_span", span)
 
 
-## Overall opacity (0..1). Smoothly approached, so it never pops.
+# overall opacity 0..1, eased in _process so it never pops
 func set_alpha(a: float) -> void:
 	_alpha_want = clampf(a, 0.0, 1.0)
 
@@ -68,6 +76,8 @@ var _alpha := 0.3
 
 
 func _process(delta: float) -> void:
+	if mat == null:
+		return
 	if absf(_alpha - _alpha_want) > 0.002:
 		_alpha = lerpf(_alpha, _alpha_want, 1.0 - exp(-12.0 * delta))
 		mat.set_shader_parameter("fade", _alpha)

@@ -1,7 +1,6 @@
 extends Node3D
-## Boot flow: loading screen -> build the Junkyard chapter -> walk around.
-## The scene (res://scenes/main.tscn) holds the chapter, the player and the camera rig as nodes,
-## so each can be swapped in the editor. This script only adds the UI layers and runs the steps.
+# boot flow: loading screen -> build the junkyard -> walk around
+# chapter, player and cam rig live in main.tscn, this just adds the ui and runs the steps
 
 @onready var chapter: JunkyardChapter = $Junkyard
 @onready var player: Player = $Player
@@ -15,47 +14,61 @@ var panel: DebugPanel
 var vignette: TextureRect
 var slash_input: SlashInput
 var quality: Quality
-var batched := 0           ## props merged by StaticBatch
-var load_log: Array = []   ## [step, progress] pairs as they really happened (tests)
-var boot_done := false     ## true once the loading screen starts to fade (everything built and warmed)
+var batched := 0           # props merged by StaticBatch
+var load_log: Array = []   # [step, progress] pairs as they happened (tests read it)
+var boot_done := false     # true once the loading screen starts fading
 
 
-
-
-## Loading is HONEST: the bar only moves when a real step is done.
-##   0.00 - 0.68  the chapter: lighting, ground, then the props in time slices
-##   0.68 - 0.74  the dummy (built and placed) and the UI
-##   0.74 - 1.00  shader warm-up: each material drawn once, a few per frame (ShaderWarm)
+# honest loading, bar only moves when a real step is done
+# chapter 0-0.68, dummy + ui to 0.74, shader warm-up to 1.0
 func _ready() -> void:
-	quality = Quality.new()
-	quality.name = "Quality"
-	add_child(quality)
+	# render quality: a saved node in main.tscn (made here if missing)
+	quality = get_node_or_null("Quality") as Quality
+	if quality == null:
+		quality = Quality.new()
+		quality.name = "Quality"
+		add_child(quality)
+
+	# loading screen up, hud + player asleep
 	loading = LoadingScreen.new()
 	add_child(loading)
+	var hud := get_node_or_null("HUD")
+	if hud != null:
+		_show_hud(hud, false)
 	player.process_mode = Node.PROCESS_MODE_DISABLED
 	player.teleport(_debug_spawn())
 	rig.target = player
 	rig.snap()
 	await get_tree().process_frame
+
+	# the chapter
 	await chapter.build(func(v: float) -> void: _progress(v * 0.68), _step)
-	# fewer draw calls: the solid props' meshes merged into a few chunks (originals hidden)
-	batched = StaticBatch.merge(chapter.layout_root, chapter)
+	# fewer draw calls: solid props merged into a few chunks (originals hidden)
+	batched = StaticBatch.merge(chapter.junk_props(), chapter)
+
+	# dummy + ui
 	_step("WAKING THE DUMMY")
 	spawner.start()
 	_build_ui()
 	player.stick = stick
 	_progress(0.74)
 	await get_tree().process_frame
+
+	# shaders
 	_step("WARMING SHADERS")
 	await ShaderWarm.run(self, rig.cam, _progress, 0.74, 1.0)
 	player.process_mode = Node.PROCESS_MODE_INHERIT
+
+	# web debug switches
 	if _query().contains("outline=0"):
 		panel.set_outline(false)
 	if _query().contains("mode=b"):
 		panel.set_mode(1)
-	print("JUNKYARD READY props=%d" % chapter.layout_root.get_child_count())
+	print("JUNKYARD READY props=%d" % chapter.junk_props().size())
 	boot_done = true
 	await loading.finish()
+
+	# demos
 	if _query().contains("demo=slash"):
 		_demo_slash()
 	elif _query().contains("demo=clang"):
@@ -73,75 +86,65 @@ func _step(name: String) -> void:
 
 
 func _build_ui() -> void:
-	var fx := CanvasLayer.new()
-	fx.layer = 1
-	add_child(fx)
-	# vignette: a radial gradient texture (dark warm corners, a darker bottom), no custom shader
-	var vg := Gradient.new()
-	var k := chapter.theme_res().vignette
-	var tint := Color(0.09, 0.05, 0.04)
-	vg.offsets = PackedFloat32Array([0.0, 0.42, 0.72, 1.0])
-	vg.colors = PackedColorArray([Color(tint, 0.0), Color(tint, 0.0), Color(tint, 0.42 * k), Color(tint, 0.95 * k)])
-	var gt := GradientTexture2D.new()
-	gt.gradient = vg
-	gt.width = 128
-	gt.height = 256
-	gt.fill = GradientTexture2D.FILL_RADIAL
-	gt.fill_from = Vector2(0.5, 0.45)
-	gt.fill_to = Vector2(1.0, 0.95)
-	vignette = TextureRect.new()
-	vignette.texture = gt
-	vignette.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	vignette.stretch_mode = TextureRect.STRETCH_SCALE
-	vignette.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	vignette.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fx.add_child(vignette)
-	# darker bottom (where the thumbs are; ART_EYE: dark bottom, dark corners)
-	var bg := Gradient.new()
-	bg.offsets = PackedFloat32Array([0.0, 0.72, 1.0])
-	bg.colors = PackedColorArray([Color(tint, 0.0), Color(tint, 0.0), Color(tint, 0.38 * k)])
-	var bt := GradientTexture2D.new()
-	bt.gradient = bg
-	bt.width = 4
-	bt.height = 128
-	bt.fill_from = Vector2(0.5, 0.0)
-	bt.fill_to = Vector2(0.5, 1.0)
-	var bottom := TextureRect.new()
-	bottom.texture = bt
-	bottom.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	bottom.stretch_mode = TextureRect.STRETCH_SCALE
-	bottom.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bottom.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	fx.add_child(bottom)
-	var hud := CanvasLayer.new()
-	hud.layer = 5
-	add_child(hud)
-	stick = FloatStick.new()
-	stick.name = "Stick"
-	hud.add_child(stick)
-	panel = DebugPanel.new()
-	panel.name = "DebugPanel"
-	hud.add_child(panel)
+	# the HUD is a saved scene (scenes/ui/hud.tscn), instanced in main.tscn as HUD
+	var hud := get_node_or_null("HUD")
+	if hud == null:
+		hud = (load("res://scenes/ui/hud.tscn") as PackedScene).instantiate()
+		hud.name = "HUD"
+		add_child(hud)
+
+	vignette = hud.get_node("Fx/Vignette") as TextureRect
+	_tint_vignette(hud, chapter.theme_res().vignette)
+
+	stick = hud.get_node("Controls/Stick") as FloatStick
+	panel = hud.get_node("Controls/DebugPanel") as DebugPanel
+	slash_input = hud.get_node("Controls/SlashInput") as SlashInput
+
+	# wire the panel to the game
 	panel.sun = chapter.sun
 	panel.setup(rig)
 	panel.on_look_changed = chapter.apply_theme
-	slash_input = SlashInput.new()
-	slash_input.name = "SlashInput"
-	hud.add_child(slash_input)
-	hud.move_child(slash_input, 0)
+
 	slash_input.slasher = slasher
 	slash_input.stick = stick
 	panel.quality = quality
 	panel.setup_slash(slasher, spawner, stick)
+
+	# touches on the panel never move the stick or draw a swing
 	stick.blockers = panel.blockers()
 	slash_input.blockers = panel.blockers()
 	stick.set_enabled(not slasher.mode_b())
 
+	_show_hud(hud, true)
 
-## Web debug: index.html?at=x,z starts the player at that spot, ?outline=0 starts with OUTLINE OFF,
-## ?stats=1 prints draw calls and triangles to the browser console, ?mode=b starts in ONE FINGER,
-## ?demo=slash plays a scripted swing through the dummy and freezes mid-slash (for screenshots),
-## ?demo=clang swings into a crate (bounce, sparks, stun; &freeze=N freezes N frames after the clang).
+
+# the HUD sleeps (hidden, no input) until the level is built
+func _show_hud(hud: Node, on: bool) -> void:
+	hud.process_mode = Node.PROCESS_MODE_INHERIT if on else Node.PROCESS_MODE_DISABLED
+	for layer in hud.get_children():
+		if layer is CanvasLayer:
+			(layer as CanvasLayer).visible = on
+
+
+# vignette strength from the theme (dark warm corners, darker bottom where the thumbs are)
+func _tint_vignette(hud: Node, k: float) -> void:
+	var tint := Color(0.09, 0.05, 0.04)
+
+	# corners
+	var corners := (hud.get_node("Fx/Vignette") as TextureRect).texture as GradientTexture2D
+	var c_cols := PackedColorArray([
+		Color(tint, 0.0), Color(tint, 0.0), Color(tint, 0.42 * k), Color(tint, 0.95 * k)])
+	corners.gradient.colors = c_cols
+
+	# bottom
+	var bottom := (hud.get_node("Fx/Bottom") as TextureRect).texture as GradientTexture2D
+	var b_cols := PackedColorArray([Color(tint, 0.0), Color(tint, 0.0), Color(tint, 0.38 * k)])
+	bottom.gradient.colors = b_cols
+
+
+# ---- web debug
+
+# the page's ?query string (web only), switches listed in ARCHITECTURE.txt / STEP2-SLASH.txt
 func _query() -> String:
 	if OS.has_feature("web"):
 		var q = JavaScriptBridge.eval("location.search", true)
@@ -149,6 +152,7 @@ func _query() -> String:
 	return ""
 
 
+# ?at=x,z starts the player there
 func _debug_spawn() -> Vector3:
 	var q := _query()
 	var i := q.find("at=")
@@ -171,11 +175,15 @@ func _process(delta: float) -> void:
 		_stats_t += delta
 		if _stats_on == 1 and _stats_t > 2.0:
 			_stats_t = 0.0
-			print("STATS draw_calls=%d triangles=%d fps=%d quality=%s scale=%.2f" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second(), Quality.label(), Quality.scale])
+			print("STATS draw_calls=%d triangles=%d fps=%d quality=%s scale=%.2f" % [
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME),
+				RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME),
+				Engine.get_frames_per_second(), Quality.label(), Quality.scale])
 
 
-## ?demo=slash: a scripted stroke through the dummy, frozen a few frames after the first cut so the
-## trail, the goo and the flying part are all on screen (screenshots).
+# ---- demos
+
+# ?demo=slash: scripted stroke through the dummy, freezes a few frames after the first cut
 func _demo_slash() -> void:
 	if _query().contains("line="):
 		_demo_line()
@@ -183,6 +191,8 @@ func _demo_slash() -> void:
 	var d := spawner.dummy
 	if d == null:
 		return
+
+	# stand next to the dummy and let things settle
 	player.teleport(d.global_position + Vector3(0.0, 0, 1.6))
 	rig.snap()
 	for i in 20:
@@ -190,6 +200,7 @@ func _demo_slash() -> void:
 	var cam := rig.cam
 	var a := cam.unproject_position(d.global_position + Vector3(1.6, 0, 0.3))
 	var b := cam.unproject_position(d.global_position + Vector3(-1.6, 0, 0.0))
+
 	# dev switches to isolate effects: &nogoo=1 &notrail=1 &noimpact=1
 	if _query().contains("nogoo=1"):
 		slasher.settings.goo_amount = 0.0
@@ -197,11 +208,12 @@ func _demo_slash() -> void:
 		slasher.trail.visible = false
 	if _query().contains("noimpact=1"):
 		slasher.set_meta("no_impact", true)
-	# &trail=0.6: a longer trail for screenshots (headless browsers render at a few fps, so a 0.13 s
-	# trail is gone before the frame is captured)
+	# &trail=0.6: longer trail so headless screenshots still catch it
 	if _query().contains("trail="):
 		slasher.settings.trail_time = _query_num("trail", slasher.settings.trail_time)
 	print("DEMO fps=%d" % Engine.get_frames_per_second())
+
+	# draw the stroke
 	var hit := [0]
 	slasher.cut.connect(func(_d: CyborgDummy, _r: String) -> void: hit[0] += 1)
 	slasher.press(a)
@@ -210,6 +222,8 @@ func _demo_slash() -> void:
 		slasher.drag(a.lerp(b, float(i) / n))
 		await get_tree().physics_frame
 	slasher.release(b)   # DRAW THEN RELEASE: the swing starts on the lift
+
+	# wait for the cut, then &after=N more frames
 	var after := 0
 	for i in 120:
 		await get_tree().physics_frame
@@ -217,13 +231,14 @@ func _demo_slash() -> void:
 			after += 1
 			if after >= int(_query_num("after", 5.0)):
 				break
+
+	# freeze
 	print("DEMO cuts=%d kills=%d state=%d" % [slasher.cuts, slasher.kills, slasher.state])
 	slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
-	Engine.time_scale = 0.0001   # (not 0: physics with a zero step can blow resting debris up)
+	Engine.time_scale = 0.0001   # not 0, a zero physics step can blow resting debris up
 
 
-## ?demo=slash&line=near|mid|far|zig&at=N: draw that line around HINGE in open ground, release, and
-## freeze N physics frames after the lift (to look at the body pose mid-swing).
+# ?demo=slash&line=near|mid|far|zig&at=N: draw that line around HINGE, freeze N frames after the lift
 func _demo_line() -> void:
 	player.teleport(Vector3(-4.0, 0, 7.5))
 	player.facing = 0.0
@@ -233,6 +248,8 @@ func _demo_line() -> void:
 	rig.snap()
 	for i in 30:
 		await get_tree().physics_frame
+
+	# the line points, around HINGE
 	var q := _query()
 	var r := slasher.settings.ring_radius
 	var pts: Array[Vector3] = []
@@ -244,7 +261,8 @@ func _demo_line() -> void:
 			var a := deg_to_rad(lerpf(-60.0, -140.0, i / 14.0))
 			pts.append(Vector3(cos(a), 0, sin(a)) * r * 0.88)
 	elif q.contains("line=zig"):
-		var zz := [Vector3(-1.6, 0, -1.0), Vector3(-0.6, 0, -2.0), Vector3(0.2, 0, -0.9), Vector3(1.2, 0, -1.9)]
+		var zz := [
+			Vector3(-1.6, 0, -1.0), Vector3(-0.6, 0, -2.0), Vector3(0.2, 0, -0.9), Vector3(1.2, 0, -1.9)]
 		for k in zz.size() - 1:
 			for i in 6:
 				pts.append((zz[k] as Vector3).lerp(zz[k + 1], i / 5.0))
@@ -252,6 +270,8 @@ func _demo_line() -> void:
 		for i in 15:
 			var a := deg_to_rad(lerpf(-160.0, -30.0, i / 14.0))
 			pts.append(Vector3(cos(a), 0, sin(a)) * 1.5)
+
+	# draw it and let go
 	var h := player.global_position
 	var cam := rig.cam
 	slasher.press(cam.unproject_position(h + pts[0]))
@@ -259,15 +279,20 @@ func _demo_line() -> void:
 		slasher.drag(cam.unproject_position(h + p))
 		await get_tree().physics_frame
 	slasher.release(cam.unproject_position(h + pts[pts.size() - 1]))
+
+	# N frames into the swing, print the pose and freeze
 	var n := int(_query_num("at", 8.0))
 	for i in n:
 		await get_tree().physics_frame
 	var sp := slasher.pose()
-	print("DEMO line phase=%d state=%d s=%.2f/%.2f tip_err=%.3f off=%s w=%.2f" % [slasher.phase, slasher.state, slasher.swing_s, slasher.stroke.length, sp.tip_error if sp else -1.0, str(sp.root_off) if sp else "", sp.w if sp else 0.0])
+	print("DEMO line phase=%d state=%d s=%.2f/%.2f tip_err=%.3f off=%s w=%.2f" % [
+		slasher.phase, slasher.state, slasher.swing_s, slasher.stroke.length,
+		sp.tip_error if sp else -1.0, str(sp.root_off) if sp else "", sp.w if sp else 0.0])
 	slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
 	Engine.time_scale = 0.0001
 
 
+# number after key= in the query, or def
 func _query_num(key: String, def: float) -> float:
 	var q := _query()
 	var i := q.find(key + "=")
@@ -276,11 +301,7 @@ func _query_num(key: String, def: float) -> float:
 	return q.substr(i + key.length() + 1).split("&")[0].to_float()
 
 
-## ?demo=clang: a scripted DRAW THEN RELEASE swing into Crate_A. The blade bounces off (sparks,
-## flash, hit-stop, stun, dizzy stars). &target=car (Car2, the island wreck) or &target=barrel
-## (BarrelPush4) swings into that tall prop instead, from a side where nothing else is in the way. &freeze=N freezes N physics
-## frames after the clang (screenshots); &repeat=1 swings again every 2 s (to watch it live); without
-## them the game goes on normally.
+# ?demo=clang: scripted release swing into Crate_A (or &target=car / barrel), bounce + sparks + stun
 func _demo_clang() -> void:
 	var q := _query()
 	var target := "Crate_A"
@@ -288,10 +309,11 @@ func _demo_clang() -> void:
 		target = "Car2"
 	elif q.contains("target=barrel"):
 		target = "BarrelPush4"
-	var prop := chapter.layout_root.get_node_or_null(target) as JunkProp
+	var prop := chapter.prop(target) as JunkProp
 	if prop == null:
 		print("DEMO clang: no %s" % target)
 		return
+
 	# the line: 1.6 m in front of HINGE, starting beside the prop in the open and sweeping into it
 	var plan := _demo_approach(prop, target == "Crate_A")
 	var h0: Vector3 = plan[0]
@@ -299,11 +321,14 @@ func _demo_clang() -> void:
 	var side: Vector3 = plan[2]
 	var reach: float = plan[3]
 	while true:
+		# stand and settle
 		player.teleport(h0)
 		player.facing = Slasher.yaw_of(fwd)
 		rig.snap()
 		for i in 30:
 			await get_tree().physics_frame
+
+		# draw then release
 		var h := player.global_position
 		var cam := rig.cam
 		var b0 := slasher.bounces
@@ -314,12 +339,18 @@ func _demo_clang() -> void:
 			slasher.drag(cam.unproject_position(a.lerp(b, i / 12.0)))
 			await get_tree().physics_frame
 		slasher.release(cam.unproject_position(b))
+
+		# wait for the clang
 		for i in 90:
 			await get_tree().physics_frame
 			if slasher.bounces > b0:
 				break
 		var hit: Node = slasher.last_clang.get("prop") if slasher.bounces > b0 else null
-		print("DEMO clang target=%s bounces=%d prop=%s state=%d top=%.2f" % [target, slasher.bounces - b0, hit.name if hit != null else "-", slasher.state, slasher.top_height(prop.body)])
+		print("DEMO clang target=%s bounces=%d prop=%s state=%d top=%.2f" % [
+			target, slasher.bounces - b0, hit.name if hit != null else "-", slasher.state,
+			slasher.top_height(prop.body)])
+
+		# &freeze=N, &repeat=1, or just carry on
 		if q.contains("freeze="):
 			for i in int(_query_num("freeze", 4.0)):
 				await get_tree().physics_frame
@@ -331,9 +362,7 @@ func _demo_clang() -> void:
 		await get_tree().create_timer(2.0).timeout
 
 
-## Where HINGE stands for the clang demo: [hero spot, forward, side, how far to the side the line
-## starts]. Tries 8 directions around the prop and keeps one where his spot is clear and nothing but
-## the prop is between the start of the line and the prop.
+# where HINGE stands for the clang demo: [spot, forward, side, how far to the side the line starts]
 func _demo_approach(prop: JunkProp, simple: bool) -> Array:
 	var c := prop.global_position
 	c.y = 0.0
@@ -344,6 +373,8 @@ func _demo_approach(prop: JunkProp, simple: bool) -> Array:
 	var space := get_world_3d().direct_space_state
 	var ex: Array[RID] = [player.get_rid()]
 	var best := []
+
+	# try 8 directions, keep the first with a clear spot and a clear line into the prop
 	for k in 8:
 		var ang := TAU * k / 8.0
 		var u := Vector3(sin(ang), 0, cos(ang))          # from the prop toward HINGE
@@ -352,6 +383,8 @@ func _demo_approach(prop: JunkProp, simple: bool) -> Array:
 		var reach := clampf(half * 0.6 + 0.6, 1.2, 2.0)
 		var h := c + u * (half * 0.55 + 1.6)
 		var start := h + fwd * 1.6 - side * reach + Vector3.UP * 0.7
+
+		# his spot is free
 		var q := PhysicsShapeQueryParameters3D.new()
 		var sph := SphereShape3D.new()
 		sph.radius = 0.6
@@ -360,21 +393,26 @@ func _demo_approach(prop: JunkProp, simple: bool) -> Array:
 		q.exclude = ex
 		if not space.intersect_shape(q, 1).is_empty():
 			continue
+
+		# the line start is free
 		q.transform = Transform3D(Basis(), start)
 		sph.radius = 0.3
 		if not space.intersect_shape(q, 1).is_empty():
 			continue
+
+		# nothing but the prop between the start and the prop
 		var r := space.intersect_ray(PhysicsRayQueryParameters3D.create(start, c + Vector3.UP * 0.7, 1, ex))
 		if r.is_empty() or Slasher.junk_of(r["collider"]) != prop:
 			continue
 		best = [h, fwd, side, reach]
 		break
+
 	if best.is_empty():
 		return [c + Vector3(0, 0, half + 1.6), Vector3.FORWARD, Vector3.RIGHT, 1.9]
 	return best
 
 
-## The world box of a prop's collision shapes.
+# world box of a prop's collision shapes
 func _body_box(prop: JunkProp) -> AABB:
 	var box := AABB(prop.global_position, Vector3.ZERO)
 	for c in prop.body.get_children():

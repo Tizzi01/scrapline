@@ -1,10 +1,388 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene format=3]
 
-[ext_resource type="Script" path="res://scenes/chapters/junkyard_chapter.gd" id="1_c"]
-[ext_resource type="Resource" path="res://themes/junkyard.tres" id="2_t"]
-[ext_resource type="PackedScene" path="res://scenes/chapters/junkyard_layout.tscn" id="3_l"]
+[ext_resource type="PackedScene" path="res://props/backdrop_junk.tscn" id="1_backdrop_junk"]
+[ext_resource type="PackedScene" path="res://props/bale_stack.tscn" id="2_bale_stack"]
+[ext_resource type="PackedScene" path="res://props/barrel.tscn" id="3_barrel"]
+[ext_resource type="PackedScene" path="res://props/car_shell.tscn" id="4_car_shell"]
+[ext_resource type="PackedScene" path="res://props/container.tscn" id="5_container"]
+[ext_resource type="PackedScene" path="res://props/crate.tscn" id="6_crate"]
+[ext_resource type="PackedScene" path="res://props/fence_run.tscn" id="7_fence_run"]
+[ext_resource type="PackedScene" path="res://props/light_pole.tscn" id="8_light_pole"]
+[ext_resource type="PackedScene" path="res://props/oil_puddle.tscn" id="9_oil_puddle"]
+[ext_resource type="PackedScene" path="res://props/scrap_pile.tscn" id="10_scrap_pile"]
+[ext_resource type="PackedScene" path="res://props/tire_stack.tscn" id="11_tire_stack"]
+[ext_resource type="PackedScene" path="res://props/ground_decal.tscn" id="12_ground_decal"]
+[ext_resource type="Script" path="res://scenes/chapters/junkyard_chapter.gd" id="ch_script"]
+[ext_resource type="Resource" path="res://themes/junkyard.tres" id="ch_theme"]
+[ext_resource type="Script" path="res://scenes/chapters/junk_ground.gd" id="ground_script"]
+
+[sub_resource type="Environment" id="Env_sky"]
+background_mode = 1
+background_color = Color(0.07, 0.055, 0.05, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.54, 0.42, 0.45, 1)
+ambient_light_energy = 0.86
+reflected_light_source = 1
+tonemap_mode = 2
+tonemap_white = 5.0
+
+[sub_resource type="BoxShape3D" id="Box_North"]
+size = Vector3(28, 6, 3)
+
+[sub_resource type="BoxShape3D" id="Box_South"]
+size = Vector3(28, 6, 3)
+
+[sub_resource type="BoxShape3D" id="Box_West"]
+size = Vector3(3, 6, 32)
+
+[sub_resource type="BoxShape3D" id="Box_East"]
+size = Vector3(3, 6, 32)
+
+[sub_resource type="WorldBoundaryShape3D" id="Floor_shape"]
 
 [node name="Junkyard" type="Node3D"]
-script = ExtResource("1_c")
-palette = ExtResource("2_t")
-layout = ExtResource("3_l")
+script = ExtResource("ch_script")
+palette = ExtResource("ch_theme")
+
+[node name="Lighting" type="Node3D" parent="."]
+
+[node name="Sky" type="WorldEnvironment" parent="Lighting"]
+environment = SubResource("Env_sky")
+
+[node name="Sun" type="DirectionalLight3D" parent="Lighting"]
+transform = Transform3D(-0.819152, 0.515527, -0.251439, 0, 0.438371, 0.898794, 0.573576, 0.736249, -0.359093, 0, 20, 0)
+light_color = Color(1, 0.88, 0.74, 1)
+light_energy = 0.98
+light_angular_distance = 1.0
+shadow_enabled = true
+shadow_bias = 0.1
+shadow_normal_bias = 2.0
+shadow_opacity = 0.7
+shadow_blur = 2.6
+directional_shadow_mode = 0
+directional_shadow_fade_start = 1.0
+directional_shadow_max_distance = 40.0
+
+[node name="Ground" type="Node3D" parent="."]
+script = ExtResource("ground_script")
+
+[node name="OilPuddles" type="Node3D" parent="Ground"]
+
+[node name="Decals" type="Node3D" parent="Ground"]
+
+[node name="Walls" type="StaticBody3D" parent="." groups=["solid"]]
+
+[node name="North" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -14.5)
+shape = SubResource("Box_North")
+
+[node name="South" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 14.5)
+shape = SubResource("Box_South")
+
+[node name="West" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12.5, 3, 0)
+shape = SubResource("Box_West")
+
+[node name="East" type="CollisionShape3D" parent="Walls"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12.5, 3, 0)
+shape = SubResource("Box_East")
+
+[node name="Floor" type="CollisionShape3D" parent="Walls"]
+shape = SubResource("Floor_shape")
+
+[node name="Fences" type="Node3D" parent="."]
+
+[node name="Props" type="Node3D" parent="."]
+
+[node name="Oil1" parent="Ground/OilPuddles" instance=ExtResource("9_oil_puddle")]
+transform = Transform3D(0.939693, 0, 0.34202, 0, 1, 0, -0.34202, 0, 0.939693, 2.6, 0, -4.4)
+radius = 0.65
+
+[node name="Oil2" parent="Ground/OilPuddles" instance=ExtResource("9_oil_puddle")]
+transform = Transform3D(0.866025, 0, -0.5, 0, 1, 0, 0.5, 0, 0.866025, -6.0, 0, 3.2)
+radius = 0.58
+
+[node name="Oil3" parent="Ground/OilPuddles" instance=ExtResource("9_oil_puddle")]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -2.5, 0, 9.6)
+radius = 0.79
+
+[node name="Oil4" parent="Ground/OilPuddles" instance=ExtResource("9_oil_puddle")]
+transform = Transform3D(0.5, 0, 0.866025, 0, 1, 0, -0.866025, 0, 0.5, 7.8, 0, 6.8)
+radius = 0.5
+
+[node name="Oil5" parent="Ground/OilPuddles" instance=ExtResource("9_oil_puddle")]
+transform = Transform3D(0.965926, 0, -0.258819, 0, 1, 0, 0.258819, 0, 0.965926, -8.0, 0, -8.4)
+radius = 0.72
+
+[node name="Oil6" parent="Ground/OilPuddles" instance=ExtResource("9_oil_puddle")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 4.6, 0, -0.3)
+radius = 0.43
+
+[node name="StainA1" parent="Ground/Decals" instance=ExtResource("12_ground_decal")]
+transform = Transform3D(0.819152, 0, 0.573576, 0, 1, 0, -0.573576, 0, 0.819152, 6, 0, 7.2)
+kind = "stain_a"
+size = 0.9
+strength = 0.55
+
+[node name="StainA2" parent="Ground/Decals" instance=ExtResource("12_ground_decal")]
+transform = Transform3D(0.939693, 0, -0.34202, 0, 1, 0, 0.34202, 0, 0.939693, -7.6, 0, 9.8)
+kind = "stain_a"
+size = 1.1
+strength = 0.6
+
+[node name="StainB1" parent="Ground/Decals" instance=ExtResource("12_ground_decal")]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, 0.8, 0, -1.2)
+kind = "stain_b"
+size = 1.0
+strength = 0.32
+
+[node name="StainB2" parent="Ground/Decals" instance=ExtResource("12_ground_decal")]
+transform = Transform3D(0.5, 0, -0.866025, 0, 1, 0, 0.866025, 0, 0.5, 8.3, 0, -3)
+kind = "stain_b"
+size = 0.8
+strength = 0.35
+
+[node name="Tracks1" parent="Ground/Decals" instance=ExtResource("12_ground_decal")]
+transform = Transform3D(0.965926, 0, 0.258819, 0, 1, 0, -0.258819, 0, 0.965926, -3.5, 0, 0.5)
+kind = "tracks"
+size = 0.9
+strength = 0.28
+
+[node name="Tracks2" parent="Ground/Decals" instance=ExtResource("12_ground_decal")]
+transform = Transform3D(-0.087156, 0, 0.996195, 0, 1, 0, -0.996195, 0, -0.087156, 5.6, 0, -9.6)
+kind = "tracks"
+size = 0.8
+strength = 0.28
+
+[node name="FenceNorth" parent="Fences" instance=ExtResource("7_fence_run")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, -13)
+length = 22.8
+height_min = 2.2
+height_max = 2.9
+
+[node name="FenceSouth" parent="Fences" instance=ExtResource("7_fence_run")]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0, 0, 13)
+length = 22.8
+height_min = 1.2
+height_max = 1.6
+gate_at = 0.0
+gate_width = 3.2
+
+[node name="FenceWest" parent="Fences" instance=ExtResource("7_fence_run")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -11, 0, 0)
+length = 26.8
+height_min = 2.0
+height_max = 2.7
+
+[node name="FenceEast" parent="Fences" instance=ExtResource("7_fence_run")]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 11, 0, 0)
+length = 26.8
+height_min = 2.0
+height_max = 2.7
+
+[node name="BackNorth" parent="Fences" instance=ExtResource("1_backdrop_junk")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 0, 0, -14.4)
+length = 36.0
+depth = 7.0
+bales = 16
+tires = 12
+
+[node name="BackSouth" parent="Fences" instance=ExtResource("1_backdrop_junk")]
+transform = Transform3D(-1, 0, 1.22465e-16, 0, 1, 0, -1.22465e-16, 0, -1, 0, 0, 14.4)
+length = 36.0
+depth = 5.0
+bales = 12
+tires = 10
+darken = 0.4
+
+[node name="BackWest" parent="Fences" instance=ExtResource("1_backdrop_junk")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, -12.4, 0, 0)
+length = 30.0
+depth = 6.0
+bales = 12
+tires = 10
+
+[node name="BackEast" parent="Fences" instance=ExtResource("1_backdrop_junk")]
+transform = Transform3D(6.12323e-17, 0, -1, 0, 1, 0, 1, 0, 6.12323e-17, 12.4, 0, 0)
+length = 30.0
+depth = 6.0
+bales = 12
+tires = 10
+
+[node name="ContainerRed" parent="Props" instance=ExtResource("5_container")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0, -11.6)
+rust = 0.7
+
+[node name="ContainerOlive" parent="Props" instance=ExtResource("5_container")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.7, 0, -9.5)
+rust = 0.5
+paint = Color(0.46, 0.47, 0.36, 1)
+length = 7.0
+
+[node name="Car1" parent="Props" instance=ExtResource("4_car_shell")]
+transform = Transform3D(0.034899, 0, -0.999391, 0, 1, 0, 0.999391, 0, 0.034899, 6.2, 0, 11.9)
+
+[node name="Car2" parent="Props" instance=ExtResource("4_car_shell")]
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -3.8, 0, -4.6)
+
+[node name="Car3" parent="Props" instance=ExtResource("4_car_shell")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.4, 0, -0.6)
+
+[node name="CarFlipped" parent="Props" instance=ExtResource("4_car_shell")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.98, 0, -11.9)
+flipped = true
+
+[node name="PileEast" parent="Props" instance=ExtResource("10_scrap_pile")]
+transform = Transform3D(0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, 0.766044, 9.6, 0, 10.2)
+radius = 1.4
+
+[node name="PileSouthWest" parent="Props" instance=ExtResource("10_scrap_pile")]
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -6, 0, 3.6)
+radius = 1.6
+pieces = 2
+
+[node name="Tires1" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.95, 0, -12.4)
+count = 4
+
+[node name="Tires2" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.0, 0, -12.4)
+count = 3
+
+[node name="Tires3" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 0, -12.4)
+count = 2
+
+[node name="Tires4" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.45, 0, 12.45)
+count = 5
+
+[node name="Tires5" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0, 12.45)
+count = 3
+
+[node name="Tires7" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.4, 0, 12.45)
+count = 4
+
+[node name="Tires8" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.45, 0, 12.45)
+count = 2
+
+[node name="Tires9" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.45, 0, 11.5)
+count = 3
+
+[node name="Tires10" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 0, 12.4)
+count = 3
+
+[node name="Tires11" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 0, 12.4)
+count = 2
+
+[node name="BalesNW" parent="Props" instance=ExtResource("2_bale_stack")]
+transform = Transform3D(0.994522, 0, 0.104528, 0, 1, 0, -0.104528, 0, 0.994522, -10.2, 0, -12.2)
+count = 2
+
+[node name="BalesNW2" parent="Props" instance=ExtResource("2_bale_stack")]
+transform = Transform3D(0.990268, 0, -0.139173, 0, 1, 0, 0.139173, 0, 0.990268, -10.2, 0, -10.6)
+count = 1
+
+[node name="BalesSE" parent="Props" instance=ExtResource("2_bale_stack")]
+transform = Transform3D(0.997564, 0, -0.069756, 0, 1, 0, 0.069756, 0, 0.997564, 10.2, 0, 12.2)
+count = 2
+
+[node name="BalesSE2" parent="Props" instance=ExtResource("2_bale_stack")]
+transform = Transform3D(0.987688, 0, 0.156434, 0, 1, 0, -0.156434, 0, 0.987688, 8.75, 0, 12.25)
+count = 1
+
+[node name="BarrelW1" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.45, 0, -4.6)
+
+[node name="BarrelW2" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.45, 0, -3.72)
+
+[node name="BarrelW3" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.45, 0, 8.4)
+
+[node name="BarrelTipped" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -10.45, 0, -2.85)
+tipped = true
+
+[node name="BarrelPush1" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, -3)
+pushable = true
+
+[node name="BarrelPush2" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4.75, 0, -2.55)
+pushable = true
+
+[node name="BarrelPush4" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3.5, 0, 4.6)
+pushable = true
+
+[node name="Crate_A" parent="Props" instance=ExtResource("6_crate")]
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 1.6, 0, -2)
+size = 1.0
+
+[node name="CrateStack1" parent="Props" instance=ExtResource("6_crate")]
+transform = Transform3D(0.997564, 0, 0.069756, 0, 1, 0, -0.069756, 0, 0.997564, -10.4, 0, -0.95)
+size = 1.1
+stack = 2
+
+[node name="CrateStack3" parent="Props" instance=ExtResource("6_crate")]
+transform = Transform3D(0.997564, 0, -0.069756, 0, 1, 0, 0.069756, 0, 0.997564, -8.45, 0, 12.4)
+size = 1.0
+stack = 2
+
+[node name="PoleWest" parent="Props" instance=ExtResource("8_light_pole")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.55, 0, -1.9)
+
+[node name="PoleEast" parent="Props" instance=ExtResource("8_light_pole")]
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10.55, 0, -5.3)
+
+[node name="PoleSouthWest" parent="Props" instance=ExtResource("8_light_pole")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.55, 0, 7.4)
+
+[node name="PoleMid" parent="Props" instance=ExtResource("8_light_pole")]
+transform = Transform3D(0, 0, -1, 0, 1, 0, 1, 0, 0, 0, 0, -12.55)
+height = 5.6
+
+[node name="TirePush1" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, 8.5)
+count = 1
+pushable = true
+
+[node name="TirePush3" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, -8.4)
+count = 1
+pushable = true
+
+[node name="TirePush4" parent="Props" instance=ExtResource("11_tire_stack")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 0, -0.6)
+count = 1
+pushable = true
+
+[node name="Island2Pile" parent="Props" instance=ExtResource("10_scrap_pile")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.4, 0, 5.9)
+radius = 1.15
+pieces = 2
+
+[node name="Island2Drum" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.35, 0, 5)
+
+[node name="Island2Tipped" parent="Props" instance=ExtResource("3_barrel")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 4.95, 0, 6.1)
+tipped = true
+
+[node name="Spawns" type="Node3D" parent="."]
+
+[node name="PlayerSpawn" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
+gizmo_extents = 0.6
+
+[node name="DummySpawn" type="Marker3D" parent="Spawns"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0, 0.6)
+gizmo_extents = 0.6

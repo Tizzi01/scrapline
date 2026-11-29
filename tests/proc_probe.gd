@@ -1,9 +1,10 @@
 extends Node
-## Dev: which subtree eats the process time? Run:
-##   godot --headless --path . --fixed-fps 60 res://tests/proc_probe.tscn
+# dev: which subtree eats the process time?
+#   godot --headless --path . --fixed-fps 60 res://tests/proc_probe.tscn
 var main: Node
 
 
+# average ms per frame over `frames` frames
 func _avg(frames: int) -> float:
 	await get_tree().process_frame
 	var t0 := Time.get_ticks_usec()
@@ -18,8 +19,10 @@ func _ready() -> void:
 	while not main.get("boot_done"):
 		await get_tree().process_frame
 	for i in 60:
-		await get_tree().process_frame
+		await get_tree().process_frame  # let it settle
 	print("PROBE all on: %.2f ms" % await _avg(120))
+
+	# switch off each child of main in turn
 	var names := []
 	for c in main.get_children():
 		names.append(c)
@@ -30,6 +33,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 		print("PROBE without %s (%s): %.2f ms" % [n.name, n.get_class(), await _avg(90)])
 		n.process_mode = old
+
 	# deeper: the hero
 	var pv := main.get_node("Player/ModelPivot")
 	var hero: Node = pv.get("model")

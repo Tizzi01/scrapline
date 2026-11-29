@@ -1,54 +1,31 @@
 class_name Slasher
 extends Node3D
-## THE SLASH. Two control modes (settings.mode, debug panel) and, in mode A, two draw styles:
-##
-## MODE A, STICK + DRAW: the fixed stick moves HINGE; a stroke anywhere else (the right thumb, the
-##   mouse on PC) is a line drawn on the ground around him. The dotted ring is the AREA he can cut
-##   without walking: any line inside it works (near, far, zigzag, curve, straight). A stroke that
-##   starts outside the ring does nothing; the part of a line outside it is pulled onto its edge.
-##   DRAW THEN RELEASE (default, like the reference): a dashed preview appears where you draw; when
-##     the finger LIFTS, HINGE swings and the blade TIP runs along exactly that line (eased, at
-##     swing_speed), the whole body solving for it (SwingPose). Nothing swings before the lift.
-##   LIVE: the blade tip follows the finger in real time while it moves.
-## MODE B, ONE FINGER: no stick. A stroke anywhere draws a dash line from HINGE (1:1, relative);
-##   time slows while the finger is down. Same two styles (settings.draw_style):
-##   DRAW THEN RELEASE (default): the line is a dashed preview (state PLAN) and HINGE dashes along
-##     it when the finger lifts, cutting what he passes.
-##   LIVE: he dashes along the line while it is drawn.
-##
-## INK: one stroke may be at most stroke_turns x the ring's circumference long (0.75 = "270
-## degrees") and may wind at most the same 270 degrees around HINGE (no spiral spins). The ink is
-## full again for the next stroke. After each swing there is a short RECOVERY scaled by the length.
-## JUNK CANNOT BE CUT: if the blade (hilt to tip) touches a junk prop during a mode A swing, it
-## BOUNCES OFF (the swing stops at the contact, the tip rebounds back along the line), the metal
-## CLANGs (sparks, a warm flash, a hit-stop, a camera kick, the clang_sound hook) and HINGE is
-## STUNNED for stun_time (no movement, no new stroke, a wobble and dizzy stars). Pushable junk gets
-## a shove. Robots before the junk on the same swing are still cut. See prop_contact().
-## Every value is in settings/slash.tres.
+# the slash: modes A / B, the stroke, the swing timeline, cutting, the clang on junk
+# how it all plays is in STEP2-SLASH.txt, every value lives in settings/slash.tres
 
 signal cut(dummy: CyborgDummy, result: String)
 signal swing_started
 signal swing_ended(length: float)
-signal clanged(at: Vector3, prop: Node3D, power: float)   ## the blade bounced off junk (sound / haptics hook)
+signal clanged(at: Vector3, prop: Node3D, power: float)   # blade bounced off junk (sound / haptics hook)
 
-enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER, STUN, PLAN }   ## PLAN: ONE FINGER line drawn, dash on the lift
+enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER, STUN, PLAN }   # PLAN = one finger line drawn, dash on lift
 enum { WIND, PATH, OVER }
 
-@export var tuning: SlashSettings   ## res://settings/slash.tres (a runtime copy is edited by the panel)
+@export var tuning: SlashSettings   ## settings/slash.tres (the panel edits a runtime copy)
 @export var player_path: NodePath
 @export var rig_path: NodePath
 @export var spawner_path: NodePath
-@export var blade_height := 0.95    ## ONE FINGER: the dash blade's height (m)
-@export var hilt := 0.45            ## fallback blade start from HINGE's centre (m) when no pose is known
-@export var reach_near := 1.05      ## a tip closer than this to HINGE makes him step back (m, for a 1.09 m blade)
-@export var reach_far := 1.6        ## a tip farther than this makes him lunge (m, for a 1.09 m blade; the arm and a torso lean reach the rest)
-@export var body_gap := 0.85        ## the step / lunge keeps his body this far from a robot's centre (m)
-@export var clang_sound: AudioStream ## SOUND HOOK: the clang when the blade hits junk (empty = silent; no audio yet)
-@export var sweep_step := 0.1       ## the blade sweep against junk is checked at least every this many metres (no tunnelling)
-@export var low_ray_y := 0.15       ## the sweep is also checked this high over the ground, so flat junk (a lying tyre) is hit
+@export var blade_height := 0.95    ## ONE FINGER: dash blade height (m)
+@export var hilt := 0.45            ## fallback blade start from HINGE's centre (m), no pose yet
+@export var reach_near := 1.05      ## tip closer than this = step back (m, for a 1.09 m blade)
+@export var reach_far := 1.6        ## tip farther than this = lunge (m, for a 1.09 m blade)
+@export var body_gap := 0.85        ## step / lunge keeps him this far from a robot's centre (m)
+@export var clang_sound: AudioStream ## clang when the blade hits junk (empty = silent)
+@export var sweep_step := 0.1       ## junk sweep checked at least every this many m (no tunnelling)
+@export var low_ray_y := 0.15       ## extra sweep this high off the ground, so a lying tyre is hit
 
 var settings: SlashSettings
-var defaults: SlashSettings     ## the values the game started with (the panel's RESET / "default" labels)
+var defaults: SlashSettings     # what the game started with (panel RESET / "default" labels)
 var player: Player
 var rig: CamRig
 var spawner: DummySpawner
@@ -59,44 +36,49 @@ var clang: ClangFx
 var ring: SwingRing
 var line: StrokeLine
 var path_line: MeshInstance3D
-var path_im := ArrayMesh.new()   ## the ONE FINGER line (rebuilt only when it grows or the dash moves on)
+var path_im := ArrayMesh.new()   # one finger line (rebuilt only when it grows or the dash moves on)
 var stroke := SwingStroke.new()
 
+# ---- swing state
 var state := IDLE
 var phase := WIND
-var live := false           ## this swing follows the finger (LIVE style)
-var blade := 0.0            ## blade yaw (world, Player.facing convention): HINGE -> tip
+var live := false           # this swing follows the finger (LIVE style)
+var blade := 0.0            # blade yaw (world, Player.facing convention), HINGE -> tip
 var omega := 0.0
-var stroke_len := 0.0       ## metres used in this stroke
+var stroke_len := 0.0       # metres used in this stroke
 var recover_left := 0.0
 var recover_total := 0.0
+
+# ---- counters + last hit / clang
 var cuts := 0
 var kills := 0
 var swings := 0
-var bounces := 0            ## swings that bounced off junk
-var shoves := 0             ## pushable props knocked by a bounce
-var last_clang := {}        ## the last contact: at, normal, prop, collider, f, speed, power, tip
-var stun_left := 0.0        ## game time left in the stun (s)
+var bounces := 0            # swings that bounced off junk
+var shoves := 0             # pushable props knocked by a bounce
+var last_clang := {}        # at, normal, prop, collider, f, speed, power, tip
+var stun_left := 0.0        # game time left in the stun (s)
 var stun_total := 0.0
-var last_impact := 1.0      ## impact strength of the last cut (1 = at impact_ref_speed)
-var last_hit_speed := 0.0   ## blade tip speed at the last cut (m / s)
-var tip := Vector3.ZERO     ## the tip TARGET this frame (world), on the drawn line during PATH
-var tip_rel := Vector3.ZERO ## ... as an offset from HINGE
+var last_impact := 1.0      # impact strength of the last cut (1 = at impact_ref_speed)
+var last_hit_speed := 0.0   # blade tip speed at the last cut (m/s)
+
+# ---- the tip + timeline
+var tip := Vector3.ZERO     # tip TARGET this frame (world), on the drawn line during PATH
+var tip_rel := Vector3.ZERO # same thing as an offset from HINGE
 var tip_tan := Vector3.ZERO
 var root_off := Vector3.ZERO
-var swing_s := 0.0          ## metres of the line the tip has covered
-var _t := 0.0               ## time in the current phase
+var swing_s := 0.0          # metres of the line the tip has covered
+var _t := 0.0               # time in the current phase
 var _wind_time := 0.1
 var _path_time := 0.3
 var _over_d := 0.1
 var _wind_from := Vector3.ZERO
 var _wind_h := 0.8
-var _back := Vector3.BACK   ## the step-back direction for this stroke
+var _back := Vector3.BACK   # step back direction for this stroke
 var _hop := false
-var _arc_k := 1.0           ## this stroke's blade arc scale (length, curvature, speed)
-var _over_time := 0.09      ## follow-through time (s)
-var _grip := 0.0            ## the off hand on the grip for this stroke (wide cuts)
-var _line_prev := Vector3.ZERO   ## last frame's point on the DRAWN line (ground): what is cut
+var _arc_k := 1.0           # this stroke's blade arc scale (length, curvature, speed)
+var _over_time := 0.09      # follow through time (s)
+var _grip := 0.0            # off hand on the grip for this stroke (wide cuts)
+var _line_prev := Vector3.ZERO   # last frame's point on the DRAWN line (ground), what gets cut
 var _tip_prev := Vector3.ZERO
 var _hilt_prev := Vector3.ZERO
 var _have_prev := false
@@ -107,67 +89,79 @@ var _finger_down := false
 var _live_tip := Vector3.ZERO
 var _meter_start := 0.0
 var _meter_dir := 1.0
-# mode B
+
+# ---- mode B
 var path: PackedVector3Array = []
 var path_len := 0.0
 var dash_s := 0.0
 var _drawing := false
 var _dash_prev := Vector3.ZERO
-var _dash_over := 0.0           ## time spent at the end of the line (a prop may block the last bit)
+var _dash_over := 0.0           # time spent at the end of the line (a prop may block the last bit)
 var _drawn_s := -1.0
 var _drawn_n := 0
-# the bounce
+
+# ---- the bounce
 var _stun_t := 0.0
-var _bounce_from := Vector3.ZERO   ## the tip (flat offset from HINGE) at the contact
-var _bounce_to := Vector3.ZERO     ## ... where it rebounds to
+var _bounce_from := Vector3.ZERO   # tip (flat offset from HINGE) at the contact
+var _bounce_to := Vector3.ZERO     # where it rebounds to
 var _bounce_h := 0.8
-var _bounce_dir := Vector3.FORWARD ## the way the blade was moving (flat)
+var _bounce_dir := Vector3.FORWARD # way the blade was moving (flat)
 var _bounce_root := Vector3.ZERO
 
 
 func _ready() -> void:
 	process_physics_priority = 10   # after the Player moved
+
+	# runtime copy of the settings, defaults kept for the panel
 	settings = (tuning if tuning != null else load("res://settings/slash.tres") as SlashSettings)
 	settings = settings.duplicate() if settings != null else SlashSettings.new()
 	defaults = settings.duplicate()
+
+	# the nodes we talk to
 	if not player_path.is_empty():
 		player = get_node_or_null(player_path) as Player
 	if not rig_path.is_empty():
 		rig = get_node_or_null(rig_path) as CamRig
 	if not spawner_path.is_empty():
 		spawner = get_node_or_null(spawner_path) as DummySpawner
-	juice = Juice.new()
-	juice.name = "Juice"
-	add_child(juice)
+
+	# effect nodes: saved as children of Slash in main.tscn (made here if one is missing)
+	juice = _child("Juice", Juice) as Juice
 	juice.rig = rig
-	goo = GooFx.new()
-	goo.name = "Goo"
+
+	goo = _child("Goo", GooFx) as GooFx
 	goo.settings = settings
-	add_child(goo)
-	trail = SlashTrail.new()
-	trail.name = "Trail"
-	add_child(trail)
-	clang = ClangFx.new()
-	clang.name = "Clang"
-	add_child(clang)
-	ring = SwingRing.new()
-	ring.name = "Ring"
-	ring.radius = settings.ring_radius
-	add_child(ring)
-	line = StrokeLine.new()
-	line.name = "StrokeLine"
-	add_child(line)
-	path_line = MeshInstance3D.new()
-	path_line.name = "DashLine"
+
+	trail = _child("Trail", SlashTrail) as SlashTrail
+	clang = _child("Clang", ClangFx) as ClangFx
+
+	ring = _child("Ring", SwingRing) as SwingRing
+	ring.set_radius(settings.ring_radius)
+
+	line = _child("StrokeLine", StrokeLine) as StrokeLine
+
+	# one finger dash line
+	path_line = _child("DashLine", MeshInstance3D) as MeshInstance3D
 	path_line.top_level = true
 	path_line.mesh = path_im
 	path_line.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 20, 120))
 	path_line.material_override = SlashTrail.material()
 	path_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(path_line)
+
+	# spawner shares the goo + settings
 	if spawner != null:
 		spawner.goo = goo
 		spawner.slash = settings
+
+
+# our child called `child_name`, or a fresh `kind` added under that name
+func _child(child_name: String, kind) -> Node:
+	var n := get_node_or_null(child_name)
+	if n == null:
+		n = kind.new()
+		n.name = child_name
+		add_child(n)
+	return n
 
 
 func mode_b() -> bool:
@@ -193,14 +187,15 @@ func max_len() -> float:
 
 
 func busy() -> bool:
-	return state == SWING or state == DASH or state == ARMED or state == DRAW or state == STUN or state == PLAN
+	return (state == SWING or state == DASH or state == ARMED or state == DRAW
+			or state == STUN or state == PLAN)
 
 
 func stunned() -> bool:
 	return state == STUN
 
 
-# ------------------------------------------------------------------ input (from SlashInput)
+# ---- input (from SlashInput)
 
 func press(screen: Vector2) -> void:
 	_finger_down = true
@@ -209,18 +204,23 @@ func press(screen: Vector2) -> void:
 	_start_screen = screen
 	_start_world = ground(screen)
 	_now_world = _start_world
+
+	# mode B waits for the finger to actually move
 	if mode_b():
 		state = ARMED
 		juice.draw_slowmo = settings.draw_slowmo
 		juice._apply()
 		return
+
+	# mode A, start the stroke
 	var rel := _start_world - hero_pos()
 	rel.y = 0.0
 	if not stroke.begin(rel, settings.ring_radius, max_len(), settings.max_rotation()):
-		return   # started outside the ring: nothing
+		return   # started outside the ring, nothing
 	_meter_start = SwingRing.angle_of(rel)
 	ring.set_alpha(settings.ring_alpha_draw)
 	_update_meter()
+
 	if live_style():
 		_begin_live()
 	else:
@@ -232,6 +232,8 @@ func drag(screen: Vector2) -> void:
 	if not _finger_down:
 		return
 	_now_world = ground(screen)
+
+	# mode B, moved far enough to count
 	if state == ARMED and screen.distance_to(_start_screen) >= settings.arm_px:
 		if live_style():
 			_begin_dash()
@@ -239,6 +241,8 @@ func drag(screen: Vector2) -> void:
 			_begin_plan()
 	if (state == DASH or state == PLAN) and _drawing:
 		_extend_path()
+
+	# mode A, grow the stroke
 	if state == DRAW or (state == SWING and live and phase == PATH):
 		var rel := _now_world - hero_pos()
 		rel.y = 0.0
@@ -271,22 +275,29 @@ func release(_screen: Vector2) -> void:
 		_finish_path()
 	elif state == DASH:
 		_drawing = false
+
+	# slow-mo off whatever happened
 	juice.draw_slowmo = 1.0
 	juice._apply()
 
 
+# drop everything, back to idle
 func cancel() -> void:
 	_finger_down = false
 	_drawing = false
 	state = IDLE
 	juice.draw_slowmo = 1.0
 	juice._apply()
+
+	# visuals
 	trail.clear()
 	line.clear()
 	stroke.reset()
 	_meter_off()
 	_clear_path()
 	ring.set_ready(1.0)
+
+	# hand the player back
 	if player != null:
 		player.dash_to = Vector3.INF
 		player.collision_mask = Player.MASK_NORMAL
@@ -299,7 +310,7 @@ func cancel() -> void:
 	_drive(false)
 
 
-## Screen point -> the ground plane (y = 0), through the camera.
+# screen point -> ground plane (y = 0) through the camera
 func ground(screen: Vector2) -> Vector3:
 	var cam := rig.cam if rig != null else get_viewport().get_camera_3d()
 	if cam == null:
@@ -320,7 +331,7 @@ static func yaw_of(v: Vector3) -> float:
 	return atan2(-v.x, -v.z)
 
 
-## Grip-to-tip length of HINGE's sword (measured from the attached katana), so the trail matches it.
+# grip to tip of HINGE's katana (measured off the model) so the trail matches
 func blade_len() -> float:
 	var m := _model()
 	if m != null and "blade_len" in m:
@@ -329,7 +340,8 @@ func blade_len() -> float:
 
 
 func hero_pos() -> Vector3:
-	return Vector3(player.global_position.x, 0.0, player.global_position.z) if player != null else Vector3.ZERO
+	return (Vector3(player.global_position.x, 0.0, player.global_position.z)
+			if player != null else Vector3.ZERO)
 
 
 func _model() -> Node:
@@ -344,15 +356,15 @@ func pose() -> SwingPose:
 	return m.get("swing_pose") as SwingPose if m != null and "swing_pose" in m else null
 
 
-# ------------------------------------------------------------------ the body plan
+# ---- the body plan
 
-## Blade tip height over the ground for a tip at flat offset `rel` from HINGE: close cuts go low.
+# tip height off the ground for a tip at flat offset `rel`, close cuts go low
 func tip_height_for(rel: Vector3) -> float:
 	var k := smoothstep(0.45, 1.25, Vector2(rel.x, rel.z).length())
 	return lerpf(settings.tip_height * 0.55, settings.tip_height, k)
 
 
-## How far the hips drop (m) for a tip at `rel`: low close cuts and deep lunges bend the knees.
+# hip drop (m) for a tip at `rel`, low close cuts and deep lunges bend the knees
 func crouch_for(rel: Vector3) -> float:
 	var d := Vector2(rel.x, rel.z).length()
 	var near := 1.0 - smoothstep(0.45, 1.25, d)
@@ -360,14 +372,14 @@ func crouch_for(rel: Vector3) -> float:
 	return settings.crouch * maxf(near, far * 0.7)
 
 
-## Where the body should stand (flat offset from HINGE) to reach a tip at `rel` comfortably:
-## a step BACK for a close line, a step / lunge FORWARD for a far one.
+# where the body should stand to reach a tip at `rel`: step back if close, lunge if far
 func root_offset_for(rel: Vector3) -> Vector3:
-	var k := blade_len() / 1.09
+	var k := blade_len() / 1.09  # reach scales with the real blade
 	var near := reach_near * k
 	var far := reach_far * k
 	var flat := _lifted_flat(rel)
 	var d := flat.length()
+
 	var off := Vector3.ZERO
 	if d < near:
 		off += _back * minf(settings.step_back, near - d)
@@ -376,23 +388,22 @@ func root_offset_for(rel: Vector3) -> Vector3:
 	return off
 
 
-## Where a line point really is for the blade: raised to its blade height along the camera ray (the
-## tip stays on the line on screen), so a raised tip comes toward the camera. Flat offset from HINGE.
+# where a line point really is for the blade once lifted along the camera ray (flat, from HINGE)
 func _lifted_flat(rel: Vector3) -> Vector3:
 	var g := hero_pos() + Vector3(rel.x, 0.0, rel.z)
 	var p := view_lift(g, tip_height_for(rel))
 	return Vector3(p.x - hero_pos().x, 0.0, p.z - hero_pos().z)
 
 
-## The body offset for the part of the line between s0 and s1 (m), so the body anticipates a close
-## or far part before the tip gets there. strongest = false: the one that needs the most movement
-## (the wind-up steps first); mean = true: the average, so a zigzag between close and far points
-## keeps both in reach instead of lunging past the close ones.
+# body offset for the line between s0 and s1 (m), so he gets there before the tip does
+# mean = false: the biggest move (wind-up), true: the average (keeps zigzags in reach)
 func _window_offset(s0: float, s1: float, mean := false) -> Vector3:
 	s0 = maxf(s0, 0.0)
 	var best := root_offset_for(stroke.at(s0))
 	var sum := best
 	var n := 1
+
+	# sample every 15 cm
 	var s := s0 + 0.15
 	while s < s1 and s < stroke.length + 0.15:
 		var o := root_offset_for(stroke.at(s))
@@ -404,8 +415,7 @@ func _window_offset(s0: float, s1: float, mean := false) -> Vector3:
 	return sum / n if mean else best
 
 
-## Nudge a body offset so the line point `rel` (a little ahead of the tip) is within comfortable
-## reach of it: step toward a point that is too far, away from one that is too close.
+# nudge the body so line point `rel` (just ahead of the tip) is in comfy reach
 func _fit_offset(off: Vector3, rel: Vector3) -> Vector3:
 	var k := blade_len() / 1.09
 	rel = _lifted_flat(rel)
@@ -413,6 +423,8 @@ func _fit_offset(off: Vector3, rel: Vector3) -> Vector3:
 	var d := v.length()
 	if d < 1e-3:
 		return off
+
+	# too far, step toward it. too close, step away
 	if d > reach_far * k:
 		off += v / d * (d - reach_far * k)
 	elif d < reach_near * k:
@@ -420,36 +432,38 @@ func _fit_offset(off: Vector3, rel: Vector3) -> Vector3:
 	return off.limit_length(maxf(settings.lunge, settings.step_back))
 
 
-## The step / lunge never carries HINGE into a robot: keep body_gap between his body and theirs.
+# step / lunge never walks HINGE into a robot, keep body_gap between them
 func _clear_of_enemies(h: Vector3, off: Vector3) -> Vector3:
 	for d in _targets():
 		var v := Vector3(h.x + off.x - d.global_position.x, 0.0, h.z + off.z - d.global_position.z)
 		var dist := v.length()
 		if dist < body_gap:
-			var away := v / dist if dist > 1e-3 else -Vector3(tip_rel.x, 0, tip_rel.z).normalized()
+			var away := (v / dist if dist > 1e-3
+					else -Vector3(tip_rel.x, 0, tip_rel.z).normalized())
 			off += away * (body_gap - dist)
 	return off
 
 
+# swing easing, smootherstep blended by swing_ease
 func _ease(u: float) -> float:
 	u = clampf(u, 0.0, 1.0)
-	var uk := pow(u, 1.0 + 0.35 * settings.swing_ease)   # the fastest part lands past the middle (about 60 %)
+	var uk := pow(u, 1.0 + 0.35 * settings.swing_ease)   # fastest bit lands past the middle (~60%)
 	var smoother := uk * uk * uk * (uk * (uk * 6.0 - 15.0) + 10.0)
 	return lerpf(u, smoother, settings.swing_ease)
 
 
-## THE BLADE ARC (step 2F): the tip height along the stroke (u = 0..1 of the line). High at the start
-## (from the wind-up), dipping through the middle, rising at the end, scaled by blade_arc and this
-## stroke's length, curvature and speed (a short flick barely changes height).
+# blade arc (2F): tip height along the stroke (u = 0..1), high start, dip, rise at the end
 func _arc_h(u: float, rel: Vector3) -> float:
-	var a := settings.blade_arc * _arc_k * smoothstep(0.45, 1.2, Vector2(rel.x, rel.z).length())   # close cuts stay low
+	var flat_d := Vector2(rel.x, rel.z).length()
+	var a := settings.blade_arc * _arc_k * smoothstep(0.45, 1.2, flat_d)   # close cuts stay low
+
+	# cubic bezier 1, -0.6, -0.6, 0.5
 	var v := 1.0 - u
 	var c := v * v * v * 1.0 + 3.0 * u * v * v * -0.6 + 3.0 * u * u * v * -0.6 + u * u * u * 0.5
 	return clampf(tip_height_for(rel) + a * c, 0.22, 1.75)
 
 
-## Lift a point on the drawn line (ground) to `height` ALONG THE CAMERA RAY through it, so the raised
-## blade tip still sits exactly on the line as the player sees it (screen_lock 1). 0 = straight up.
+# lift a ground line point to `height` along the camera ray, so the tip stays on the line on screen
 func view_lift(p: Vector3, height: float) -> Vector3:
 	var up := p + Vector3.UP * height
 	var cam := rig.cam if rig != null else (get_viewport().get_camera_3d() if is_inside_tree() else null)
@@ -461,15 +475,14 @@ func view_lift(p: Vector3, height: float) -> Vector3:
 	return up.lerp(p + d * (height / d.y), settings.screen_lock)
 
 
-## The view-ray lift pulls a raised tip toward the camera; for a line close to HINGE that can put the
-## tip inside his body. Keep it at least body_reach_min from him (less lift there, the tip then sits a
-## little above the line on screen instead).
+# view lift can pull a close tip into his body, keep it MIN_D out (less lift there)
 func _keep_out(tip_v: Vector3, line_w: Vector3, height: float, h: Vector3) -> Vector3:
 	const MIN_D := 0.62
 	var dl := Vector2(tip_v.x - h.x, tip_v.z - h.z).length()
 	var dg := Vector2(line_w.x - h.x, line_w.z - h.z).length()
 	if dl >= MIN_D or dg <= dl:
 		return tip_v
+
 	var up := line_w + Vector3.UP * height
 	var lo := 0.0
 	var hi := 1.0
@@ -483,7 +496,7 @@ func _keep_out(tip_v: Vector3, line_w: Vector3, height: float, h: Vector3) -> Ve
 	return up.lerp(tip_v, lo)
 
 
-## The swing-style extras for the body solve: blade trail / snap, wrist roll, off hand on the grip.
+# style extras for the body solve: blade snap, wrist roll, off hand on the grip
 func _style(lean_x: float, roll_deg: float, grip: float) -> void:
 	var sp := pose()
 	if sp == null:
@@ -493,6 +506,7 @@ func _style(lean_x: float, roll_deg: float, grip: float) -> void:
 	sp.grip_target = grip
 
 
+# step back direction, away from the closest point of the line
 func _set_back(from_rel: Vector3) -> void:
 	var c := Vector3(from_rel.x, 0.0, from_rel.z)
 	if c.length() > 0.05:
@@ -514,25 +528,38 @@ func _start_swing_common() -> void:
 	swing_started.emit()
 
 
-## DRAW THEN RELEASE: the finger lifted. Plan the swing along the drawn line.
+# draw then release: finger lifted, plan the swing along the drawn line
 func _begin_path_swing() -> void:
 	live = false
 	_set_back(stroke.closest())
 	_start_swing_common()
-	# wind up: the tip goes from where it is now to the start of the line (the step comes first)
+
+	# wind up, tip goes from where it is now to the start of the line (step comes first)
 	var sp := pose()
-	var now_tip := sp.last_tip if sp != null and sp.has_tip else hero_pos() + dir_of(player.facing if player != null else 0.0) * 0.8
+	var now_tip := (sp.last_tip if sp != null and sp.has_tip
+			else hero_pos() + dir_of(player.facing if player != null else 0.0) * 0.8)
 	_wind_from = now_tip - hero_pos()
 	_wind_from.y = 0.0
 	_wind_h = clampf(now_tip.y - (player.global_position.y if player != null else 0.0), 0.2, 1.4)
 	var gap := _wind_from.distance_to(stroke.pts[0])
+
+	# phase timings
 	_wind_time = clampf(0.07 + gap / (settings.swing_speed * 1.6), 0.08, 0.16) + 0.05 * settings.windup
 	_path_time = maxf(0.1, stroke.length / maxf(settings.swing_speed, 0.1))
-	_over_d = clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35) * (0.5 + 0.7 * settings.follow_through)
+	_over_d = (clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35)
+			* (0.5 + 0.7 * settings.follow_through))
 	_over_time = 0.07 + 0.08 * settings.follow_through
-	_arc_k = clampf(stroke.length / 2.5, 0.35, 1.0) * (0.6 + 0.4 * clampf(stroke.sweep() / PI, 0.0, 1.0)) * clampf(settings.swing_speed / 22.0, 0.7, 1.3)
-	# wide cuts are two-handed (the off hand joins the grip; released for the follow-through)
-	_grip = settings.two_hand * smoothstep(deg_to_rad(55.0), deg_to_rad(95.0), stroke.sweep()) if stroke.length > 1.2 else 0.0
+
+	# arc scale from length, curvature, speed
+	var len_k := clampf(stroke.length / 2.5, 0.35, 1.0)
+	var curve_k := 0.6 + 0.4 * clampf(stroke.sweep() / PI, 0.0, 1.0)
+	var speed_k := clampf(settings.swing_speed / 22.0, 0.7, 1.3)
+	_arc_k = len_k * curve_k * speed_k
+
+	# wide cuts are two handed (off hand joins, lets go for the follow through)
+	_grip = (settings.two_hand * smoothstep(deg_to_rad(55.0), deg_to_rad(95.0), stroke.sweep())
+			if stroke.length > 1.2 else 0.0)
+
 	phase = WIND
 	line.set_cut(-1.0)
 	ring.set_alpha(settings.ring_alpha)
@@ -540,7 +567,7 @@ func _begin_path_swing() -> void:
 	_step_path(0.0)
 
 
-## LIVE: the swing starts as soon as the finger is down; the tip follows it.
+# live: swing starts as soon as the finger is down, tip follows it
 func _begin_live() -> void:
 	live = true
 	_set_back(stroke.pts[0])
@@ -548,7 +575,8 @@ func _begin_live() -> void:
 	_arc_k = 1.0
 	_grip = 0.0
 	_over_time = 0.07 + 0.08 * settings.follow_through
-	_over_d = clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35) * (0.5 + 0.7 * settings.follow_through)
+	_over_d = (clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35)
+			* (0.5 + 0.7 * settings.follow_through))
 	phase = PATH
 	_live_tip = stroke.pts[0]
 	line.set_stroke(stroke)
@@ -565,6 +593,7 @@ func _finish_path() -> void:
 	ring.set_alpha(settings.ring_alpha)
 
 
+# one frame of the mode A swing: wind -> path -> over
 func _step_path(dt: float) -> void:
 	_t += dt
 	var s_before := swing_s
@@ -577,10 +606,10 @@ func _step_path(dt: float) -> void:
 	var off := Vector3.INF
 	var hop_y := 0.0
 	var cutting := false
+
 	match phase:
 		WIND:
-			# ANTICIPATION: the blade coils up and back (the chamber, against the cut), then drives
-			# into the start of the line
+			# anticipation, blade coils up + back against the cut then drives into the line start
 			var u := clampf(_t / _wind_time, 0.0, 1.0)
 			var t0 := stroke.tangent(0.0)
 			var h0 := _arc_h(0.0, stroke.pts[0])
@@ -598,59 +627,73 @@ func _step_path(dt: float) -> void:
 			tan = t0
 			off_rel = stroke.pts[0]
 			_style(-settings.blade_snap, 0.0, _grip)
-			# step first: the body already goes where the first part of the line needs it
+
+			# step first, body already heads where the first bit of the line needs it
 			off = _window_offset(0.0, settings.swing_speed * 0.15)
 			if u >= 1.0:
 				phase = PATH
 				_t = 0.0
+
 		PATH:
 			if live:
-				_live_tip = _live_tip.lerp(stroke.pts[stroke.size() - 1], 1.0 - exp(-dt / maxf(0.012, settings.follow_lag * 0.4)))
+				# tip chases the finger
+				_live_tip = _live_tip.lerp(stroke.pts[stroke.size() - 1],
+						1.0 - exp(-dt / maxf(0.012, settings.follow_lag * 0.4)))
 				rel = _live_tip
 				swing_s = stroke.length
 				tan = stroke.tangent(stroke.length)
 				off_rel = rel
-				height = tip_height_for(rel) + settings.blade_arc * 0.5 * (1.0 - smoothstep(0.0, 1.5, stroke.length))
+				height = (tip_height_for(rel)
+						+ settings.blade_arc * 0.5 * (1.0 - smoothstep(0.0, 1.5, stroke.length)))
 				_style(0.0, 0.0, 0.0)
 				if stroke.full and _live_tip.distance_to(stroke.pts[stroke.size() - 1]) < 0.05:
 					_finish_path()
 			else:
+				# tip runs along the drawn line
 				var u := clampf(_t / _path_time, 0.0, 1.0)
 				swing_s = stroke.length * _ease(u)
 				rel = stroke.at(swing_s)
 				tan = stroke.tangent(swing_s)
-				off = _window_offset(swing_s - 0.3, swing_s + settings.swing_speed * maxf(settings.follow_lag * 1.5, 0.06), true)
+
+				# body follows a bit behind / ahead of the tip
+				off = _window_offset(swing_s - 0.3,
+						swing_s + settings.swing_speed * maxf(settings.follow_lag * 1.5, 0.06), true)
 				off = _fit_offset(off, stroke.at(swing_s + settings.swing_speed * settings.follow_lag * 0.7))
 				if _hop:
 					hop_y = settings.hop_height * sin(PI * clampf((u - 0.2) / 0.6, 0.0, 1.0))
 				line.set_cut(swing_s)
 				var su := swing_s / maxf(stroke.length, 0.01)
 				height = _arc_h(su, rel)
-				# the blade trails the hand early, snaps ahead late; the off hand on wide cuts
+
+				# blade trails the hand early, snaps ahead late, off hand on wide cuts
 				_style(settings.blade_snap * lerpf(-1.0, 1.0, smoothstep(0.2, 0.75, su)), 0.0, _grip)
 				if u >= 1.0:
 					_finish_path()
 			cutting = true
+
 		OVER:
-			# FOLLOW-THROUGH: the blade carries on past the line, rising a little, the wrist rolls
-			# it over and the off hand lets go
+			# follow through, blade carries on past the line + rises, wrist rolls, off hand lets go
 			var u := clampf(_t / maxf(_over_time, 0.03), 0.0, 1.0)
 			var end := stroke.pts[stroke.size() - 1] if not live else _live_tip
 			tan = stroke.tangent(stroke.length)
 			rel = end + tan * _over_d * (1.0 - (1.0 - u) * (1.0 - u))
 			var h_end := _arc_h(1.0, end) if not live else tip_height_for(end)
-			height = h_end + settings.blade_arc * _arc_k * 0.25 * settings.follow_through * sin(PI * 0.5 * u)
+			height = (h_end
+					+ settings.blade_arc * _arc_k * 0.25 * settings.follow_through * sin(PI * 0.5 * u))
 			off_rel = end
 			_style(settings.blade_snap, settings.wrist_roll * smoothstep(0.0, 1.0, u), 0.0)
 			if u >= 1.0:
 				_end_swing()
 				return
-	# the tip: the drawn line's point raised to the blade height along the camera ray (so it stays on
-	# the line on screen); what is CUT is the drawn line itself (line_w, on the ground)
+
+	# tip = line point lifted along the camera ray, what gets CUT is the ground line (line_w)
 	var line_w := h + rel + Vector3.UP * ground_y
 	var sp_k := pose()
-	var body_now := h + (sp_k.root_off * sp_k.w if sp_k != null else Vector3.ZERO)   # where his body stands now (after a step back)
+	# where his body stands right now (after a step back)
+	var body_now := h + (sp_k.root_off * sp_k.w if sp_k != null else Vector3.ZERO)
 	var tip_w := _keep_out(view_lift(line_w, height), line_w, height, body_now)
+
+	# hit junk? cut up to the contact, then bounce
 	if _have_prev and cutting and dt > 0.0:
 		var hilt_now := _hilt_now(h, rel)
 		var c := prop_contact(_hilt_prev, _tip_prev, hilt_now, tip_w, _line_prev, line_w)
@@ -664,9 +707,12 @@ func _step_path(dt: float) -> void:
 				tip = tip_f
 				var cd := line_f - _line_prev
 				cd.y = 0.0
-				_cut_poly(PackedVector2Array([_v2(_hilt_prev), _v2(_line_prev), _v2(line_f), _v2(hilt_f)]), cd, speed)
+				_cut_poly(PackedVector2Array([
+						_v2(_hilt_prev), _v2(_line_prev), _v2(line_f), _v2(hilt_f)]), cd, speed)
 			_bounce(c, tip_f, tip_w - _tip_prev, speed, s_before)
 			return
+
+	# pose the body
 	tip_rel = rel
 	tip_tan = tan
 	tip = tip_w
@@ -675,6 +721,7 @@ func _step_path(dt: float) -> void:
 	omega = wrapf(new_blade - blade, -PI, PI) / maxf(dt, 1e-4)
 	blade = new_blade
 	_drive(true, tip, tan, root_off, crouch_for(rel), hop_y, true)
+
 	# cut along the drawn line from the real hand (the whole blade cuts)
 	var hilt_w := _hilt_now(h, rel)
 	if _have_prev and cutting and dt > 0.0:
@@ -684,15 +731,16 @@ func _step_path(dt: float) -> void:
 			var cut_dir := line_w - _line_prev
 			cut_dir.y = 0.0
 			_cut_poly(poly, cut_dir, speed)
+
 	if phase != WIND:
-		_trail_sample()   # the trail shows the cut (the real blade, so its 3D arc), not the wind-up
+		_trail_sample()   # trail shows the cut (real blade, so the 3d arc), not the wind-up
 	_tip_prev = tip
 	_line_prev = line_w
 	_hilt_prev = hilt_w
 	_have_prev = true
 
 
-## The blade's start for the cut: the real sword hand when the pose is known.
+# where the blade starts for the cut, the real sword hand if we have a pose
 func _hilt_now(h: Vector3, rel: Vector3) -> Vector3:
 	var sp := pose()
 	if sp != null and sp.has_tip:
@@ -701,7 +749,7 @@ func _hilt_now(h: Vector3, rel: Vector3) -> Vector3:
 	return h + flat.normalized() * minf(hilt, flat.length() * 0.5) if flat.length() > 0.01 else h
 
 
-## The trail follows the real blade (hand to tip as posed), as long as the steel.
+# trail follows the real posed blade (hand to tip), as long as the steel
 func _trail_sample() -> void:
 	var sp := pose()
 	if sp != null and sp.has_tip:
@@ -721,12 +769,15 @@ func _end_swing() -> void:
 	if player != null:
 		player.dash_to = Vector3.INF
 		player.collision_mask = Player.MASK_NORMAL
+
+	# recovery scales with the stroke length
 	if recover_total <= 0.0:
 		recover_total = settings.recovery_for(stroke_len)
 		recover_left = recover_total
 	swing_ended.emit(stroke_len)
 
 
+# ink meter on the ring, shrinks as the ink gets used
 func _update_meter() -> void:
 	var left := stroke.ink_left() / maxf(0.01, stroke.ink)
 	ring.set_meter(true, left, _meter_start, 1.0, settings.stroke_turns * TAU)
@@ -737,16 +788,16 @@ func _meter_off() -> void:
 	ring.set_alpha(settings.ring_alpha)
 
 
-# ------------------------------------------------------------------ mode B
+# ---- mode B
 
-## LIVE: the dash starts as soon as the finger moves; HINGE follows the line as it is drawn.
+# live: dash starts as soon as the finger moves, he follows the line as it gets drawn
 func _begin_dash() -> void:
 	_new_path()
 	_launch_dash()
 	_extend_path()
 
 
-## DRAW THEN RELEASE: the finger moved; the line is only a preview until the lift (still in slow-mo).
+# draw then release: line is just a preview until the lift (still in slow-mo)
 func _begin_plan() -> void:
 	_new_path()
 	state = PLAN
@@ -763,6 +814,7 @@ func _new_path() -> void:
 	_meter_start = SwingRing.angle_of(_now_world - _start_world)
 
 
+# go, he starts running along the line
 func _launch_dash() -> void:
 	_dash_prev = hero_pos()
 	_dash_over = 0.0
@@ -782,6 +834,7 @@ func _clear_path() -> void:
 	_drawn_n = 0
 
 
+# add the finger's new point to the dash line (1:1 offset from where it started)
 func _extend_path() -> void:
 	var want := path[0] + (_now_world - _start_world)
 	want.y = 0.0
@@ -789,21 +842,25 @@ func _extend_path() -> void:
 	var step := want.distance_to(last)
 	if step < 0.1:
 		return
+
+	# out of ink, clip it and stop drawing
 	var left := max_len() - path_len
 	if step >= left:
 		want = last + (want - last).normalized() * left
 		step = left
 		_drawing = false
-		if state == DASH:   # LIVE: the line is done, he finishes the dash at full speed
+		if state == DASH:   # live: line is done, he finishes the dash at full speed
 			juice.draw_slowmo = 1.0
 			juice._apply()
 	if step <= 0.001:
 		return
+
 	path.append(want)
 	path_len += step
 	stroke_len = path_len
 	if state == PLAN:
-		ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0, settings.stroke_turns * TAU)
+		ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0,
+				settings.stroke_turns * TAU)
 		_draw_path()
 
 
@@ -817,13 +874,16 @@ func _path_point(s: float) -> Vector3:
 	return path[path.size() - 1]
 
 
+# one frame of the mode B dash
 func _step_dash(dt: float) -> void:
 	var pos := hero_pos()
+
 	# cut along what HINGE actually passed this frame
 	var moved := pos - _dash_prev
 	if moved.length() > 0.01:
 		var dir := moved.normalized()
-		_cut_capsule(_v2(_dash_prev), _v2(pos), settings.dash_cut_width, dir, moved.length() / maxf(dt, 1e-4))
+		_cut_capsule(_v2(_dash_prev), _v2(pos), settings.dash_cut_width, dir,
+				moved.length() / maxf(dt, 1e-4))
 		var want := yaw_of(dir) - 1.0      # sword held out to the right, a little ahead
 		var turn := wrapf(want - blade, -PI, PI)
 		blade = wrapf(blade + turn * (1.0 - exp(-20.0 * dt)), -PI, PI)
@@ -833,29 +893,39 @@ func _step_dash(dt: float) -> void:
 		trail.add_sample(h + Vector3.UP * blade_height, t + Vector3.UP * blade_height)
 		tip = t
 	_dash_prev = pos
+
+	# move along the line
 	dash_s = minf(dash_s + settings.dash_speed * dt, path_len)
 	var target := _path_point(dash_s)
 	if player != null:
 		player.dash_to = target
 	var gy := player.global_position.y if player != null else 0.0
-	# the dash blade rises and dips along the line too (high start, dip, rise; the wrist rolls at the end)
+
+	# dash blade rises / dips along the line too (high start, dip, rise, wrist roll at the end)
 	var du := dash_s / maxf(path_len, 0.01)
 	var dv := 1.0 - du
-	var arc := settings.blade_arc * 0.6 * (dv * dv * dv + 3.0 * du * dv * dv * -0.6 + 3.0 * du * du * dv * -0.6 + du * du * du * 0.5)
-	_style(settings.blade_snap * lerpf(-1.0, 1.0, smoothstep(0.2, 0.75, du)), settings.wrist_roll * smoothstep(0.8, 1.0, du) if not _drawing else 0.0, 0.0)
-	_drive(true, pos + dir_of(blade) * 1.35 + Vector3.UP * (gy + clampf(blade_height * 0.85 + arc, 0.3, 1.6)), dir_of(blade + PI * 0.5), Vector3.ZERO, 0.0, 0.0, false)
-	ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0, settings.stroke_turns * TAU)
+	var arc := settings.blade_arc * 0.6 * (dv * dv * dv + 3.0 * du * dv * dv * -0.6
+			+ 3.0 * du * du * dv * -0.6 + du * du * du * 0.5)
+	_style(settings.blade_snap * lerpf(-1.0, 1.0, smoothstep(0.2, 0.75, du)),
+			settings.wrist_roll * smoothstep(0.8, 1.0, du) if not _drawing else 0.0, 0.0)
+	var dash_tip := (pos + dir_of(blade) * 1.35
+			+ Vector3.UP * (gy + clampf(blade_height * 0.85 + arc, 0.3, 1.6)))
+	_drive(true, dash_tip, dir_of(blade + PI * 0.5), Vector3.ZERO, 0.0, 0.0, false)
+	ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0,
+			settings.stroke_turns * TAU)
 	if path.size() != _drawn_n or absf(dash_s - _drawn_s) > 0.15:
 		_draw_path()
+
+	# arrived, or a prop blocks the last bit, either way the dash is over
 	if not _drawing and dash_s >= path_len - 0.001:
 		_dash_over += dt
-		# arrived, or a prop is in the way of the last bit: the dash is over
 		if pos.distance_to(target) < 0.35 or _dash_over > 0.2:
 			_clear_path()
 			_meter_off()
 			_end_swing()
 
 
+# rebuild the dash line mesh, only the part he hasnt run yet
 func _draw_path() -> void:
 	_drawn_n = path.size()
 	_drawn_s = dash_s
@@ -868,10 +938,13 @@ func _draw_path() -> void:
 	var w := 0.07
 	var y := Vector3.UP * 0.03
 	var plan := state == PLAN
+
 	for i in path.size() - 1:
 		var a := path[i]
 		var b := path[i + 1]
 		var seg := a.distance_to(b)
+
+		# skip what he already ran past
 		if acc + seg < dash_s:
 			acc += seg
 			continue
@@ -884,11 +957,14 @@ func _draw_path() -> void:
 		if d.length() < 1e-4:
 			continue
 		var side := Vector3(-d.z, 0, d.x).normalized() * w
+
+		# dashing, solid quad
 		if not plan:
 			for v in [a - side, a + side, b + side, a - side, b + side, b - side]:
 				verts.append(v + y)
 			continue
-		# the preview (DRAW THEN RELEASE): dashes 0.28 m on, 0.16 m off, along the whole line
+
+		# preview (draw then release), dashes 0.28 m on, 0.16 m off along the whole line
 		var dn := d.normalized()
 		var t := 0.0
 		var dl := d.length()
@@ -902,6 +978,8 @@ func _draw_path() -> void:
 				for v in [p0 - side, p0 + side, p1 + side, p0 - side, p1 + side, p1 - side]:
 					verts.append(v + y)
 			t += maxf(run, 0.01)
+
+	# build the mesh
 	if verts.is_empty():
 		return
 	var cols := PackedColorArray()
@@ -914,7 +992,7 @@ func _draw_path() -> void:
 	path_im.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 
-# ------------------------------------------------------------------ cutting
+# ---- cutting
 
 func _v2(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
@@ -940,12 +1018,12 @@ func _cut_capsule(a: Vector2, b: Vector2, r: float, dir: Vector3, speed: float) 
 		_resolve(d, d.parts_hit_by_capsule(a, b, r), dir, speed)
 
 
-## Impact strength from the blade speed at contact: 1 at impact_ref_speed, softer when slow,
-## harder when fast (hit-stop, shake, flash, goo and part fling all scale with it).
+# impact strength from blade speed, 1 at impact_ref_speed (scales all the juice)
 func impact_for(speed: float) -> float:
 	return clampf(speed / maxf(0.1, settings.impact_ref_speed), 0.35, 1.8)
 
 
+# apply a cut to one dummy + all the juice
 func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3, speed: float) -> void:
 	if hits.is_empty():
 		return
@@ -958,6 +1036,8 @@ func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3, speed: float) -
 	cuts += 1
 	last_impact = k
 	last_hit_speed = speed
+
+	# juice
 	var hi := settings.hit_impact
 	juice.hitstop(settings.hitstop_ms * hi * clampf(0.5 + 0.5 * k, 0.6, 1.5))
 	juice.shake(settings.shake * hi * k * (1.6 if res == "kill" else 1.0), settings.shake_time, dir)
@@ -972,24 +1052,27 @@ static var _flash_mesh: QuadMesh
 static var _impact_mat: ShaderMaterial
 
 
-## The impact flash material (art/shaders/impact.gdshader; each flash uses a copy so it fades alone).
-## No texture: a GradientTexture flash broke the WebGL context in testing.
+# impact flash material, each flash uses a copy so it fades on its own
+# no texture on purpose, a GradientTexture flash broke the webgl context
 static func impact_material() -> ShaderMaterial:
 	if _impact_mat == null:
 		_impact_mat = ShaderMaterial.new()
 		_impact_mat.shader = load("res://art/shaders/impact.gdshader")
-		_impact_mat.set_shader_parameter("rim", JunkTheme.get_default().slash_core.lerp(JunkTheme.get_default().slash_trail, 0.5))
+		_impact_mat.set_shader_parameter("rim",
+				JunkTheme.get_default().slash_core.lerp(JunkTheme.get_default().slash_trail, 0.5))
 		_impact_mat.render_priority = 3
 	return _impact_mat
 
 
-## A quick white-cobalt impact flash at the cut (real time, so it plays through the hit-stop).
+# quick white-cobalt flash at the cut (real time, so it plays through the hit-stop)
 func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size := 1.0, dur := 0.13) -> void:
 	if has_meta("no_impact"):
 		return
 	if _flash_mesh == null:
 		_flash_mesh = QuadMesh.new()
 		_flash_mesh.size = Vector2.ONE
+
+	# the quad
 	var m := impact_material().duplicate() as ShaderMaterial
 	if rim.a > 0.0:
 		m.set_shader_parameter("rim", rim)
@@ -1002,6 +1085,8 @@ func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size :=
 	mi.global_position = at
 	var s0 := (0.5 if not big else 0.8) * clampf(0.7 + 0.3 * k, 0.75, 1.3) * size
 	mi.scale = Vector3.ONE * s0
+
+	# grow + fade, then gone
 	var tw := mi.create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.set_parallel(true)
@@ -1010,34 +1095,29 @@ func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size :=
 	tw.chain().tween_callback(mi.queue_free)
 
 
-# ------------------------------------------------------------------ junk: bounce, clang, stun
+# ---- junk: bounce, clang, stun
 
-## THE BLADE AGAINST JUNK. Sweeps the blade (hilt -> tip) from last frame's pose (h0, t0) to this
-## one (h1, t1) in sub-steps no more than sweep_step apart at the faster end, so even the fastest
-## swing cannot tunnel through a thin prop. Per sub-step: a ray along the blade at its real height
-## (whatever it really touches counts) and again low over the ground (the cut line reads from above,
-## so junk that is TALL ENOUGH counts even when the blade passes a little over its top), and a ray
-## along the tip's path. TALL ENOUGH = the prop's collision top reaches clang_height (knee height,
-## 0.45 m), or reaches the blade itself when a low swing goes lower than that. So a lying tyre
-## (0.26 m) is passed over; stacked tyres, drums, cars, crates, heaps, containers, fences and poles
-## stop it. Only JunkProp bodies count (not the arena walls, the floor, robots or cut parts).
-## Returns {} or the first contact: position, normal, collider, prop (the JunkProp) and f (the share
-## of this frame's motion that was still clear, 0..1).
-func prop_contact(h0: Vector3, t0: Vector3, h1: Vector3, t1: Vector3, g0 := Vector3.INF, g1 := Vector3.INF) -> Dictionary:
+# sweeps the blade (hilt -> tip) from last pose to this one against junk, no tunnelling
+# returns {} or the first contact: position, normal, collider, prop, f (share of the move still clear)
+func prop_contact(h0: Vector3, t0: Vector3, h1: Vector3, t1: Vector3,
+		g0 := Vector3.INF, g1 := Vector3.INF) -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var space := get_world_3d().direct_space_state
 	var move := maxf(t0.distance_to(t1), h0.distance_to(h1))
-	var n := clampi(ceili(move / maxf(sweep_step, 0.02)), 1, 64)
+	var n := clampi(ceili(move / maxf(sweep_step, 0.02)), 1, 64)  # sub-steps, sweep_step apart
 	var gy := player.global_position.y if player != null else 0.0
-	# the lowest the blade gets in this frame (over the ground): junk reaching it is touched for real
+
+	# lowest the blade gets this frame, junk reaching that is touched for real
 	var blade_low := minf(minf(h0.y, h1.y), minf(t0.y, t1.y)) - gy
 	var need := minf(settings.clang_height, maxf(blade_low, 0.0))
-	# the low rays follow the DRAWN line on the ground (g0 -> g1) when it is given: the raised tip sits
-	# toward the camera (on the line on screen), but what the line crosses is what the blade hits
+
+	# low rays follow the DRAWN ground line (g0 -> g1) if given, thats what the blade really crosses
 	var ground_line := g0 != Vector3.INF and g1 != Vector3.INF
 	if ground_line:
 		n = clampi(maxi(n, ceili(g0.distance_to(g1) / maxf(sweep_step, 0.02))), 1, 64)
+
+	# per sub-step: blade at real height, then low, then along the tip's path
 	var prev_t := t0
 	var prev_g := g0 if ground_line else t0
 	for j in n + 1:
@@ -1064,8 +1144,7 @@ func _low(p: Vector3) -> Vector3:
 	return Vector3(p.x, (player.global_position.y if player != null else 0.0) + low_ray_y, p.z)
 
 
-## One ray against junk. min_top > 0: only junk whose collision top is at least that high over the
-## ground counts (lower junk is skipped, so a taller prop behind it is still found).
+# one ray against junk, min_top > 0 skips junk lower than that (so taller stuff behind still hits)
 func _junk_ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, min_top := 0.0) -> Dictionary:
 	if a.distance_squared_to(b) < 1e-6:
 		return {}
@@ -1074,6 +1153,8 @@ func _junk_ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, min_top
 	if player != null:
 		ex.append(player.get_rid())
 	q.exclude = ex
+
+	# up to 6 hits deep, skipping non junk / too low junk
 	for i in 6:
 		var r := space.intersect_ray(q)
 		if r.is_empty():
@@ -1087,8 +1168,7 @@ func _junk_ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, min_top
 	return {}
 
 
-## How high a junk body's collision reaches over the ground HINGE stands on (m): the top of all its
-## collision shapes, as they are now (a pushed drum or tyre is measured where it is).
+# how high a junk body's collision reaches over HINGE's ground (m), measured where it is right now
 func top_height(body: Object) -> float:
 	var co := body as CollisionObject3D
 	if co == null:
@@ -1111,10 +1191,12 @@ static func _shape_aabb(sh: Shape3D) -> AABB:
 		return AABB(-e * 0.5, e)
 	if sh is CylinderShape3D:
 		var cy := sh as CylinderShape3D
-		return AABB(Vector3(-cy.radius, -cy.height * 0.5, -cy.radius), Vector3(cy.radius * 2.0, cy.height, cy.radius * 2.0))
+		return AABB(Vector3(-cy.radius, -cy.height * 0.5, -cy.radius),
+				Vector3(cy.radius * 2.0, cy.height, cy.radius * 2.0))
 	if sh is CapsuleShape3D:
 		var ca := sh as CapsuleShape3D
-		return AABB(Vector3(-ca.radius, -ca.height * 0.5, -ca.radius), Vector3(ca.radius * 2.0, ca.height, ca.radius * 2.0))
+		return AABB(Vector3(-ca.radius, -ca.height * 0.5, -ca.radius),
+				Vector3(ca.radius * 2.0, ca.height, ca.radius * 2.0))
 	if sh is SphereShape3D:
 		var r := (sh as SphereShape3D).radius
 		return AABB(-Vector3.ONE * r, Vector3.ONE * r * 2.0)
@@ -1122,7 +1204,7 @@ static func _shape_aabb(sh: Shape3D) -> AABB:
 	return dm.get_aabb() if dm != null else AABB()
 
 
-## The JunkProp a collider belongs to (its Body), or null (walls, floor, the player, robots).
+# the JunkProp a collider belongs to, or null (walls, floor, player, robots)
 static func junk_of(o: Object) -> JunkProp:
 	if o == null or not is_instance_valid(o) or not (o is Node):
 		return null
@@ -1130,16 +1212,20 @@ static func junk_of(o: Object) -> JunkProp:
 	return p as JunkProp if p is JunkProp else null
 
 
-## The blade hit junk: stop the swing at the contact, clang, shove a pushable, stun HINGE.
+# blade hit junk: stop at the contact, clang, shove a pushable, stun HINGE
 func _bounce(c: Dictionary, tip_c: Vector3, motion: Vector3, speed: float, s_before: float) -> void:
 	var f: float = c["f"]
 	var k := impact_for(speed)
 	var h := hero_pos()
 	var gy := player.global_position.y if player != null else 0.0
+
+	# which way the blade was going
 	var mdir := Vector3(motion.x, 0.0, motion.z)
 	if mdir.length() < 1e-3:
 		mdir = tip_tan if tip_tan.length() > 0.01 else dir_of(blade)
 	mdir = mdir.normalized()
+
+	# where the tip rebounds to
 	_bounce_dir = mdir
 	_bounce_h = clampf(tip_c.y - gy, 0.2, 1.5)
 	_bounce_from = Vector3(tip_c.x - h.x, 0.0, tip_c.z - h.z)
@@ -1149,11 +1235,13 @@ func _bounce(c: Dictionary, tip_c: Vector3, motion: Vector3, speed: float, s_bef
 		var cs := lerpf(s_before, swing_s, f)
 		swing_s = cs
 		var along := stroke.at(maxf(0.0, cs - back))
-		# rebound back along the drawn line (straight back when the line starts at the junk)
+		# back along the drawn line (straight back if the line starts at the junk)
 		if along.distance_to(_bounce_from) >= back * 0.5:
 			_bounce_to = along
 	_bounce_root = root_off
 	_style(0.0, 0.0, 0.0)
+
+	# stun state
 	state = STUN
 	stun_total = settings.stun_time
 	stun_left = stun_total
@@ -1162,13 +1250,16 @@ func _bounce(c: Dictionary, tip_c: Vector3, motion: Vector3, speed: float, s_bef
 	stroke_len = swing_s if not live else stroke.length
 	var at: Vector3 = c["position"]
 	var normal: Vector3 = c["normal"]
-	last_clang = {"at": at, "normal": normal, "prop": c["prop"], "collider": c["collider"], "f": f, "speed": speed, "power": k, "tip": tip_c}
+	last_clang = {"at": at, "normal": normal, "prop": c["prop"], "collider": c["collider"],
+			"f": f, "speed": speed, "power": k, "tip": tip_c}
 	line.fade_out(0.12)
 	_meter_off()
+
+	# the clang juice
 	juice.hitstop(settings.clang_hitstop_ms * clampf(0.6 + 0.4 * k, 0.7, 1.4))
 	juice.shake(settings.clang_shake * k, settings.shake_time * 1.2, -mdir)
 	clang.burst(at, normal, mdir, settings.sparks * clampf(0.6 + 0.4 * k, 0.7, 1.5))
-	_impact(at, false, k, ClangFx.SPARK_COL, 1.35, 0.2)   # big and a little longer: the clang must read at a glance
+	_impact(at, false, k, ClangFx.SPARK_COL, 1.35, 0.2)   # big + a bit longer so it reads at a glance
 	_shove(c["collider"], mdir, normal, k)
 	if player != null:
 		player.stunned = true
@@ -1178,7 +1269,7 @@ func _bounce(c: Dictionary, tip_c: Vector3, motion: Vector3, speed: float, s_bef
 	_step_stun(0.0)
 
 
-## Pushable junk (upright drums, single tyres) gets knocked along the swing.
+# pushable junk (upright drums, single tyres) gets knocked along the swing
 func _shove(collider: Object, mdir: Vector3, normal: Vector3, k: float) -> void:
 	var rb := collider as RigidBody3D
 	if rb == null or not rb.is_in_group("pushable"):
@@ -1193,7 +1284,7 @@ func _shove(collider: Object, mdir: Vector3, normal: Vector3, k: float) -> void:
 	shoves += 1
 
 
-## SOUND HOOK: plays `stream` at `at` when one is set (none yet, so the game stays silent).
+# sound hook, plays `stream` at `at` if set (none yet so its silent)
 func _play_sound(stream: AudioStream, at: Vector3, k: float) -> void:
 	if stream == null:
 		return
@@ -1206,32 +1297,38 @@ func _play_sound(stream: AudioStream, at: Vector3, k: float) -> void:
 	p.play()
 
 
-## The stun: the tip rebounds back along the line, the body is knocked back and wobbles, then
-## settles; no input reaches HINGE until it ends.
+# the stun: tip rebounds, body gets knocked back + wobbles then settles, no input till it ends
 func _step_stun(dt: float) -> void:
 	_stun_t += dt
 	stun_left = maxf(0.0, stun_total - _stun_t)
 	var h := hero_pos()
 	var gy := player.global_position.y if player != null else 0.0
 	var u := clampf(_stun_t / maxf(settings.recoil_time, 0.01), 0.0, 1.0)
-	var e := 1.0 - pow(1.0 - u, 3.0)
+	var e := 1.0 - pow(1.0 - u, 3.0)  # ease out recoil
 	var k := clampf(_stun_t / maxf(stun_total, 0.001), 0.0, 1.0)
+
+	# tip rebound with a little side wobble
 	var side := Vector3(-_bounce_dir.z, 0.0, _bounce_dir.x)
 	var rel := _bounce_from.lerp(_bounce_to, e) + side * sin(_stun_t * 22.0) * 0.06 * (1.0 - k)
 	tip_rel = rel
 	tip_tan = -_bounce_dir
 	tip = h + rel + Vector3.UP * (gy + _bounce_h + 0.12 * e)
-	var knock := -_bounce_dir * settings.stagger_back * settings.bounce_strength * e * (1.0 - smoothstep(0.6, 1.0, k))
+
+	# stagger back, then settle
+	var knock := (-_bounce_dir * settings.stagger_back * settings.bounce_strength * e
+			* (1.0 - smoothstep(0.6, 1.0, k)))
 	root_off = _bounce_root.lerp(Vector3.ZERO, smoothstep(0.0, 1.0, k)) + knock
 	_drive(true, tip, tip_tan, root_off, settings.crouch * 0.5, 0.0, true)
 	var sp := pose()
 	if sp != null:
-		sp.stagger = (1.0 - smoothstep(0.6, 1.0, k)) * clampf(0.6 + 0.4 * settings.bounce_strength, 0.3, 1.4)
+		sp.stagger = ((1.0 - smoothstep(0.6, 1.0, k))
+				* clampf(0.6 + 0.4 * settings.bounce_strength, 0.3, 1.4))
 	ring.set_ready(k)
 	if _stun_t >= stun_total:
 		_end_stun()
 
 
+# stun over, straight back to idle (no extra recovery)
 func _end_stun() -> void:
 	state = IDLE
 	stun_left = 0.0
@@ -1250,10 +1347,11 @@ func _end_stun() -> void:
 	swing_ended.emit(stroke_len)
 
 
-# ------------------------------------------------------------------ frame
+# ---- frame
 
-## Feed HINGE's body solve (SwingPose via hinge_model.gd).
-func _drive(active: bool, tip_w := Vector3.ZERO, tan := Vector3.ZERO, off := Vector3.ZERO, drop := 0.0, hop := 0.0, hold := false) -> void:
+# feed HINGE's body solve (SwingPose via hinge_model.gd)
+func _drive(active: bool, tip_w := Vector3.ZERO, tan := Vector3.ZERO, off := Vector3.ZERO,
+		drop := 0.0, hop := 0.0, hold := false) -> void:
 	var m := _model()
 	if m == null or not m.has_method("drive_swing"):
 		return
@@ -1271,10 +1369,14 @@ func _physics_process(dt: float) -> void:
 	if player != null:
 		ring.follow(player.global_position)
 		line.follow(player.global_position)
+
+	# ring size + brightness (brighter while drawing)
 	if absf(ring.radius - settings.ring_radius) > 0.001:
 		ring.set_radius(settings.ring_radius)
 	var drawing := state == DRAW or (state == SWING and live and phase == PATH)
 	ring.set_alpha(settings.ring_alpha_draw if drawing else settings.ring_alpha)
+
+	# step whatever we're doing
 	match state:
 		SWING:
 			_step_path(dt)

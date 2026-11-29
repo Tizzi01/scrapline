@@ -1,7 +1,7 @@
 class_name CamRig
 extends Node3D
-## Follows the target from a fixed pitch and distance (no yaw: up on the screen is always -Z).
-## All values live in `settings` (CamSettings, res://settings/camera.tres) and can change live.
+# follows the target from a fixed pitch + distance, no yaw (up on screen is always -Z)
+# all values live in settings (camera.tres) and can change live
 
 @export var settings: CamSettings
 @export var target_path: NodePath
@@ -9,7 +9,7 @@ extends Node3D
 var target: Node3D
 var cam: Camera3D
 var focus := Vector3.ZERO
-var shake_offset := Vector3.ZERO   ## camera shake (scripts/fx/juice.gd), added on top of the follow
+var shake_offset := Vector3.ZERO   # camera shake (juice.gd), added on top of the follow
 
 
 func _ready() -> void:
@@ -18,13 +18,17 @@ func _ready() -> void:
 		settings = CamSettings.new()
 	else:
 		settings = settings.duplicate()
-	cam = Camera3D.new()
-	cam.name = "Camera"
-	cam.near = 0.5
-	cam.far = 220.0
+
+	# the Camera is saved in main.tscn under CamRig, made here if missing
+	cam = get_node_or_null("Camera") as Camera3D
+	if cam == null:
+		cam = Camera3D.new()
+		cam.name = "Camera"
+		cam.near = 0.5
+		cam.far = 220.0
+		add_child(cam)
 	cam.current = true
 	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
-	add_child(cam)
 	if target == null and not target_path.is_empty():
 		target = get_node_or_null(target_path) as Node3D
 	snap()
@@ -37,7 +41,7 @@ func _goal() -> Vector3:
 	return p + Vector3(0, settings.aim_height, 0)
 
 
-## Jump straight to the target (no smoothing this frame).
+# jump straight to the target (no smoothing this frame)
 func snap() -> void:
 	focus = _goal()
 	apply()
@@ -75,11 +79,12 @@ func apply_preset(preset: String) -> bool:
 	return true
 
 
-## The camera's look angle below the horizon, measured from the real camera (used by tests).
+# look angle below the horizon, measured from the real camera (tests)
 func measured_pitch() -> float:
 	var fwd := -cam.global_transform.basis.z
 	return rad_to_deg(asin(clampf(-fwd.y, -1.0, 1.0)))
 
 
 func copy_text() -> String:
-	return "cam pitch=%d dist=%.1f fov=%d smooth=%.2f" % [roundi(settings.pitch), settings.distance, roundi(settings.fov), settings.smoothing]
+	return "cam pitch=%d dist=%.1f fov=%d smooth=%.2f" % [roundi(settings.pitch), settings.distance,
+			roundi(settings.fov), settings.smoothing]

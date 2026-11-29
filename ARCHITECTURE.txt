@@ -1,7 +1,58 @@
 SCRAPLINE 3D - WHERE TO CHANGE WHAT
 ====================================
-Godot 4.7.2, Compatibility renderer, portrait 1080x1920. Rule: change one detail without touching
-anything else. Everything below is a scene, a Resource (.tres) or an exported value in the Inspector.
+Godot 4.7.2, Compatibility renderer, portrait 1080x1920. Project folder: D:\The app\Scrapline\game.
+
+HOW TO TINKER IN GODOT (start here)
+  Everything is a real node now. Open a scene, click a node, the Inspector shows its knobs.
+  Press F5 to play main.tscn. If something looks stale after a code change: Project > Reload Current Project.
+
+  WHICH SCENE FOR WHAT
+    scenes/main.tscn                the whole game: Quality, Junkyard, Player, CamRig/Camera, Dummies,
+                                    Slash (+ its effects), HUD. F5 plays this.
+    scenes/chapters/junkyard.tscn   the level. Move / copy (ctrl+d) / delete props, then F5.
+    scenes/player.tscn              the player body (collision) with HINGE under ModelPivot.
+    scenes/models/hinge.tscn        HINGE himself: Rig (the GLB), SwordSocket/SwordModel (KAGE) on the
+                                    WeaponSocket.R bone, SwingPose (the swing / IK solver), AnimationTree.
+    scenes/fx/*.tscn                goo, clang (sparks + dizzy stars), slash trail, swing ring, stroke line, juice.
+    scenes/ui/hud.tscn              vignette, joystick (Stick), SLASH / CAMERA panels (DebugPanel), SlashInput.
+    props/*.tscn                    one scene per prop type (crate, barrel, car_shell ...).
+
+  THE LEVEL (junkyard.tscn)
+    Junkyard (root)      palette (themes/junkyard.tres), arena_size, lighting_from_theme,
+                         Editor buttons: Refresh Now (re-apply theme, refit walls, rebuild ground + props),
+                         Regenerate Layout + Layout Seed (re-rolls everything in Props; 0 = random).
+                         Regenerate only works with junkyard.tscn itself open. It replaces Props, so
+                         duplicate the scene first if you like the current one.
+    Lighting/Sky, Sun    the sky colour, ambient and sun. With lighting_from_theme ON they copy the
+                         theme at load; turn it OFF to keep what you set on these nodes.
+    Ground               dirt, stains under props, tyre tracks, concrete pad: margin, cell, pad_rect,
+                         tracks, track_gauge. Tick Rebuild Now after moving props so the stains follow.
+      OilPuddles, Decals oil puddles and ground stains (no collision, put them anywhere).
+    Walls                the invisible safety walls (refit from arena_size at load).
+    Fences               the 4 fence runs + the junk piled outside them (backdrop).
+    Props                every prop in the yard. Each one has its own knobs (size, paint, rust, pushable ...).
+    Spawns/PlayerSpawn   where HINGE starts.   Spawns/DummySpawn   where the cyborg dummy stands.
+    Test names: Crate_A, BarrelPush4, Car1, Car2, ContainerRed, FenceNorth, FenceWest must stay.
+
+  WHICH NODE HOLDS WHICH SETTINGS
+    Player         tuning = settings/move.tres (speed, accel, turn ...), max_dash_speed
+    ModelPivot     bob_height, bob_speed, lean_deg (walk bob and lean)
+    Hinge          outline_mult, blend_smooth, run_speed_min/max, sword (swap the katana), tip_clearance
+    SwingPose      feet (step_dist, step_time, step_lift) and stance (stance_drop, walk_margin ...)
+    CamRig         settings = settings/camera.tres (pitch, distance, fov, smoothing, presets)
+    Dummies        settings = settings/dummy.tres, spawn_marker (points at Spawns/DummySpawn)
+    Slash          tuning = settings/slash.tres (EVERY swing / hit / clang value), reach_near/far ...
+    Slash/Goo      max_splats, drops_per_burst ...     Slash/Clang   sparks_per_burst, star_count ...
+    Quality        levels = settings/quality.tres (LOW / MED / HIGH numbers)
+    HUD/Controls/Stick   settings = settings/stick.tres (joystick size, dead zone ...)
+    Colours, sun, fog, outline width: themes/junkyard.tres (double-click it in the FileSystem dock).
+  Code still does the real math: the IK / swing solve (swing_pose.gd), the stroke and tip maths
+  (slasher.gd, swing_stroke.gd), mesh building (mesh_kit.gd, the prop scripts). Props, the ground, the
+  ring and the trail build their meshes from their knobs, so you see them in the editor but the
+  meshes themselves are not saved in the scenes.
+
+Rule: change one detail without touching anything else. Everything below is a scene, a Resource
+(.tres) or an exported value in the Inspector.
 
 LOOK OF THE WHOLE CHAPTER (one file)
   themes/junkyard.tres  (script: scripts/core/junk_theme.gd)
@@ -25,10 +76,14 @@ LOOK OF THE WHOLE CHAPTER (one file)
     A second chapter = duplicate the .tres, change colours, point the new chapter at it.
 
 MAP LAYOUT (only placements)
-  scenes/chapters/junkyard_layout.tscn
-    Nothing but prop instances with a position, a turn and a few exported values. Move, copy,
-    delete or swap them freely in the editor. Names matter only for tests: Crate_A, BarrelPush4,
-    FenceNorth, FenceWest, Car1, ContainerRed.
+  scenes/chapters/junkyard.tscn, nodes Fences, Props, Ground/OilPuddles, Ground/Decals
+    Prop instances with a position, a turn and a few exported values. Move, copy, delete or swap
+    them freely in the editor. Names matter only for tests: Crate_A, BarrelPush4, FenceNorth,
+    FenceWest, Car1, Car2, ContainerRed. (The old separate junkyard_layout.tscn is gone; its
+    placements were baked into junkyard.tscn.)
+    REGENERATE LAYOUT (scenes/chapters/junk_layout_gen.gd): big junk along the fences (touching, or
+    3 m+ apart), two islands, a low crate and 3 + 3 pushables in the middle, a pole per corner,
+    spawns kept clear. Then check it with the tests / map_ascii below before keeping it.
     COMBAT LAYOUT RULES (checked by the tests): big junk along the fences either touches the fence
     and its neighbours (gaps under 0.7 m) or has 3 m or more between pieces. Since the step 1
     polish the yard also has two ISLANDS (Car2 the wreck, north-west of centre; Island2Pile +
@@ -38,10 +93,14 @@ MAP LAYOUT (only placements)
     from the fence line at least about 3 m wide (scripts/core/lane_check.gd). To see the layout as
     text: godot --headless --path . --fixed-fps 60 -s res://tools/dev/map_ascii.gd
     Ground decals and oil have no collision, so put them anywhere.
-  scenes/chapters/junkyard.tscn  (scenes/chapters/junkyard_chapter.gd)
-    The non-prop parts: arena size, spawn point, ground (dirt patches, tyre tracks, stains under
-    props, cracked concrete pad), the sun and environment from the theme, and the invisible safety
-    walls on the arena edge. Exported: arena_size, spawn, ground_cell, pad_rect, tracks, palette, layout.
+  scenes/chapters/junkyard.tscn  (scenes/chapters/junkyard_chapter.gd, @tool)
+    The non-prop parts: Lighting (Sky, Sun from the theme), Ground (scenes/chapters/junk_ground.gd:
+    dirt, tyre tracks, stains under props, cracked concrete pad), Walls (invisible, on the arena
+    edge), Spawns (Marker3D). At load the chapter lights the yard, refits the walls, builds the
+    ground, then builds the props a few per frame (the loading bar). Props wait for that in the
+    game (JunkProp._chapter_builds_me) and build at once in the editor.
+    Exported on Junkyard: palette, arena_size, lighting_from_theme, the editor buttons.
+    Exported on Ground: margin, cell, pad_rect, tracks, track_gauge, rebuild_now.
 
 PROPS (each its own scene, built from exported values and the MODELLED meshes)
   props/<name>.tscn + props/scripts/<name>.gd, all extend JunkProp (props/scripts/junk_prop.gd)
@@ -66,7 +125,7 @@ PROPS (each its own scene, built from exported values and the MODELLED meshes)
 THE MODELS (art/props/*.glb, made in Blender with Python)
   Source: tools/blender/build_props.py (bmesh, background mode, never a window). Rebuild:
     "D:\The app\tools\blender\blender-5.3.0-windows-x64\blender.exe" -b --factory-startup
-        --python tools/blender/build_props.py -- "D:/The app/scrapline3d/art/props" [file ...]
+        --python tools/blender/build_props.py -- "D:/The app/Scrapline/game/art/props" [file ...]
   (only start Blender with at least 2.5 GB RAM free, one Blender at a time). tools/blender/tris.json
   lists the triangle counts. One GLB per family, one node per variant or part:
     car_shell (car_a, car_b, car_flipped)   tyre (tyre, tyre_worn, tyre_stack)
@@ -90,19 +149,20 @@ PLAYER
       ModelPivot (scripts/player/player_visual.gd)       VISUALS ONLY: turns to face the movement,
                                                           walk bob and lean (exported values)
     Exported on Player: tuning (settings/move.tres), model_scene, stick_path.
-  THE HERO, HINGE: Player > model_scene = scenes/models/hinge.tscn (scripts/player/hinge_model.gd),
-  which instances art/hero/hinge.glb (24 bones, clips Idle and Run, faces -Z, 1.73 m). Exported on
+  THE HERO, HINGE: Player > ModelPivot > Hinge is a saved instance of scenes/models/hinge.tscn
+  (scripts/player/hinge_model.gd; Player.model_scene only swaps it if you point it elsewhere).
+  hinge.tscn holds Rig = art/hero/hinge.glb (24 bones, clips Idle and Run, faces -Z, 1.73 m). Exported on
   the Hinge node: outline_mult, blend_smooth, run_speed_min/max, sword, tip_clearance.
     - THE SWORD: Hinge > sword = art/hero/katana_A.glb (KAGE, the owner's pick). Any GLB authored in
       WeaponSocket.R bone space (origin = grip, +Y = blade) drops in: it hangs under a
-      BoneAttachment3D (SwordSocket) on WeaponSocket.R with an identity transform, and the rig's own
+      BoneAttachment3D (SwordSocket, saved in hinge.tscn) on WeaponSocket.R with an identity transform, and the rig's own
       skinned Sword mesh is hidden. Empty = the old sword. Plain surfaces get the toon look and the
       body outline; the glowing cobalt edge and white-hot line keep their emission. Its length is
       measured at load (blade_len, about 1.09 m) and the slash trail uses it.
     - tip_clearance (0.1 m): SwingPose lifts the sword hand whenever the pose would put the tip below
       it (the Run clip dips the 1 m blade about 0.14 m into the ground). The blade is never shortened.
     - set_move_amount(ratio) (called by ModelPivot every frame) blends Idle -> Run by speed through
-      an AnimationTree built in code (Blend2 + TimeScale on Run).
+      the AnimationTree saved in hinge.tscn (Blend2 + TimeScale on Run).
     - The GLB colours are merged into one toon vertex-colour surface (same toon look as the props,
       few draw calls); the glowing parts keep their emissive materials.
     - Outline: art/hero/hinge_outline.gdshader as next_pass (screen-space pixels). Its width is the
@@ -220,7 +280,9 @@ LIGHT, OUTLINE, MATERIALS
   numbers into the theme to keep them).
 
 UI
-  scripts/ui/float_stick.gd    fixed joystick, bottom-left (settings/stick.tres)
+  scenes/ui/hud.tscn           the HUD as nodes: Fx (vignette, darker bottom) and Controls (SlashInput,
+                               Stick, DebugPanel). main.tscn instances it as HUD; it stays hidden until loaded.
+  scripts/ui/float_stick.gd    fixed joystick, bottom-left (settings/stick.tres), also drawn in the editor
   scripts/ui/debug_panel.gd    CAMERA panel (sliders, presets, outline, FPS, copy values) and the
                                SLASH panel (mode A / B, DRAW / LIVE, QUALITY, SPAWN WALKER, slash
                                sliders, copy values)
@@ -242,9 +304,141 @@ DEV TOOLS (tools/dev)
   shot.py       headless Chrome screenshot of the web build (muted): python tools/dev/shot.py out.png "?demo=slash"
 
 EXPORT
-  Web:     ... --headless --path . --export-release "Web" "D:/The app/scrapline3d/build/web/index.html"
+  Web:     ... --headless --path . --export-release "Web" "D:/The app/Scrapline/game/build/web/index.html"
            Serve: python tools/serve.py  (127.0.0.1:8796, no-cache headers so reloads get the new build)
-           then copy D:\The app\scrapline\tools\phone.html into build\web if it is missing.
-  Android: ... --headless --path . --export-debug "Android" "D:/The app/scrapline3d/build/scrapline3d-debug.apk"
+           build\web\phone.html (the phone-sized frame) is not part of the export: leave it there.
+  Android: ... --headless --path . --export-debug "Android" "D:/The app/Scrapline/game/build/scrapline3d-debug.apk"
            (package app.scrapline.game3d so it installs next to the old 2D game). Same JDK / SDK /
-           keystore setup as D:\The app\scrapline\BUILD.txt.
+           keystore setup as the old 2D game's BUILD.txt (that folder is no longer at D:\The app\scrapline).
+
+CODE NOTES (the long comments that used to sit in the scripts)
+==============================================================
+  scripts/combat/slasher.gd
+    - the impact flash (impact_material) uses no texture on purpose: a GradientTexture flash broke the
+      WebGL context in testing. Each flash duplicates the shared material so it fades on its own.
+    - view_lift: screen_lock 0 = the tip is lifted straight up, 1 = lifted along the camera ray
+      through the drawn point (stays on the line on screen).
+    - _keep_out: the view-ray lift pulls a raised tip toward the camera, so for a line close to HINGE
+      it could end up inside his body; the tip is kept at least 0.62 m (MIN_D) from his body by
+      bisecting how much lift to use (the tip then sits a little above the line on screen).
+    - _window_offset: the body offset for a stretch of the line ahead of the tip. mean = false takes
+      the stretch needing the biggest move (used in the wind-up so he steps first); mean = true
+      averages it, so a zigzag between close and far points keeps both in reach instead of lunging
+      past the close ones.
+    - prop_contact returns f = the share of this frame's blade motion that was still clear (0..1); the
+      swing is cut up to f, then the bounce starts from there. Per sub-step it casts three rays: the
+      blade at its real height, the blade low over the ground (low_ray_y, along the DRAWN ground line
+      when given), and the tip's own path.
+    - top_height measures a junk body's collision shapes where they are right now, so a pushed drum or
+      tyre is measured at its new spot.
+    - _arc_h blade arc is a cubic bezier over the stroke with control heights 1, -0.6, -0.6, 0.5
+      (times blade_arc x the stroke's _arc_k); the mode B dash uses the same curve at 0.6 x blade_arc.
+  scripts/player/swing_pose.gd
+    - SwingPose runs after the animation every frame (SkeletonModifier3D) and fades in / out with w (0
+      = pure animation, 1 = full solve).
+    - why not Godot 4.7's TwoBoneIK3D: the target is the BLADE TIP (not the wrist) and the feet need
+      planting / stepping, so the whole solve is one analytic pass in this node (deterministic,
+      tested).
+    - the solve order in _solve is: root (offset, hips drop, yaw, hop) -> waist twist + lean ->
+      stagger wobble -> head look + left arm counter-swing -> feet (pelvis drop, then leg IK) -> sword
+      arm IK -> off hand -> cloth. The old header numbered these differently (arm 4, feet 5, off hand
+      4b); the code order is the real one.
+    - the blade tip lands on the target exactly whenever it is in reach; if the hand would be out of
+      reach the blade is bent from the leaned direction toward the straight shoulder -> tip line (5
+      tries), then the hand is clamped to 99.5 % of the arm.
+    - outside a mode A swing (dash, running) the feet use the old stepping: a planted foot steps when
+      its natural spot is step_dist away, and a leg about to over-stretch (97 % of its length) steps
+      at once even with the other foot in the air, so a planted foot is never dragged.
+    - BODY_OFF 0.6 rad: the body faces that far left of the blade (right-hand cut); with the two-hand
+      grip it squares up (x (1 - 0.45 * grip)).
+    - the off hand grips the handle 0.13 m below the sword hand along the blade and fades out when
+      that spot is 0.97 .. 1.15 x the left arm's length away.
+  scripts/player/player.gd
+    - the cylinder starting 5 cm above the floor with a locked height is what fixed the old "walked
+      over boxes" bug (every contact is a wall, it can never step or climb).
+  scripts/player/hinge_model.gd
+    - OUTLINE OFF (Looks.outline_on false) switches the body and sword to soft Burley / GGX shading
+      and hides the outline; the eyes are never outlined (glow_mats skips materials named "eye").
+  scripts/core/junk_theme.gd
+    - sun_azimuth 0 = north (top of screen), -90 = west (left); -35 is slightly off top-left so shapes
+      read.
+    - sun_energy is for OUTLINE OFF (soft shading), sun_energy_toon for OUTLINE ON (toon shading
+      lights every lit face fully, so it needs less).
+    - patch_edge 0.08 noise units = a soft fade over about 1.5 m.
+    - shadow_opacity lowers shadow darkness only, the shadow colour stays the ambient wine-brown.
+      SHADOW SOFT / SUN HEIGHT / GROUND VAR are CAMERA panel sliders.
+    - outline_width 0.03 m = about 2 px on a phone at the default camera.
+  scripts/core/quality_tiers.gd
+    - max_dpr exists because a DPR 2 laptop draws 4x the pixels at ratio 2; a cap below 1 misbehaves.
+      render_scale < 1 adds an extra render target + blit in Compatibility (see STEP2-SLASH numbers),
+      so resolution is lowered via max_dpr instead.
+    - shadow_filter values map to RenderingServer.ShadowQuality (0 hard .. 5 ultra soft).
+  scripts/core/lane_check.gd
+    - with a 0.25 m grid and k = 9 the free block spans 2 m of player-centre positions, so the lane
+      between prop surfaces is at least 2 m + 2 x 0.38 m (player radius) = 2.76 m, about the 3 m rule.
+  scripts/core/quality.gd
+    - web debug URL params: ?q=low|med|high fixes the level (AUTO off), ?dpr=1.25 caps the canvas
+      pixel ratio, ?noshadow=1 turns the sun shadow off (for measuring).
+    - web measuring hook window.scraplineCmd(cmd, v): 'q' 0..2, 'shadow' 0|1, 'dpr' x, 'scale' x,
+      'outline' 0|1. window.scraplineStats also has canvas size, auto_avg, process_ms, physics_ms,
+      physics_steps_per_frame, render_cpu_ms, render_gpu_ms, bodies.
+    - the DPR cap works by overriding window.devicePixelRatio (the page reads it when it sizes the
+      canvas) and firing a resize; the UI is still drawn at the canvas resolution.
+  scripts/core/static_batch.gd
+    - StaticBatch.merge copies the meshes of every SOLID (StaticBody3D, not pushable) prop using
+      Looks.solid() into one mesh per 9 m chunk (CELL) and per shadow-casting flag, so off-screen
+      chunks are still culled. Originals are hidden (meta "batched") but stay in the tree with
+      collision. Each prop costs 3 draw calls (colour, outline pass, shadow); a merged chunk costs the
+      same 3 for all its props. Vertex colours (palette, rust, outline width in alpha) and TANGENT
+      outline normals carry over, and OUTLINE ON/OFF still works.
+  scripts/core/shader_warm.gd
+    - the Compatibility renderer compiles a shader the first time something is drawn with it, and
+      again for its shadow pass, so each warm-up batch is held for two frames; particles use their own
+      draw path so one tiny CPUParticles3D burst is drawn too.
+  scripts/fx/juice.gd
+    - hit-stop uses Engine.time_scale 0.02 (STOP_SCALE), never 0: Godot still runs physics steps at
+      time_scale 0, just with a zero delta, and resting rigid bodies (cut parts) can blow up to NaN on
+      that. Juice runs with process_priority -100 and PROCESS_MODE_ALWAYS.
+  scripts/fx/slash_trail.gd
+    - the trail is an ArrayMesh rebuilt every frame because an ImmediateMesh did not draw on WebGL; it
+      has a fixed big custom_aabb so it is never culled with a stale AABB. Nothing is allocated per
+      frame except the mesh upload.
+  scripts/fx/goo_fx.gd
+    - splats sit at y 0.018 + 0.0015 x (count % 6) so overlapping splats don't z-fight; 6 pooled unit
+      splat meshes are reused (no mesh building per splat).
+  scripts/ui/float_stick.gd
+    - the class is still called FloatStick (the base no longer floats) only so scenes and tests stay
+      valid.
+    - on PC the mouse acts as a finger (emulate_touch_from_mouse); WASD / arrows also move HINGE.
+  scripts/ui/loading_screen.gd
+    - main.gd moves the bar after each real step (ground, each batch of props, the dummy, each batch
+      of warmed shaders); the shown bar eases toward that value and never runs ahead of it.
+  scripts/combat/slash_settings.gd
+    - arm_px is measured in the 1080-wide layout.
+    - min_cut_speed means a still (or slow) blade never cuts.
+    - blade_lean below 0 makes the tip trail behind the hand.
+    - max_stride is also limited by his real leg length; past it he walks instead of lunging.
+    - blade_arc is in metres at a full-length stroke (shorter strokes arc less).
+    - screen_lock 0 = the raised tip sits straight above the ground point instead of on the line as
+      seen on screen.
+    - prop_shove applies to the pushable props (drums, single tyres).
+  props/scripts/backdrop_junk.gd
+    - one strip = 2 draw calls + 2 outline calls (one MultiMesh for bales, one for tyre stacks), no
+      shadows; the player can never reach it.
+  props/scripts/scrap_pile.gd
+    - the 3 heaps hold pipes, panels, a car door and wheel rims; model 1 = heap A (tall, pipes), 2 = B
+      (flat, door), 3 = C (pointy).
+  scripts/main.gd
+    - ?demo=slash dev switches &nogoo=1 &notrail=1 &noimpact=1 turn off goo / trail / impact to
+      isolate one effect (not in the .txt docs yet).
+    - &trail=0.6 exists because headless browsers render at a few fps, so the default 0.13 s trail is
+      gone before the screenshot frame is captured.
+    - ?demo=clang with a target other than Crate_A picks HINGE's spot by trying 8 directions around
+      the prop, keeping the first where his spot (0.6 m sphere) and the line start (0.3 m sphere) are
+      clear and a ray from the line start hits only that prop.
+    - demos freeze with Engine.time_scale = 0.0001, not 0 (a zero physics step can blow resting debris
+      up), same gotcha as the hit-stop note.
+  tests/tests.gd
+    - _test_lanes uses LaneCheck on a 25 cm grid of free player centres; a 2 m block of free centres =
+      2.76 m between prop surfaces (about a 3 m lane); the 1.6 m strip along the fences is skipped
+      there and covered by the pocket test in _test_open_layout.

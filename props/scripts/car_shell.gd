@@ -1,7 +1,7 @@
 @tool
 extends JunkProp
-## A crushed car shell (modelled: sedan, pickup, or a sedan on its roof), rust rising from the ground.
-## Front is -Z. Collision is one box around the model.
+# crushed car shell (sedan, pickup or a sedan on its roof), rust rising from the ground
+# front is -Z, collision is one box around the model
 
 @export var paint := Color(0, 0, 0, 0): ## alpha 0 = a faded paint from the theme
 	set(v):
@@ -17,7 +17,7 @@ extends JunkProp
 		_changed()
 
 
-@export_range(0, 2) var model := 0: ## 0 = picked from the position, 1 = sedan, 2 = pickup (ignored when flipped)
+@export_range(0, 2) var model := 0: ## 0 = from position, 1 = sedan, 2 = pickup (not when flipped)
 	set(v):
 		model = v
 		_changed()
@@ -34,14 +34,19 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 	kit.use_low = rust > 0.0 and not flipped
 	kit.low_col = th.rust.lerp(th.rust_dark, 0.4)
 	kit.low_h = 0.25 + 0.6 * rust
+
+	# pick the model
 	var part := "car_flipped"
 	if not flipped:
 		var m := model if model > 0 else 1 + (rng.randi() % 2)
 		part = "car_a" if m == 1 else "car_b"
-	# crush: squashes the shell a little more (0.08 = as modelled)
+
+	# crush squashes the shell a bit more (0.08 = as modelled)
 	var squash := clampf(1.0 - (crush - 0.08) * 0.8, 0.8, 1.06)
 	var xf := Transform3D(Basis.from_scale(Vector3(1.0, squash, 1.0)), Vector3.ZERO)
 	art(kit, "car_shell", part, xf, cols)
+
+	# collision box, capped at 1.5 m tall
 	var box := PropArt.aabb_of("car_shell", part, xf)
 	box.size.y = minf(box.size.y, 1.5)
 	shapes.append(aabb_shape(box, 0.06))

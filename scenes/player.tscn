@@ -22,3 +22,5 @@ shape = SubResource("Cyl_1")
 script = ExtResource("4_v")
 bob_height = 0.0
 lean_deg = 4.0
+
+[node name="Hinge" parent="ModelPivot" instance=ExtResource("3_m")]

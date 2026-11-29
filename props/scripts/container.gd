@@ -1,6 +1,6 @@
 @tool
 extends JunkProp
-## A rusty shipping container with ribbed sides, doors on the +X end and rust streaks running down.
+# rusty shipping container, ribbed sides, doors on the +X end, rust streaks
 
 @export var length := 6.0:
 	set(v):
@@ -31,7 +31,10 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 	kit.use_low = rust > 0.0
 	kit.low_col = th.rust_dark
 	kit.low_h = 0.9 * rust
-	# the model is 6 x 2.6 x 2.45 m; other sizes stretch it
+
+	# the model is 6 x 2.6 x 2.45 m, other sizes stretch it
 	var sc := Vector3(length / 6.0, height / 2.6, width / 2.45)
 	art(kit, "container", "container", Transform3D(Basis.from_scale(sc), Vector3.ZERO), cols)
-	shapes.append(box_shape(Vector3(length + 0.12, height + 0.15, width + 0.12), Vector3(0, (height + 0.15) * 0.5, 0)))
+
+	var box_size := Vector3(length + 0.12, height + 0.15, width + 0.12)
+	shapes.append(box_shape(box_size, Vector3(0, (height + 0.15) * 0.5, 0)))

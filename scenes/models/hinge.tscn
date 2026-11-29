@@ -1,6 +1,51 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/player/hinge_model.gd" id="1_h"]
+[ext_resource type="PackedScene" path="res://art/hero/hinge.glb" id="2_rig"]
+[ext_resource type="PackedScene" path="res://art/hero/katana_A.glb" id="3_kage"]
+[ext_resource type="Script" path="res://scripts/player/swing_pose.gd" id="4_swing"]
+
+[sub_resource type="AnimationNodeAnimation" id="Anim_idle"]
+animation = &"Idle"
+
+[sub_resource type="AnimationNodeAnimation" id="Anim_run"]
+animation = &"Run"
+
+[sub_resource type="AnimationNodeTimeScale" id="Anim_speed"]
+
+[sub_resource type="AnimationNodeBlend2" id="Anim_blend"]
+
+[sub_resource type="AnimationNodeBlendTree" id="Anim_tree"]
+nodes/idle/node = SubResource("Anim_idle")
+nodes/idle/position = Vector2(0, 0)
+nodes/run/node = SubResource("Anim_run")
+nodes/run/position = Vector2(0, 150)
+nodes/speed/node = SubResource("Anim_speed")
+nodes/speed/position = Vector2(200, 150)
+nodes/blend/node = SubResource("Anim_blend")
+nodes/blend/position = Vector2(400, 50)
+node_connections = [&"output", 0, &"blend", &"speed", 0, &"run", &"blend", 0, &"idle", &"blend", 1, &"speed"]
 
 [node name="Hinge" type="Node3D"]
 script = ExtResource("1_h")
+
+[node name="Rig" parent="." instance=ExtResource("2_rig")]
+
+[node name="Sword" parent="Rig/HingeRig/Skeleton3D" index="1"]
+visible = false
+
+[node name="SwordSocket" type="BoneAttachment3D" parent="Rig/HingeRig/Skeleton3D" index="2"]
+bone_name = "WeaponSocket.R"
+
+[node name="SwordModel" parent="Rig/HingeRig/Skeleton3D/SwordSocket" instance=ExtResource("3_kage")]
+
+[node name="SwingPose" type="SkeletonModifier3D" parent="Rig/HingeRig/Skeleton3D" index="3"]
+script = ExtResource("4_swing")
+
+[node name="AnimationTree" type="AnimationTree" parent="."]
+tree_root = SubResource("Anim_tree")
+anim_player = NodePath("../Rig/AnimationPlayer")
+parameters/speed/scale = 1.0
+parameters/blend/blend_amount = 0.0
+
+[editable path="Rig"]

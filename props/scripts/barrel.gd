@@ -1,6 +1,6 @@
 @tool
 extends JunkProp
-## Oil drum. Upright barrels can be pushable (RigidBody3D, stays upright). Tipped ones are static.
+# oil drum, upright ones can be pushable (stays upright), tipped ones are static
 
 @export var tipped := false:
 	set(v):
@@ -25,14 +25,18 @@ func footprint() -> float:
 
 
 func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkTheme) -> void:
+	# colour: 2 in 4 paint, else rust or oily steel
 	var base_col := paint
 	if base_col.a <= 0.0:
 		var pick := rng.randi() % 4
 		base_col = th.paint(rng) if pick < 2 else (th.rust if pick == 2 else th.oil.lerp(th.steel_dark, 0.5))
 	var cols := art_palette(th, JunkTheme.vary(base_col, rng), th.paint(rng))
+
+	# rust rising from the ground, upright only
 	kit.use_low = rust > 0.0 and not tipped
 	kit.low_col = th.rust_dark
 	kit.low_h = 0.7 * rust
+
 	var yaw := Basis(Vector3.UP, rng.randf_range(0.0, TAU))
 	if tipped:
 		art(kit, "oil_drum", "drum_tipped", Transform3D(), cols)

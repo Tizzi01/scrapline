@@ -5,7 +5,7 @@ HOW TO OPEN IT
   On the PC:  http://127.0.0.1:8796/phone.html   (the game in a phone-sized frame)
               http://127.0.0.1:8796/index.html   (the game on its own, full window)
   The server must be running. If the page doesn't load, start it again (it serves build\web):
-      python "D:\The app\scrapline3d\tools\serve.py"
+      python "D:\The app\Scrapline\game\tools\serve.py"
   It sends "no-cache", so a normal reload always gets the newest build.
   The old 2D game stays on port 8795.
   Debug extras: index.html?at=5,-3 starts you at x=5, z=-3;  index.html?outline=0 starts with OUTLINE OFF;
@@ -69,8 +69,8 @@ WHAT IS PLACEHOLDER
 
 FOR US (build and test)
   ARCHITECTURE.txt says where to change what.
-  Tests:  "D:\The app\tools\godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\The app\scrapline3d" --fixed-fps 60 res://tests/tests.tscn
-  Export: same exe, --headless --path "D:\The app\scrapline3d" --export-release "Web" "D:/The app/scrapline3d/build/web/index.html"
+  Tests:  "D:\The app\tools\godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\The app\Scrapline\game" --fixed-fps 60 res://tests/tests.tscn
+  Export: same exe, --headless --path "D:\The app\Scrapline\game" --export-release "Web" "D:/The app/Scrapline/game/build/web/index.html"
   Comparison shots (outline on / off): _shots\outline_on.jpg and _shots\outline_off.jpg
   Props before / after the models: _shots\props_before_after.jpg
   HINGE in the junkyard: _shots\hinge_junkyard.jpg
