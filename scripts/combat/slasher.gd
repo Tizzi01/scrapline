@@ -36,7 +36,7 @@ var goo: GooFx
 var trail: SlashTrail
 var ring: SwingRing
 var path_line: MeshInstance3D
-var path_im := ImmediateMesh.new()
+var path_im := ArrayMesh.new()   ## the ONE FINGER line (rebuilt while drawing)
 
 var state := IDLE
 var blade := 0.0            ## blade yaw (world, Player.facing convention)
@@ -97,6 +97,7 @@ func _ready() -> void:
 	path_line.name = "DashLine"
 	path_line.top_level = true
 	path_line.mesh = path_im
+	path_line.custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 20, 120))
 	path_line.material_override = SlashTrail.material()
 	path_line.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(path_line)
@@ -425,12 +426,18 @@ func _draw_path() -> void:
 			verts.append(v + y)
 	if verts.is_empty():
 		return
-	var c := Color(th.slash_trail, 0.8)
-	path_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	for v in verts:
-		path_im.surface_set_color(c)
-		path_im.surface_add_vertex(v)
-	path_im.surface_end()
+	var cols := PackedColorArray()
+	cols.resize(verts.size())
+	cols.fill(Color(th.slash_trail, 0.8))
+	var n := PackedVector3Array()
+	n.resize(verts.size())
+	n.fill(Vector3.UP)
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = verts
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = cols
+	path_im.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 
 # ------------------------------------------------------------------ cutting
@@ -479,38 +486,28 @@ func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3) -> void:
 
 
 static var _flash_mesh: QuadMesh
-static var _impact_mat: StandardMaterial3D
+static var _impact_mat: ShaderMaterial
 
 
-## The impact flash material (each flash uses a copy, so it can fade on its own).
-static func impact_material() -> StandardMaterial3D:
+## The impact flash material (art/shaders/impact.gdshader; each flash uses a copy so it fades alone).
+## No texture: a GradientTexture flash broke the WebGL context in testing.
+static func impact_material() -> ShaderMaterial:
 	if _impact_mat == null:
-		var g := Gradient.new()
-		g.offsets = PackedFloat32Array([0.0, 0.25, 0.6, 1.0])
-		g.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.9), Color(0.6, 0.75, 1.0, 0.35), Color(0.6, 0.75, 1.0, 0.0)])
-		var tex := GradientTexture2D.new()
-		tex.gradient = g
-		tex.fill = GradientTexture2D.FILL_RADIAL
-		tex.fill_from = Vector2(0.5, 0.5)
-		tex.fill_to = Vector2(1.0, 0.5)
-		tex.width = 64
-		tex.height = 64
-		_impact_mat = StandardMaterial3D.new()
-		_impact_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_impact_mat.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-		_impact_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		_impact_mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-		_impact_mat.albedo_texture = tex
-		_impact_mat.no_depth_test = true
+		_impact_mat = ShaderMaterial.new()
+		_impact_mat.shader = load("res://art/shaders/impact.gdshader")
+		_impact_mat.set_shader_parameter("rim", JunkTheme.get_default().slash_core.lerp(JunkTheme.get_default().slash_trail, 0.5))
+		_impact_mat.render_priority = 3
 	return _impact_mat
 
 
 ## A quick white-cobalt impact flash at the cut (real time, so it plays through the hit-stop).
 func _impact(at: Vector3, big: bool) -> void:
+	if has_meta("no_impact"):
+		return
 	if _flash_mesh == null:
 		_flash_mesh = QuadMesh.new()
 		_flash_mesh.size = Vector2.ONE
-	var m := impact_material().duplicate() as StandardMaterial3D
+	var m := impact_material().duplicate() as ShaderMaterial
 	var mi := MeshInstance3D.new()
 	mi.mesh = _flash_mesh
 	mi.material_override = m
@@ -524,7 +521,7 @@ func _impact(at: Vector3, big: bool) -> void:
 	tw.set_ignore_time_scale(true)
 	tw.set_parallel(true)
 	tw.tween_property(mi, "scale", Vector3.ONE * s0 * 3.2, 0.13).set_ease(Tween.EASE_OUT)
-	tw.tween_property(m, "albedo_color:a", 0.0, 0.13)
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, 0.13)
 	tw.chain().tween_callback(mi.queue_free)
 
 

@@ -176,6 +176,18 @@ func _demo_slash() -> void:
 	var cam := rig.cam
 	var a := cam.unproject_position(d.global_position + Vector3(2.6, 0, 0.8))
 	var b := cam.unproject_position(d.global_position + Vector3(-2.6, 0, 0.2))
+	# dev switches to isolate effects: &nogoo=1 &notrail=1 &noimpact=1
+	if _query().contains("nogoo=1"):
+		slasher.settings.goo_amount = 0.0
+	if _query().contains("notrail=1"):
+		slasher.trail.visible = false
+	if _query().contains("noimpact=1"):
+		slasher.set_meta("no_impact", true)
+	# &trail=0.6: a longer trail for screenshots (headless browsers render at a few fps, so a 0.13 s
+	# trail is gone before the frame is captured)
+	if _query().contains("trail="):
+		slasher.settings.trail_time = _query_num("trail", slasher.settings.trail_time)
+	print("DEMO fps=%d" % Engine.get_frames_per_second())
 	var hit := [0]
 	slasher.cut.connect(func(_d: CyborgDummy, _r: String) -> void: hit[0] += 1)
 	slasher.press(a)

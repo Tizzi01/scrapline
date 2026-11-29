@@ -4,11 +4,11 @@
 
 [resource]
 script = ExtResource("1")
-ground_a = Color(0.63, 0.56, 0.46, 1)
-ground_b = Color(0.58, 0.51, 0.42, 1)
-dirt = Color(0.52, 0.45, 0.37, 1)
-dirt_dark = Color(0.44, 0.37, 0.30, 1)
-concrete = Color(0.62, 0.58, 0.52, 1)
+ground_a = Color(0.57, 0.51, 0.43, 1)
+ground_b = Color(0.53, 0.47, 0.40, 1)
+dirt = Color(0.48, 0.42, 0.35, 1)
+dirt_dark = Color(0.40, 0.34, 0.28, 1)
+concrete = Color(0.58, 0.54, 0.49, 1)
 outside = Color(0.26, 0.20, 0.16, 1)
 ground_variation = 1.0
 sweep = 0.035

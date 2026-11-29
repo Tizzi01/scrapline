@@ -99,14 +99,17 @@ vec3 ground_colour(vec3 base) {
 #define GROUND_ROUGH 1.0
 #endif
 
-// the vertex colours and tints are sRGB values (like the theme), lighting is linear
+// the vertex colours and tints are sRGB values (like the theme). Convert only when the renderer
+// lights in linear space (same rule as StandardMaterial's vertex_color_is_srgb; the Compatibility
+// renderer outputs sRGB directly, so there it stays as is)
 vec3 g_to_linear(vec3 c) {
 	c = max(c, vec3(0.0));
 	return mix(pow((c + vec3(0.055)) * (1.0 / 1.055), vec3(2.4)), c * (1.0 / 12.92), lessThan(c, vec3(0.04045)));
 }
 
 void fragment() {
-	ALBEDO = g_to_linear(ground_colour(COLOR.rgb));
+	vec3 c = ground_colour(COLOR.rgb);
+	ALBEDO = OUTPUT_IS_SRGB ? c : g_to_linear(c);
 	ROUGHNESS = GROUND_ROUGH;
 	SPECULAR = 0.1;
 }

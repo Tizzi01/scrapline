@@ -42,6 +42,8 @@ THE CAMERA PANEL (tap CAMERA, top right; tap CLOSE to hide it)
               width=0.030 shadow=2.6 sun=64.
   SHADOW SOFT how soft the shadow edges are (2.6 default).
   SUN HEIGHT  how high the sun is (64 deg default; lower = longer shadows).
+  GROUND VAR  how much the ground varies (1.00 default = very subtle, 0 = one flat colour).
+              COPY VALUES adds ground=1.00.
   Note: the panel does not save. A reload goes back to ARCHERO 55.
 
 WHAT'S IN THE MAP
