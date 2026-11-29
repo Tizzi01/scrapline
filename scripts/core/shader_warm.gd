@@ -16,6 +16,9 @@ static func materials() -> Array[Material]:
 	var ring := ShaderMaterial.new()
 	ring.shader = SwingRing.shader()
 	out.append(ring)
+	var line := ShaderMaterial.new()
+	line.shader = StrokeLine.shader()
+	out.append(line)
 	return out
 
 

@@ -36,26 +36,13 @@ var _target := 0.0
 var _amount := 0.0
 var _outline_state := -1
 
-# ---- procedural swing (SwingPose reads these; Slasher feeds set_swing every frame)
+# ---- procedural swing (SwingPose solves the body; Slasher feeds drive_swing every physics frame)
 const BODY_OFF := 0.6        ## the body faces this far (rad) to the left of the blade: a right-hand slash
 var swing_pose: SwingPose
-var swing_active := false
-var swing_w := 0.0           ## 0 = pure animation .. 1 = full swing pose
-var swing_body_yaw := 0.0    ## world yaw the whole body (ModelPivot) turns to
-var chest_yaw := 0.0
-var arm_yaw := 0.0
-var head_yaw := 0.0
-var cloth := 0.0
-var lean := 0.0
-var twist_k := 1.0
-var _blade := 0.0
-var _omega := 0.0
-var _tune: SlashSettings
-var _body_v := 0.0
-var _lead := 0.0
-var _lead_v := 0.0
-var _arm_v := 0.0
-var _cloth_v := 0.0
+var swing_active := false    ## (written by SwingPose)
+var swing_w := 0.0           ## 0 = pure animation .. 1 = full swing solve (written by SwingPose)
+var swing_hold := false      ## the body's facing is held by the swing (PlayerVisual leaves the pivot alone)
+var edge_axis := Vector3.LEFT       ## where the glowing edge faces, in WeaponSocket.R space (measured)
 var sword_axis := Vector3.FORWARD   ## the sword's direction in WeaponSocket.R space (measured from the mesh)
 var blade_len := 0.9                ## grip to tip (m), measured from the mesh (Slasher sizes the trail with it)
 var sword_node: Node3D              ## the attached sword (null = the rig's old skinned one)
@@ -129,7 +116,7 @@ func _make_swing() -> void:
 	swing_pose.hinge = self
 	swing_pose.sword_axis_socket = sword_axis
 	sk.add_child(swing_pose)
-	swing_pose.setup(sk, sword_axis)
+	swing_pose.setup(sk, sword_axis, edge_axis)
 
 
 ## The sword's long axis in WeaponSocket.R space: from the socket to the farthest sword vertex.
@@ -151,6 +138,7 @@ func _measure_sword(sk: Skeleton3D) -> Vector3:
 						fd = w.length_squared()
 						far = w
 		blade_len = sqrt(maxf(fd, 0.0))
+		edge_axis = _measure_edge(far.normalized())
 		return far.normalized()
 	var rest := sk.get_bone_global_rest(sock)
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
@@ -171,62 +159,13 @@ func _measure_sword(sk: Skeleton3D) -> Vector3:
 	return Vector3.FORWARD
 
 
-## Slasher calls this every frame. blade_yaw = world yaw of the blade (Player.facing convention),
-## omega = how fast it turns (rad / s, signed). active = a stroke is on.
-func set_swing(active: bool, blade_yaw: float, omega: float, tune: SlashSettings) -> void:
-	if active and not swing_active and swing_w < 0.05:
-		# start from the current look, so the body visibly winds into the swing
-		var cur := global_transform.basis.z
-		swing_body_yaw = atan2(cur.x, cur.z)
-		chest_yaw = swing_body_yaw
-		arm_yaw = swing_body_yaw - BODY_OFF
-		head_yaw = swing_body_yaw
-		_body_v = 0.0
-		_arm_v = 0.0
-	swing_active = active
-	_blade = blade_yaw
-	_omega = omega
-	_tune = tune
-
-
-func _spring(x: float, v: float, target: float, k: float, z: float, dt: float) -> Vector2:
-	var e := wrapf(target - x, -PI, PI)
-	v += (k * k * e - 2.0 * z * k * v) * dt
-	return Vector2(x + v * dt, v)
-
-
-func _swing_step(delta: float) -> void:
-	var tune := _tune if _tune != null else SlashSettings.new()
-	var want := 1.0 if swing_active else 0.0
-	var rate := 18.0 if swing_active else 4.0
-	swing_w = move_toward(swing_w, want, delta * rate)
-	if swing_w <= 0.0:
-		return
-	twist_k = tune.body_twist
-	var k := tune.body_speed
-	var z := tune.settle
-	var dt := minf(delta, 1.0 / 30.0)
-	# chest lead: ahead of the blade in the direction it is moving
-	var lead_t := clampf(_omega * 0.11, -0.85, 0.85) * tune.body_twist if swing_active else 0.0
-	var l := _spring(_lead, _lead_v, lead_t, k * 1.4, z, dt)
-	_lead = l.x
-	_lead_v = l.y
-	# body (whole HINGE) follows the blade, a bit slower, overshoots and settles
-	# (slower than the chest, so the waist visibly twists between hips and chest)
-	var b := _spring(swing_body_yaw, _body_v, _blade + BODY_OFF, k * 0.6, z, dt)
-	swing_body_yaw = wrapf(b.x, -PI, PI)
-	_body_v = b.y
-	chest_yaw = _blade + BODY_OFF + _lead
-	# the sword arm trails the blade a touch and whips past it when the blade stops
-	var a := _spring(arm_yaw, _arm_v, _blade, k * 2.2, z * 0.8, dt)
-	arm_yaw = wrapf(a.x, -PI, PI)
-	_arm_v = a.y
-	head_yaw = _blade + _lead * 0.6
-	# cloth lags behind the turn
-	var c := _spring(cloth, _cloth_v, clampf(-_body_v * 0.09, -0.9, 0.9) * tune.cloth_lag, 11.0, 0.25, dt)
-	cloth = c.x
-	_cloth_v = c.y
-	lean = clampf(absf(_omega) * 0.05, 0.0, 1.0)
+## Slasher calls this every physics frame while a swing is on (and once with active = false after).
+## tip = the blade tip target (world), tan = its direction of travel, off = where the body should
+## stand (world flat offset), drop = hips drop (m), hop = hop height now (m), hold = keep the body's
+## facing during the swing (mode A).
+func drive_swing(active: bool, tip: Vector3, tan: Vector3, off: Vector3, drop: float, hop: float, hold: bool, tune: SlashSettings) -> void:
+	if swing_pose != null:
+		swing_pose.drive(active, tip, tan, off, drop, hop, hold, tune)
 
 
 func _make_materials() -> void:
@@ -344,7 +283,35 @@ func _process(delta: float) -> void:
 		_amount = _target
 	_apply_blend()
 	_sync_outline(false)
-	_swing_step(delta)
+
+
+## The cutting edge's side of the blade in WeaponSocket.R space: from the plain steel's centre to the
+## glowing edge's centre (KAGE: the cobalt edge), at right angles to the blade.
+func _measure_edge(axis: Vector3) -> Vector3:
+	var glow := Vector3.ZERO
+	var gn := 0
+	var steel := Vector3.ZERO
+	var sn := 0
+	for n in sword_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		var xf := sword_node.global_transform.affine_inverse() * mi.global_transform if mi.is_inside_tree() else mi.transform
+		for si in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(si) as BaseMaterial3D
+			for v in (mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var p := xf * v
+				if p.dot(axis) < blade_len * 0.3:
+					continue   # the hilt
+				if m != null and m.emission_enabled:
+					glow += p
+					gn += 1
+				else:
+					steel += p
+					sn += 1
+	if gn == 0 or sn == 0:
+		return axis.cross(Vector3.FORWARD).normalized()
+	var e := glow / gn - steel / sn
+	e -= axis * e.dot(axis)
+	return e.normalized() if e.length() > 1e-4 else axis.cross(Vector3.FORWARD).normalized()
 
 
 ## Outline width in screen pixels from the theme / slider world width, for the current camera.
