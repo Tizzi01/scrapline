@@ -11,7 +11,10 @@ extends Node3D
 ##     swing_speed), the whole body solving for it (SwingPose). Nothing swings before the lift.
 ##   LIVE: the blade tip follows the finger in real time while it moves.
 ## MODE B, ONE FINGER: no stick. A stroke anywhere draws a dash line from HINGE (1:1, relative);
-##   time slows while the finger is down and HINGE dashes along the line live, cutting what it passes.
+##   time slows while the finger is down. Same two styles (settings.draw_style):
+##   DRAW THEN RELEASE (default): the line is a dashed preview (state PLAN) and HINGE dashes along
+##     it when the finger lifts, cutting what he passes.
+##   LIVE: he dashes along the line while it is drawn.
 ##
 ## INK: one stroke may be at most stroke_turns x the ring's circumference long (0.75 = "270
 ## degrees") and may wind at most the same 270 degrees around HINGE (no spiral spins). The ink is
@@ -28,7 +31,7 @@ signal swing_started
 signal swing_ended(length: float)
 signal clanged(at: Vector3, prop: Node3D, power: float)   ## the blade bounced off junk (sound / haptics hook)
 
-enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER, STUN }
+enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER, STUN, PLAN }   ## PLAN: ONE FINGER line drawn, dash on the lift
 enum { WIND, PATH, OVER }
 
 @export var tuning: SlashSettings   ## res://settings/slash.tres (a runtime copy is edited by the panel)
@@ -45,6 +48,7 @@ enum { WIND, PATH, OVER }
 @export var low_ray_y := 0.15       ## the sweep is also checked this high over the ground, so flat junk (a lying tyre) is hit
 
 var settings: SlashSettings
+var defaults: SlashSettings     ## the values the game started with (the panel's RESET / "default" labels)
 var player: Player
 var rig: CamRig
 var spawner: DummySpawner
@@ -121,6 +125,7 @@ func _ready() -> void:
 	process_physics_priority = 10   # after the Player moved
 	settings = (tuning if tuning != null else load("res://settings/slash.tres") as SlashSettings)
 	settings = settings.duplicate() if settings != null else SlashSettings.new()
+	defaults = settings.duplicate()
 	if not player_path.is_empty():
 		player = get_node_or_null(player_path) as Player
 	if not rig_path.is_empty():
@@ -184,7 +189,7 @@ func max_len() -> float:
 
 
 func busy() -> bool:
-	return state == SWING or state == DASH or state == ARMED or state == DRAW or state == STUN
+	return state == SWING or state == DASH or state == ARMED or state == DRAW or state == STUN or state == PLAN
 
 
 func stunned() -> bool:
@@ -224,8 +229,11 @@ func drag(screen: Vector2) -> void:
 		return
 	_now_world = ground(screen)
 	if state == ARMED and screen.distance_to(_start_screen) >= settings.arm_px:
-		_begin_dash()
-	if state == DASH and _drawing:
+		if live_style():
+			_begin_dash()
+		else:
+			_begin_plan()
+	if (state == DASH or state == PLAN) and _drawing:
 		_extend_path()
 	if state == DRAW or (state == SWING and live and phase == PATH):
 		var rel := _now_world - hero_pos()
@@ -240,6 +248,14 @@ func release(_screen: Vector2) -> void:
 	_finger_down = false
 	if state == ARMED:
 		state = IDLE
+	elif state == PLAN:
+		_drawing = false
+		if path_len >= settings.min_stroke:
+			_launch_dash()
+		else:
+			_clear_path()
+			_meter_off()
+			state = IDLE
 	elif state == DRAW:
 		if stroke.length >= settings.min_stroke:
 			_begin_path_swing()
@@ -265,6 +281,7 @@ func cancel() -> void:
 	line.clear()
 	stroke.reset()
 	_meter_off()
+	_clear_path()
 	ring.set_ready(1.0)
 	if player != null:
 		player.dash_to = Vector3.INF
@@ -617,24 +634,47 @@ func _meter_off() -> void:
 
 # ------------------------------------------------------------------ mode B
 
+## LIVE: the dash starts as soon as the finger moves; HINGE follows the line as it is drawn.
 func _begin_dash() -> void:
+	_new_path()
+	_launch_dash()
+	_extend_path()
+
+
+## DRAW THEN RELEASE: the finger moved; the line is only a preview until the lift (still in slow-mo).
+func _begin_plan() -> void:
+	_new_path()
+	state = PLAN
+	_extend_path()
+
+
+func _new_path() -> void:
 	path = PackedVector3Array([hero_pos()])
 	path_len = 0.0
 	dash_s = 0.0
 	stroke_len = 0.0
 	recover_total = 0.0
 	_drawing = true
+	_meter_start = SwingRing.angle_of(_now_world - _start_world)
+
+
+func _launch_dash() -> void:
 	_dash_prev = hero_pos()
 	_dash_over = 0.0
+	dash_s = 0.0
 	trail.clear()
 	trail.life = settings.trail_time * 1.6
 	state = DASH
 	swings += 1
-	_meter_start = SwingRing.angle_of(_now_world - _start_world)
 	if player != null:
 		player.collision_mask = Player.MASK_DASH
-	_extend_path()
+	_draw_path()
 	swing_started.emit()
+
+
+func _clear_path() -> void:
+	path_im.clear_surfaces()
+	_drawn_n = 0
 
 
 func _extend_path() -> void:
@@ -649,11 +689,17 @@ func _extend_path() -> void:
 		want = last + (want - last).normalized() * left
 		step = left
 		_drawing = false
-		juice.draw_slowmo = 1.0
-		juice._apply()
+		if state == DASH:   # LIVE: the line is done, he finishes the dash at full speed
+			juice.draw_slowmo = 1.0
+			juice._apply()
+	if step <= 0.001:
+		return
 	path.append(want)
 	path_len += step
 	stroke_len = path_len
+	if state == PLAN:
+		ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0, settings.stroke_turns * TAU)
+		_draw_path()
 
 
 func _path_point(s: float) -> Vector3:
@@ -695,8 +741,7 @@ func _step_dash(dt: float) -> void:
 		_dash_over += dt
 		# arrived, or a prop is in the way of the last bit: the dash is over
 		if pos.distance_to(target) < 0.35 or _dash_over > 0.2:
-			path_im.clear_surfaces()
-			_drawn_n = 0
+			_clear_path()
 			_meter_off()
 			_end_swing()
 
@@ -711,6 +756,8 @@ func _draw_path() -> void:
 	var verts := PackedVector3Array()
 	var acc := 0.0
 	var w := 0.07
+	var y := Vector3.UP * 0.03
+	var plan := state == PLAN
 	for i in path.size() - 1:
 		var a := path[i]
 		var b := path[i + 1]
@@ -718,21 +765,38 @@ func _draw_path() -> void:
 		if acc + seg < dash_s:
 			acc += seg
 			continue
+		var s0 := acc
 		if acc < dash_s:
 			a = a.lerp(b, (dash_s - acc) / maxf(seg, 1e-5))
+			s0 = dash_s
 		acc += seg
 		var d := (b - a)
 		if d.length() < 1e-4:
 			continue
 		var side := Vector3(-d.z, 0, d.x).normalized() * w
-		var y := Vector3.UP * 0.03
-		for v in [a - side, a + side, b + side, a - side, b + side, b - side]:
-			verts.append(v + y)
+		if not plan:
+			for v in [a - side, a + side, b + side, a - side, b + side, b - side]:
+				verts.append(v + y)
+			continue
+		# the preview (DRAW THEN RELEASE): dashes 0.28 m on, 0.16 m off, along the whole line
+		var dn := d.normalized()
+		var t := 0.0
+		var dl := d.length()
+		while t < dl:
+			var ph := fmod(s0 + t, 0.44)
+			var on := ph < 0.28
+			var run := minf((0.28 - ph) if on else (0.44 - ph), dl - t)
+			if on and run > 0.01:
+				var p0 := a + dn * t
+				var p1 := a + dn * (t + run)
+				for v in [p0 - side, p0 + side, p1 + side, p0 - side, p1 + side, p1 - side]:
+					verts.append(v + y)
+			t += maxf(run, 0.01)
 	if verts.is_empty():
 		return
 	var cols := PackedColorArray()
 	cols.resize(verts.size())
-	cols.fill(Color(th.slash_trail, 0.8))
+	cols.fill(Color(th.slash_trail, 0.65 if plan else 0.8))
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
@@ -784,9 +848,10 @@ func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3, speed: float) -
 	cuts += 1
 	last_impact = k
 	last_hit_speed = speed
-	juice.hitstop(settings.hitstop_ms * clampf(0.5 + 0.5 * k, 0.6, 1.5))
-	juice.shake(settings.shake * k * (1.6 if res == "kill" else 1.0), settings.shake_time, dir)
-	_impact(at, res == "kill", k)
+	var hi := settings.hit_impact
+	juice.hitstop(settings.hitstop_ms * hi * clampf(0.5 + 0.5 * k, 0.6, 1.5))
+	juice.shake(settings.shake * hi * k * (1.6 if res == "kill" else 1.0), settings.shake_time, dir)
+	_impact(at, res == "kill", k, Color(0, 0, 0, 0), clampf(0.6 + 0.4 * hi, 0.4, 1.6))
 	if res == "kill":
 		kills += 1
 		juice.slowmo(settings.kill_slowmo, settings.kill_slowmo_time)
@@ -809,7 +874,7 @@ static func impact_material() -> ShaderMaterial:
 
 
 ## A quick white-cobalt impact flash at the cut (real time, so it plays through the hit-stop).
-func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size := 1.0) -> void:
+func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size := 1.0, dur := 0.13) -> void:
 	if has_meta("no_impact"):
 		return
 	if _flash_mesh == null:
@@ -830,8 +895,8 @@ func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size :=
 	var tw := mi.create_tween()
 	tw.set_ignore_time_scale(true)
 	tw.set_parallel(true)
-	tw.tween_property(mi, "scale", Vector3.ONE * s0 * 3.2, 0.13).set_ease(Tween.EASE_OUT)
-	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, 0.13)
+	tw.tween_property(mi, "scale", Vector3.ONE * s0 * 3.2, dur).set_ease(Tween.EASE_OUT)
+	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("fade", v), 1.0, 0.0, dur)
 	tw.chain().tween_callback(mi.queue_free)
 
 
@@ -839,17 +904,25 @@ func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size :=
 
 ## THE BLADE AGAINST JUNK. Sweeps the blade (hilt -> tip) from last frame's pose (h0, t0) to this
 ## one (h1, t1) in sub-steps no more than sweep_step apart at the faster end, so even the fastest
-## swing cannot tunnel through a thin prop. Per sub-step: a ray along the blade (at its real height,
-## and again low over the ground so flat junk like a lying tyre counts too, as the cut line reads
-## from above) and a ray along the tip's path. Only JunkProp bodies count (not the arena walls, the
-## floor, robots or cut parts). Returns {} or the first contact: position, normal, collider, prop
-## (the JunkProp) and f (the share of this frame's motion that was still clear, 0..1).
+## swing cannot tunnel through a thin prop. Per sub-step: a ray along the blade at its real height
+## (whatever it really touches counts) and again low over the ground (the cut line reads from above,
+## so junk that is TALL ENOUGH counts even when the blade passes a little over its top), and a ray
+## along the tip's path. TALL ENOUGH = the prop's collision top reaches clang_height (knee height,
+## 0.45 m), or reaches the blade itself when a low swing goes lower than that. So a lying tyre
+## (0.26 m) is passed over; stacked tyres, drums, cars, crates, heaps, containers, fences and poles
+## stop it. Only JunkProp bodies count (not the arena walls, the floor, robots or cut parts).
+## Returns {} or the first contact: position, normal, collider, prop (the JunkProp) and f (the share
+## of this frame's motion that was still clear, 0..1).
 func prop_contact(h0: Vector3, t0: Vector3, h1: Vector3, t1: Vector3) -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var space := get_world_3d().direct_space_state
 	var move := maxf(t0.distance_to(t1), h0.distance_to(h1))
 	var n := clampi(ceili(move / maxf(sweep_step, 0.02)), 1, 64)
+	var gy := player.global_position.y if player != null else 0.0
+	# the lowest the blade gets in this frame (over the ground): junk reaching it is touched for real
+	var blade_low := minf(minf(h0.y, h1.y), minf(t0.y, t1.y)) - gy
+	var need := minf(settings.clang_height, maxf(blade_low, 0.0))
 	var prev_t := t0
 	for j in n + 1:
 		var u := float(j) / n
@@ -857,11 +930,11 @@ func prop_contact(h0: Vector3, t0: Vector3, h1: Vector3, t1: Vector3) -> Diction
 		var tj := t0.lerp(t1, u)
 		var r := _junk_ray(space, hj, tj)
 		if r.is_empty():
-			r = _junk_ray(space, _low(hj), _low(tj))
+			r = _junk_ray(space, _low(hj), _low(tj), need)
 		if r.is_empty() and j > 0:
 			r = _junk_ray(space, prev_t, tj)
 			if r.is_empty():
-				r = _junk_ray(space, _low(prev_t), _low(tj))
+				r = _junk_ray(space, _low(prev_t), _low(tj), need)
 		if not r.is_empty():
 			r["f"] = maxf(0.0, float(j - 1) / n)
 			return r
@@ -873,7 +946,9 @@ func _low(p: Vector3) -> Vector3:
 	return Vector3(p.x, (player.global_position.y if player != null else 0.0) + low_ray_y, p.z)
 
 
-func _junk_ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> Dictionary:
+## One ray against junk. min_top > 0: only junk whose collision top is at least that high over the
+## ground counts (lower junk is skipped, so a taller prop behind it is still found).
+func _junk_ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, min_top := 0.0) -> Dictionary:
 	if a.distance_squared_to(b) < 1e-6:
 		return {}
 	var q := PhysicsRayQueryParameters3D.create(a, b, 1)
@@ -881,17 +956,52 @@ func _junk_ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3) -> Dict
 	if player != null:
 		ex.append(player.get_rid())
 	q.exclude = ex
-	for i in 4:
+	for i in 6:
 		var r := space.intersect_ray(q)
 		if r.is_empty():
 			return {}
 		var prop := junk_of(r["collider"])
-		if prop != null:
+		if prop != null and (min_top <= 0.0 or top_height(r["collider"]) >= min_top - 0.001):
 			r["prop"] = prop
 			return r
 		ex.append(r["rid"])
 		q.exclude = ex
 	return {}
+
+
+## How high a junk body's collision reaches over the ground HINGE stands on (m): the top of all its
+## collision shapes, as they are now (a pushed drum or tyre is measured where it is).
+func top_height(body: Object) -> float:
+	var co := body as CollisionObject3D
+	if co == null:
+		return 0.0
+	var top := -INF
+	for c in co.get_children():
+		var cs := c as CollisionShape3D
+		if cs == null or cs.shape == null or cs.disabled:
+			continue
+		var box := _shape_aabb(cs.shape)
+		top = maxf(top, (cs.global_transform * box).end.y)
+	if top == -INF:
+		return 0.0
+	return top - (player.global_position.y if player != null else 0.0)
+
+
+static func _shape_aabb(sh: Shape3D) -> AABB:
+	if sh is BoxShape3D:
+		var e := (sh as BoxShape3D).size
+		return AABB(-e * 0.5, e)
+	if sh is CylinderShape3D:
+		var cy := sh as CylinderShape3D
+		return AABB(Vector3(-cy.radius, -cy.height * 0.5, -cy.radius), Vector3(cy.radius * 2.0, cy.height, cy.radius * 2.0))
+	if sh is CapsuleShape3D:
+		var ca := sh as CapsuleShape3D
+		return AABB(Vector3(-ca.radius, -ca.height * 0.5, -ca.radius), Vector3(ca.radius * 2.0, ca.height, ca.radius * 2.0))
+	if sh is SphereShape3D:
+		var r := (sh as SphereShape3D).radius
+		return AABB(-Vector3.ONE * r, Vector3.ONE * r * 2.0)
+	var dm := sh.get_debug_mesh()
+	return dm.get_aabb() if dm != null else AABB()
 
 
 ## The JunkProp a collider belongs to (its Body), or null (walls, floor, the player, robots).
@@ -939,7 +1049,7 @@ func _bounce(c: Dictionary, tip_c: Vector3, motion: Vector3, speed: float, s_bef
 	juice.hitstop(settings.clang_hitstop_ms * clampf(0.6 + 0.4 * k, 0.7, 1.4))
 	juice.shake(settings.clang_shake * k, settings.shake_time * 1.2, -mdir)
 	clang.burst(at, normal, mdir, settings.sparks * clampf(0.6 + 0.4 * k, 0.7, 1.5))
-	_impact(at, false, k, ClangFx.SPARK_COL, 0.75)
+	_impact(at, false, k, ClangFx.SPARK_COL, 1.35, 0.2)   # big and a little longer: the clang must read at a glance
 	_shove(c["collider"], mdir, normal, k)
 	if player != null:
 		player.stunned = true

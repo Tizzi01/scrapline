@@ -50,6 +50,7 @@ func _ready() -> void:
 	_test_loading_honest()
 	_test_ground_calm()
 	_test_slash_settings()
+	_test_panel_reset_and_hints()
 	await _test_slash_mode_a()
 	await _test_tip_trace()
 	await _test_live_style()
@@ -66,6 +67,8 @@ func _ready() -> void:
 	await _test_clang_input_ignored()
 	await _test_clang_dummy_then_barrel()
 	await _test_clang_tyre()
+	await _test_clang_tyre_stack()
+	await _test_clang_low_swing()
 	await _test_clang_no_tunnel()
 	print("TESTS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -748,6 +751,54 @@ func _test_slash_settings() -> void:
 	check("slash sliders change the live values, COPY VALUES lists them", absf(live - 60.0) < 0.01 and absf(sl.settings.swing_speed - before) < 0.6 and txt.begins_with("slash mode=A style=DRAW") and txt.contains("ring_radius=") and txt.contains("hitstop_ms=") and txt.contains("step_back=") and txt.contains("follow_lag=") and txt.contains("ring_alpha="), txt)
 
 
+## SLASH panel: a short BASIC list with plain hints, the rest behind ADVANCED, defaults shown,
+## RESET and tap-a-value reset. CAMERA panel: the same RESET and default labels.
+func _test_panel_reset_and_hints() -> void:
+	var sl := _sl()
+	var panel: DebugPanel = main.get("panel")
+	var basic := []
+	var no_hint := []
+	for row in SlashSettings.SLIDERS:
+		if row.size() < 8 or String(row[6]).length() < 12:
+			no_hint.append(row[0])
+		elif row[7]:
+			basic.append(row[0])
+	var want := ["swing_speed", "ring_radius", "recovery_full", "stun_time", "hit_impact", "goo_amount"]
+	check("SLASH panel: a short BASIC list (speed, range, recovery, stun, impact, goo), every slider has a plain hint", basic == want and no_hint.is_empty(), "basic=%s no hint=%s" % [basic, no_hint])
+	var hidden: bool = not panel.advanced_box.visible and not panel.slash_rows["step_back"].is_visible_in_tree() and panel.advanced_btn.text.begins_with("ADVANCED")
+	var was_open := panel.slash_panel.visible
+	panel.set_slash_open(true)
+	panel.advanced_btn.pressed.emit()
+	var shown: bool = panel.advanced_box.visible and panel.slash_rows["step_back"].is_visible_in_tree()
+	panel.advanced_btn.pressed.emit()
+	panel.set_slash_open(was_open)
+	check("SLASH panel: ADVANCED hides the rest until tapped", hidden and shown and not panel.advanced_box.visible, "hidden=%s shown=%s" % [hidden, shown])
+	var sv := panel.slash_values["swing_speed"] as Button
+	check("SLASH panel: each value shows its default, e.g. '22.0 m/s (default 22.0)'", sv.text == "22.0 m/s (default 22.0)" and (panel.slash_values["hop_threshold"] as Button).text == "200 deg (default 200)" and (panel.slash_values["goo_amount"] as Button).text == "x1.00 (default x1.00)", "'%s' / '%s'" % [sv.text, (panel.slash_values["hop_threshold"] as Button).text])
+	# move a few sliders, tap one value, then RESET
+	(panel.slash_sliders["swing_speed"] as FSlider).set_from_ratio(1.0)
+	(panel.slash_sliders["ring_radius"] as FSlider).set_from_ratio(0.0)
+	(panel.slash_sliders["sparks"] as FSlider).set_from_ratio(1.0)
+	var moved := absf(sl.settings.swing_speed - 60.0) < 0.01 and sl.settings.ring_radius < 1.01 and sv.text.begins_with("60.0 m/s")
+	(panel.slash_values["swing_speed"] as Button).pressed.emit()
+	var one := absf(sl.settings.swing_speed - 22.0) < 0.001 and sl.settings.ring_radius < 1.01
+	panel.slash_reset_btn.pressed.emit()
+	var all := absf(sl.settings.ring_radius - sl.defaults.ring_radius) < 0.001 and absf(sl.settings.sparks - sl.defaults.sparks) < 0.001 and absf(sl.settings.swing_speed - 22.0) < 0.001
+	var copy := sl.settings.copy_text()
+	check("SLASH panel: tap a value = that slider back to default; RESET = all back; COPY VALUES still has every value", moved and one and all and copy.contains("hit_impact=1.00") and copy.contains("clang_height=0.45") and copy.contains("swing_ease=") and copy.contains("sparks="), "moved=%s one=%s all=%s" % [moved, one, all])
+	# CAMERA panel
+	var pitch0: float = panel.cam_defaults["pitch"]
+	var fov0: float = panel.cam_defaults["fov"]
+	(panel.sliders["pitch"] as FSlider).set_from_ratio(1.0)
+	(panel.sliders["fov"] as FSlider).set_from_ratio(0.0)
+	var cam_moved := absf(rig.settings.pitch - 90.0) < 0.01
+	(panel.values["fov"] as Button).pressed.emit()
+	var cam_one := absf(rig.settings.fov - fov0) < 0.01 and absf(rig.settings.pitch - 90.0) < 0.01
+	panel.reset_btn.pressed.emit()
+	var pv := panel.values["pitch"] as Button
+	check("CAMERA panel: RESET and tap-a-value reset, values show their default", cam_moved and cam_one and absf(rig.settings.pitch - pitch0) < 0.01 and pv.text == "%d deg (default %d)" % [roundi(pitch0), roundi(pitch0)], "pitch '%s' fov %.1f" % [pv.text, rig.settings.fov])
+
+
 ## Screen point of a flat offset `rel` from HINGE (the finger that draws there).
 func _px(rel: Vector3) -> Vector2:
 	var h := player.global_position
@@ -1139,6 +1190,8 @@ func _test_slash_mode_b() -> void:
 	await _settle_slash()
 	panel.set_mode(1)
 	check("ONE FINGER: the stick is off", sl.mode_b() and not stick.enabled and not stick.visible)
+	check("ONE FINGER: DRAW THEN RELEASE is the default style here too", sl.settings.draw_style == 0)
+	panel.set_style(1)   # LIVE first: he dashes while the line is drawn
 	player.teleport(Vector3(-9.5, 0, 9.0))   # a clear 12 m run to the east
 	rig.snap()
 	await steps(5)
@@ -1167,7 +1220,42 @@ func _test_slash_mode_b() -> void:
 	check("ONE FINGER: the dash finishes, then the same recovery", sl.state == Slasher.RECOVER and absf(sl.recover_total - sl.settings.recovery_for(sl.path_len)) < 0.01 and dist < 1.0, "state=%d end gap=%.2f recovery=%.2f" % [sl.state, dist, sl.recover_total])
 	for i in 60:
 		await steps(1)
-	# a dash line straight through the dummy cuts it
+	# DRAW THEN RELEASE (the default): the line is a preview, the dash starts on the lift
+	panel.set_style(0)
+	player.teleport(Vector3(-9.5, 0, 9.0))
+	rig.snap()
+	await steps(30)
+	var hx0 := player.global_position.x
+	var swings0 := sl.swings
+	_touch(p0, true)
+	var slow := absf(Engine.time_scale - sl.settings.draw_slowmo) < 0.01
+	for i in 10:
+		_drag(p0 + Vector2(30.0 * (i + 1), 0))
+		await steps(2)
+	var still := absf(player.global_position.x - hx0) < 0.05
+	var preview := sl.path_im.get_surface_count() > 0 and sl.path_len > 0.5
+	check("ONE FINGER, DRAW THEN RELEASE: drawing shows a preview line in slow-mo, HINGE waits", sl.state == Slasher.PLAN and still and preview and slow and absf(Engine.time_scale - sl.settings.draw_slowmo) < 0.01 and sl.swings == swings0, "state=%d moved=%.2f line=%.2f m slow=%s" % [sl.state, player.global_position.x - hx0, sl.path_len, slow])
+	var plan_len := sl.path_len
+	_touch(p0 + Vector2(300, 0), false)
+	await steps(2)
+	var launched := sl.state == Slasher.DASH and absf(Engine.time_scale - 1.0) < 0.01 and sl.swings == swings0 + 1
+	t = 0
+	while sl.state == Slasher.DASH and t < 200:
+		await steps(1)
+		t += 1
+	var end2 := sl.path[sl.path.size() - 1]
+	var gap2 := Vector2(player.global_position.x - end2.x, player.global_position.z - end2.z).length()
+	check("ONE FINGER, DRAW THEN RELEASE: on the lift HINGE dashes along the drawn line at full speed", launched and sl.state == Slasher.RECOVER and gap2 < 1.0 and player.global_position.x > hx0 + plan_len * 0.7, "launched=%s line=%.2f m moved=%.2f m end gap=%.2f" % [launched, plan_len, player.global_position.x - hx0, gap2])
+	for i in 60:
+		await steps(1)
+	# a tiny wiggle does nothing
+	_touch(p0, true)
+	_drag(p0 + Vector2(14, 0))
+	await steps(1)
+	_touch(p0 + Vector2(14, 0), false)
+	await steps(2)
+	check("ONE FINGER, DRAW THEN RELEASE: a too-short line does nothing", sl.state == Slasher.IDLE and sl.path_im.get_surface_count() == 0, "state=%d" % sl.state)
+	# a dash line straight through the dummy cuts it (DRAW THEN RELEASE)
 	var sp: DummySpawner = main.get("spawner")
 	var d := sp.dummy
 	if d != null:
@@ -1185,7 +1273,7 @@ func _test_slash_mode_b() -> void:
 		_touch(q0, false)
 		for i in 60:
 			await steps(1)
-		check("ONE FINGER: the dash cuts what it crosses", sl.cuts > cuts0, "cuts=%d" % (sl.cuts - cuts0))
+		check("ONE FINGER: the dash cuts what it crosses (DRAW THEN RELEASE)", sl.cuts > cuts0, "cuts=%d" % (sl.cuts - cuts0))
 	panel.set_mode(0)
 	check("back to STICK + DRAW: the stick is on again", not sl.mode_b() and stick.enabled and stick.visible)
 	await _settle_slash()
@@ -1495,18 +1583,71 @@ func _test_clang_tyre() -> void:
 	var home := tyre.global_position
 	_place_rb(tyre, p + Vector3(0.4, 0, -1.6))
 	await _stand(p)
+	var top := sl.top_height(tyre)
 	var b0 := sl.bounces
 	var s0 := sl.shoves
 	var start := tyre.global_position
 	await _swing_across(1.6)
-	await _wait_state(Slasher.STUN, 200)
-	await _wait_idle(600)
-	await steps(20)
-	var moved := Vector2(tyre.global_position.x - start.x, tyre.global_position.z - start.z)
-	check("clang: a low lying tyre also stops the blade and is shoved", sl.bounces == b0 + 1 and sl.last_clang.get("collider") == tyre and sl.shoves == s0 + 1 and moved.length() > 0.1, "moved %.2f m" % moved.length())
+	var stunned := false
+	for i in 120:
+		await steps(1)
+		stunned = stunned or sl.state == Slasher.STUN
+		if sl.state == Slasher.RECOVER or sl.state == Slasher.IDLE:
+			break
+	var full := sl.swing_s >= sl.stroke.length * 0.95
 	await _wait_idle(400)
+	await steps(10)
+	var moved := Vector2(tyre.global_position.x - start.x, tyre.global_position.z - start.z)
+	check("junk height: a single lying tyre (below the knee) does NOT stop the blade, it swings over it", top < sl.settings.clang_height and not stunned and sl.bounces == b0 and sl.shoves == s0 and full and moved.length() < 0.05, "tyre top %.2f m < %.2f m, stunned=%s swing %.2f / %.2f moved %.2f m" % [top, sl.settings.clang_height, stunned, sl.swing_s, sl.stroke.length, moved.length()])
 	_place_rb(tyre, home)
 	await _settle_slash()
+
+
+## A real tyre stack (props/tire_stack.tscn) of `count` tyres placed at `at` for a test.
+func _test_tyres(at: Vector3, count: int) -> JunkProp:
+	var t := (load("res://props/tire_stack.tscn") as PackedScene).instantiate() as JunkProp
+	t.name = "TestTyres%d" % count
+	t.set("count", count)
+	chapter.add_child(t)
+	t.global_position = at
+	return t
+
+
+func _test_clang_tyre_stack() -> void:
+	var sl := _sl()
+	var p := _open_spot(3.2)
+	if p == Vector3.INF:
+		return
+	var stack := _test_tyres(p + Vector3(0.4, 0, -1.6), 3)
+	await _stand(p)
+	var top := sl.top_height(stack.body)
+	var b0 := sl.bounces
+	await _swing_across(1.6)
+	var hit := await _wait_state(Slasher.STUN, 200)
+	check("junk height: STACKED tyres (above the knee) stop the blade with a clang", top >= sl.settings.clang_height and hit and sl.bounces == b0 + 1 and sl.last_clang.get("prop") == stack and sl.swing_s < sl.stroke.length * 0.8, "stack top %.2f m, s=%.2f / %.2f" % [top, sl.swing_s, sl.stroke.length])
+	await _wait_idle(600)
+	stack.queue_free()
+	await _settle_slash()
+
+
+## Only junk the blade really reaches: raising JUNK HEIGHT above a crate lets the swing pass over its
+## low-ray reading, but a blade that really swings low still hits a lying tyre it touches.
+func _test_clang_low_swing() -> void:
+	var sl := _sl()
+	var p := _open_spot(3.2)
+	if p == Vector3.INF:
+		return
+	var tyre := _test_tyres(p + Vector3(0.4, 0, -1.6), 1)
+	await steps(2)
+	var space := player.get_world_3d().direct_space_state
+	var gy := player.global_position.y
+	# a high blade (0.8 m) passing over the tyre: no contact
+	var hi := sl.prop_contact(p + Vector3(-0.3, gy + 1.0, -0.3), p + Vector3(-1.8, gy + 0.8, -1.6), p + Vector3(0.3, gy + 1.0, -0.3), p + Vector3(1.8, gy + 0.8, -1.6))
+	# a really low blade (tip 0.15 m, hand 0.35 m, a deep crouch): it clips the tyre
+	var lo := sl.prop_contact(p + Vector3(-0.3, gy + 0.35, -0.6), p + Vector3(-1.8, gy + 0.15, -1.6), p + Vector3(0.3, gy + 0.35, -0.6), p + Vector3(1.8, gy + 0.15, -1.6))
+	check("junk height: a blade passing over a lying tyre is clear; a blade that really goes that low clips it", hi.is_empty() and not lo.is_empty() and lo.get("prop") == tyre and space != null, "high=%s low=%s" % [not hi.is_empty(), not lo.is_empty()])
+	tyre.queue_free()
+	await steps(2)
 
 
 ## A thin post (8 cm) as a junk prop: a light pole with its collision swapped for a thin cylinder.

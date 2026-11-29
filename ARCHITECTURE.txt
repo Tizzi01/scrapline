@@ -130,14 +130,18 @@ THE SLASH (step 2, see STEP2-SLASH.txt; the swing rework is "STEP 2C" there)
       recovery, cutting, impact; it owns Juice, GooFx, SlashTrail, SwingRing, StrokeLine (the dashed
       preview) and the ONE FINGER dash line.
   settings/slash.tres (scripts/combat/slash_settings.gd): EVERY slash tuning value. SLIDERS lists the
-    rows of the SLASH debug panel; copy_text() is its COPY VALUES line.
+    rows of the SLASH debug panel ([key, label, min, max, step, format, plain hint, basic]); basic rows
+    form the short BASIC list, the rest sit behind ADVANCED; copy_text() is its COPY VALUES line.
+    Slasher.defaults is the copy the game started with: the panel shows "(default X)" next to every
+    value, a tap on a value resets that one slider, RESET resets them all (CAMERA panel: same).
   THE STROKE: scripts/combat/swing_stroke.gd (SwingStroke, pure data). Points are offsets from HINGE.
     The ring is an AREA: a stroke that starts outside it is ignored, later points outside are pulled
     onto its edge. INK per stroke = stroke_turns x the circumference (0.75); the winding around HINGE
     is capped to stroke_turns x 360 degrees (no spiral spins). Both refill at once for the next stroke.
-  DRAW STYLES (mode A, SLASH panel): DRAW THEN RELEASE (default: preview line, the swing starts on
-    the lift and the tip runs along the line at swing_speed with swing_ease) and LIVE (the tip follows
-    the finger in real time).
+  DRAW STYLES (both modes, SLASH panel, settings.draw_style): DRAW THEN RELEASE (default: preview
+    line, the swing starts on the lift and the tip runs along the line at swing_speed with swing_ease;
+    ONE FINGER: a dashed preview path in slow-mo, state PLAN, the dash starts on the lift) and LIVE (the
+    tip follows the finger in real time; ONE FINGER: he dashes while the line is drawn).
   THE BODY SOLVE: scripts/player/swing_pose.gd (SwingPose, a SkeletonModifier3D under HINGE's
     skeleton). The Slasher sends a blade TIP TARGET, its direction, where the body should stand (a step
     back for close lines, a lunge for far ones: root_offset_for()), a hips drop (crouch_for()) and a hop.
@@ -161,8 +165,12 @@ THE SLASH (step 2, see STEP2-SLASH.txt; the swing rework is "STEP 2C" there)
     the hit-stop, shake, flash, goo and part fling.
   JUNK CANNOT BE CUT (the CLANG): Slasher.prop_contact() sweeps the blade (hand to tip) from last
     frame's pose to this one in sub-steps at most sweep_step (0.1 m) apart, with rays along the blade
-    (at its height and again low_ray_y = 0.15 m over the ground, so a lying tyre counts) and along the
-    tip's path, so even a 60 m/s swing cannot tunnel. Only JunkProp bodies count (not the arena walls,
+    (at its height, and again low_ray_y = 0.15 m over the ground because the line reads from above) and
+    along the tip's path, so even a 60 m/s swing cannot tunnel. JUNK HEIGHT (settings clang_height,
+    0.45 m = knee): the low ray only counts junk whose collision top (Slasher.top_height) reaches
+    clang_height, or reaches the blade itself when a low swing goes lower; the real-height rays count
+    whatever they touch. So a lying tyre (0.26 m) is swung over; stacked tyres, drums, cars, crates,
+    heaps, containers, fences and poles clang. Only JunkProp bodies count (not the arena walls,
     the floor, robots or cut parts). On a touch: robots before it in that frame are still cut, then
     the swing STOPS (state STUN): the tip rebounds back along the line (bounce_back x bounce_strength in
     recoil_time), CLANG (scripts/fx/clang_fx.gd: CPUParticles3D sparks, a warm flash from the impact
@@ -170,7 +178,8 @@ THE SLASH (step 2, see STEP2-SLASH.txt; the swing rework is "STEP 2C" there)
     (prop_shove), and HINGE is stunned for stun_time: Player.stunned blocks the stick / keys, the
     Slasher ignores new strokes, SwingPose.stagger wobbles the spine and head. Ends straight in IDLE.
     SOUND HOOK: Slasher.clang_sound (an AudioStream, empty = silent) and the clanged(at, prop, power)
-    signal. Web debug: index.html?demo=clang (&freeze=N freezes N frames after the clang).
+    signal. Web debug: index.html?demo=clang (&target=car|barrel swings into Car1 / BarrelPush4,
+    &freeze=N freezes N frames after the clang, &repeat=1 swings again every 2 s).
 
 QUALITY (render cost, scripts/core/quality.gd + settings/quality.tres, QualityTiers)
   LOW / MED / HIGH or AUTO (default): AUTO starts at MED on the web, measures the FPS for 2.5 s, steps
