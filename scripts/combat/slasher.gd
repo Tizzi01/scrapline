@@ -33,6 +33,7 @@ enum { WIND, PATH, OVER }
 @export var hilt := 0.45            ## fallback blade start from HINGE's centre (m) when no pose is known
 @export var reach_near := 1.05      ## a tip closer than this to HINGE makes him step back (m, for a 1.09 m blade)
 @export var reach_far := 1.4        ## a tip farther than this makes him lunge (m, for a 1.09 m blade)
+@export var body_gap := 0.85        ## the step / lunge keeps his body this far from a robot's centre (m)
 
 var settings: SlashSettings
 var player: Player
@@ -354,6 +355,17 @@ func _fit_offset(off: Vector3, rel: Vector3) -> Vector3:
 	return off.limit_length(maxf(settings.lunge, settings.step_back))
 
 
+## The step / lunge never carries HINGE into a robot: keep body_gap between his body and theirs.
+func _clear_of_enemies(h: Vector3, off: Vector3) -> Vector3:
+	for d in _targets():
+		var v := Vector3(h.x + off.x - d.global_position.x, 0.0, h.z + off.z - d.global_position.z)
+		var dist := v.length()
+		if dist < body_gap:
+			var away := v / dist if dist > 1e-3 else -Vector3(tip_rel.x, 0, tip_rel.z).normalized()
+			off += away * (body_gap - dist)
+	return off
+
+
 func _ease(u: float) -> float:
 	u = clampf(u, 0.0, 1.0)
 	var smoother := u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
@@ -484,7 +496,7 @@ func _step_path(dt: float) -> void:
 	tip_rel = rel
 	tip_tan = tan
 	tip = h + rel + Vector3.UP * (ground_y + height)
-	root_off = off if off != Vector3.INF else root_offset_for(off_rel)
+	root_off = _clear_of_enemies(h, off if off != Vector3.INF else root_offset_for(off_rel))
 	var new_blade := yaw_of(rel) if Vector2(rel.x, rel.z).length() > 0.05 else blade
 	omega = wrapf(new_blade - blade, -PI, PI) / maxf(dt, 1e-4)
 	blade = new_blade
@@ -498,7 +510,8 @@ func _step_path(dt: float) -> void:
 			var cut_dir := tip - _tip_prev
 			cut_dir.y = 0.0
 			_cut_poly(poly, cut_dir, speed)
-	_trail_sample()
+	if phase != WIND:
+		_trail_sample()   # the trail shows the cut, not the wind-up
 	_tip_prev = tip
 	_hilt_prev = hilt_w
 	_have_prev = true

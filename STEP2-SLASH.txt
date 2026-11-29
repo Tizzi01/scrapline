@@ -145,9 +145,23 @@ NEW SLIDERS IN THE SLASH PANEL (COPY VALUES includes them all, plus style= and q
   BODY TWIST, SETTLE, CLOTH LAG.
   Buttons: A STICK + DRAW / B ONE FINGER, DRAW, RELEASE / LIVE, QUALITY AUTO / LOW / MED / HIGH.
 
-LAG (Intel UHD in Chrome)
-  The page was drawing 3D at the full screen resolution of a DPR 2 laptop (3174 x 1606, 5 million
-  pixels) with 2x MSAA and a 4096 soft shadow map: about 20 fps. Now there is a QUALITY setting:
-  AUTO (default) starts at MED on the web, measures the FPS and steps down (or tries one level up).
-  MED renders the 3D at a capped resolution (the UI stays sharp), a 2048 shadow map with a cheap
-  filter, fewer goo drops / splats / drips and a cap on flying parts. Numbers: settings/quality.tres.
+LAG (Intel UHD in Chrome), MEASURED IN THE OWNER'S CHROME
+  Before: 19-21 fps. The canvas was 3174 x 1606 (a DPR 2 laptop: 5 million pixels) with 2x MSAA and a
+  4096 soft shadow map, and the GPU took about 50 ms per frame.
+  Found by measuring: the 3D render scale (resolution scaling) COSTS frames in this renderer on this
+  GPU (LOW at scale 0.6: 28 fps, LOW at scale 1.0: 46-76 fps), so it stays at 1. The resolution is
+  lowered by capping the canvas pixel ratio instead.
+  After: 55-57 fps at AUTO MED (canvas 1600 x 809, 2x MSAA, 2048 shadows, cheap filter), no WebGL
+  errors. Draw calls 229 -> 173 (solid props merged into 16 chunks).
+  QUALITY (SLASH panel): AUTO (default: starts at MED on the web, steps down under 45 fps, tries HIGH
+  once at 57+ and keeps it only if it holds), LOW (pixel ratio 1, no MSAA, 1024 hard shadows, less goo,
+  fewer debris), MED, HIGH (pixel ratio 1.5, 4096 soft shadows). Numbers: settings/quality.tres.
+  Measuring in a browser: window.scraplineStats = {canvas, fps, draw_calls, triangles, quality, scale,
+  process_ms, physics_ms, render_cpu_ms, ...} every second; window.scraplineCmd('q', 0..2),
+  ('shadow', 0|1), ('dpr', x), ('outline', 0|1) switch things live; URL ?q=low|med|high, ?dpr=1.25,
+  ?noshadow=1.
+
+LOOKING AT A SWING (debug)
+  index.html?demo=slash              draws a line through the dummy, releases, freezes after the cut
+  index.html?demo=slash&line=near    (or mid, far, zig) draws that line in open ground and freezes
+                 &at=14&zoom=8       14 physics frames after the lift, with the camera 8 m away

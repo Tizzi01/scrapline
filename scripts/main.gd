@@ -174,6 +174,9 @@ func _process(delta: float) -> void:
 ## ?demo=slash: a scripted stroke through the dummy, frozen a few frames after the first cut so the
 ## trail, the goo and the flying part are all on screen (screenshots).
 func _demo_slash() -> void:
+	if _query().contains("line="):
+		_demo_line()
+		return
 	var d := spawner.dummy
 	if d == null:
 		return
@@ -211,8 +214,55 @@ func _demo_slash() -> void:
 			after += 1
 			if after >= int(_query_num("after", 5.0)):
 				break
+	print("DEMO cuts=%d kills=%d state=%d" % [slasher.cuts, slasher.kills, slasher.state])
 	slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
 	Engine.time_scale = 0.0001   # (not 0: physics with a zero step can blow resting debris up)
+
+
+## ?demo=slash&line=near|mid|far|zig&at=N: draw that line around HINGE in open ground, release, and
+## freeze N physics frames after the lift (to look at the body pose mid-swing).
+func _demo_line() -> void:
+	player.teleport(Vector3(-4.0, 0, 7.5))
+	player.facing = 0.0
+	if _query().contains("zoom="):   # &zoom=8: a closer camera (m) to look at the pose
+		rig.settings.distance = _query_num("zoom", rig.settings.distance)
+		rig.apply()
+	rig.snap()
+	for i in 30:
+		await get_tree().physics_frame
+	var q := _query()
+	var r := slasher.settings.ring_radius
+	var pts: Array[Vector3] = []
+	if q.contains("line=near"):
+		for i in 13:
+			pts.append(Vector3(lerpf(-1.1, 1.1, i / 12.0), 0, -0.45))
+	elif q.contains("line=far"):
+		for i in 15:
+			var a := deg_to_rad(lerpf(-60.0, -140.0, i / 14.0))
+			pts.append(Vector3(cos(a), 0, sin(a)) * r * 0.88)
+	elif q.contains("line=zig"):
+		var zz := [Vector3(-1.6, 0, -1.0), Vector3(-0.6, 0, -2.0), Vector3(0.2, 0, -0.9), Vector3(1.2, 0, -1.9)]
+		for k in zz.size() - 1:
+			for i in 6:
+				pts.append((zz[k] as Vector3).lerp(zz[k + 1], i / 5.0))
+	else:
+		for i in 15:
+			var a := deg_to_rad(lerpf(-160.0, -30.0, i / 14.0))
+			pts.append(Vector3(cos(a), 0, sin(a)) * 1.5)
+	var h := player.global_position
+	var cam := rig.cam
+	slasher.press(cam.unproject_position(h + pts[0]))
+	for p in pts:
+		slasher.drag(cam.unproject_position(h + p))
+		await get_tree().physics_frame
+	slasher.release(cam.unproject_position(h + pts[pts.size() - 1]))
+	var n := int(_query_num("at", 8.0))
+	for i in n:
+		await get_tree().physics_frame
+	var sp := slasher.pose()
+	print("DEMO line phase=%d state=%d s=%.2f/%.2f tip_err=%.3f off=%s w=%.2f" % [slasher.phase, slasher.state, slasher.swing_s, slasher.stroke.length, sp.tip_error if sp else -1.0, str(sp.root_off) if sp else "", sp.w if sp else 0.0])
+	slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
+	Engine.time_scale = 0.0001
 
 
 func _query_num(key: String, def: float) -> float:
