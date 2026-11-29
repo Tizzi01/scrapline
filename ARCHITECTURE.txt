@@ -159,6 +159,18 @@ THE SLASH (step 2, see STEP2-SLASH.txt; the swing rework is "STEP 2C" there)
   scripts/fx/juice.gd: hit-stop / slow-mo / shake in REAL time, the only owner of Engine.time_scale.
   IMPACT: Slasher.impact_for(blade speed at contact) = speed / impact_ref_speed (0.35 .. 1.8) scales
     the hit-stop, shake, flash, goo and part fling.
+  JUNK CANNOT BE CUT (the CLANG): Slasher.prop_contact() sweeps the blade (hand to tip) from last
+    frame's pose to this one in sub-steps at most sweep_step (0.1 m) apart, with rays along the blade
+    (at its height and again low_ray_y = 0.15 m over the ground, so a lying tyre counts) and along the
+    tip's path, so even a 60 m/s swing cannot tunnel. Only JunkProp bodies count (not the arena walls,
+    the floor, robots or cut parts). On a touch: robots before it in that frame are still cut, then
+    the swing STOPS (state STUN): the tip rebounds back along the line (bounce_back x bounce_strength in
+    recoil_time), CLANG (scripts/fx/clang_fx.gd: CPUParticles3D sparks, a warm flash from the impact
+    shader, dizzy stars), clang hit-stop, a camera kick back against the swing, pushable props shoved
+    (prop_shove), and HINGE is stunned for stun_time: Player.stunned blocks the stick / keys, the
+    Slasher ignores new strokes, SwingPose.stagger wobbles the spine and head. Ends straight in IDLE.
+    SOUND HOOK: Slasher.clang_sound (an AudioStream, empty = silent) and the clanged(at, prop, power)
+    signal. Web debug: index.html?demo=clang (&freeze=N freezes N frames after the clang).
 
 QUALITY (render cost, scripts/core/quality.gd + settings/quality.tres, QualityTiers)
   LOW / MED / HIGH or AUTO (default): AUTO starts at MED on the web, measures the FPS for 2.5 s, steps

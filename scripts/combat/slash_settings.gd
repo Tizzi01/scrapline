@@ -53,6 +53,17 @@ extends Resource
 @export_range(1.0, 12.0, 0.5) var debris_life := 5.0          ## cut parts stay this long, then sink (s)
 @export_range(1.0, 15.0, 0.5) var splat_life := 6.0           ## goo splats on the ground fade after this (s)
 
+@export_group("Clang (junk props)")
+@export_range(0.0, 1.0, 0.01) var stun_time := 0.3           ## STUN TIME: after the blade bounces off junk HINGE cannot move or swing for this long (s, game time)
+@export_range(0.0, 2.0, 0.05) var bounce_strength := 1.0     ## BOUNCE STRENGTH: scales the blade's rebound, HINGE's stagger back and the shove on pushable props
+@export_range(0.0, 150.0, 1.0) var clang_hitstop_ms := 70.0  ## CLANG HIT-STOP: freeze when the blade hits junk (ms, real time)
+@export_range(0.0, 3.0, 0.05) var sparks := 1.0              ## SPARKS: how many sparks fly off the metal (1 = normal)
+@export_range(0.0, 1.5, 0.05) var bounce_back := 0.55        ## how far the blade tip rebounds back along the line (m, at bounce strength 1)
+@export_range(0.03, 0.3, 0.01) var recoil_time := 0.11       ## how long the rebound takes (s); the rest of the stun is the wobble
+@export_range(0.0, 0.6, 0.01) var stagger_back := 0.22       ## how far HINGE's body is knocked back by the clang (m, at bounce strength 1)
+@export_range(0.0, 0.6, 0.01) var clang_shake := 0.2         ## camera kick on a clang (back against the swing)
+@export_range(0.0, 6.0, 0.1) var prop_shove := 2.2           ## pushable props (drums, single tyres) are knocked this fast (m / s, at bounce strength 1)
+
 @export_group("Body swing")
 @export_range(0.0, 1.5, 0.05) var body_twist := 1.0     ## how much hips, waist and chest twist into the swing
 @export_range(0.1, 1.0, 0.05) var settle := 0.45         ## spring damping: low = more overshoot and wobble, 1 = no overshoot
@@ -87,6 +98,10 @@ const SLIDERS := [
 	["body_twist", "BODY TWIST", 0.0, 1.5, 0.05, "%.2f"],
 	["settle", "SETTLE", 0.1, 1.0, 0.05, "%.2f"],
 	["cloth_lag", "CLOTH LAG", 0.0, 2.0, 0.05, "%.2f"],
+	["stun_time", "STUN TIME", 0.0, 1.0, 0.01, "%.2f s"],
+	["bounce_strength", "BOUNCE STRENGTH", 0.0, 2.0, 0.05, "x%.2f"],
+	["clang_hitstop_ms", "CLANG HIT-STOP", 0.0, 150.0, 1.0, "%d ms"],
+	["sparks", "SPARKS", 0.0, 3.0, 0.05, "x%.2f"],
 ]
 
 

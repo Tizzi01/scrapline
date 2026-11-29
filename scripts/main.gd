@@ -58,6 +58,8 @@ func _ready() -> void:
 	await loading.finish()
 	if _query().contains("demo=slash"):
 		_demo_slash()
+	elif _query().contains("demo=clang"):
+		_demo_clang()
 
 
 func _progress(v: float) -> void:
@@ -138,7 +140,8 @@ func _build_ui() -> void:
 
 ## Web debug: index.html?at=x,z starts the player at that spot, ?outline=0 starts with OUTLINE OFF,
 ## ?stats=1 prints draw calls and triangles to the browser console, ?mode=b starts in ONE FINGER,
-## ?demo=slash plays a scripted swing through the dummy and freezes mid-slash (for screenshots).
+## ?demo=slash plays a scripted swing through the dummy and freezes mid-slash (for screenshots),
+## ?demo=clang swings into a crate (bounce, sparks, stun; &freeze=N freezes N frames after the clang).
 func _query() -> String:
 	if OS.has_feature("web"):
 		var q = JavaScriptBridge.eval("location.search", true)
@@ -271,3 +274,35 @@ func _query_num(key: String, def: float) -> float:
 	if i < 0:
 		return def
 	return q.substr(i + key.length() + 1).split("&")[0].to_float()
+
+
+## ?demo=clang: a scripted swing into Crate_A. The blade bounces off (sparks, flash, hit-stop, stun,
+## dizzy stars). &freeze=N freezes N physics frames after the clang (screenshots); without it the
+## game goes on normally.
+func _demo_clang() -> void:
+	var crate := chapter.layout_root.get_node_or_null("Crate_A") as Node3D
+	if crate == null:
+		return
+	player.teleport(crate.global_position + Vector3(0, 0, 1.9))
+	player.facing = 0.0
+	rig.snap()
+	for i in 30:
+		await get_tree().physics_frame
+	var h := player.global_position
+	var cam := rig.cam
+	var b0 := slasher.bounces
+	slasher.press(cam.unproject_position(h + Vector3(-1.6, 0, -1.5)))
+	for i in 13:
+		slasher.drag(cam.unproject_position(h + Vector3(lerpf(-1.6, 1.6, i / 12.0), 0, -1.5)))
+		await get_tree().physics_frame
+	slasher.release(cam.unproject_position(h + Vector3(1.6, 0, -1.5)))
+	for i in 90:
+		await get_tree().physics_frame
+		if slasher.bounces > b0:
+			break
+	print("DEMO clang bounces=%d state=%d" % [slasher.bounces - b0, slasher.state])
+	if _query().contains("freeze="):
+		for i in int(_query_num("freeze", 4.0)):
+			await get_tree().physics_frame
+		slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
+		Engine.time_scale = 0.0001

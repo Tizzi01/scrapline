@@ -56,6 +56,8 @@ var cloth := 0.0
 var _cloth_v := 0.0
 var lean := 0.0
 var _hold_was := false
+var stagger := 0.0                ## 0..1: the clang stun's wobble (Slasher sets it while HINGE is stunned)
+var _stagger_t := 0.0
 
 # ---- outputs (tests, Slasher)
 var last_tip := Vector3.ZERO      ## the KAGE tip as posed this frame (world)
@@ -241,6 +243,18 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	lean = lerpf(lean, lean_t, 1.0 - exp(-dt * om))
 	_rot(sk, "Spine", Quaternion((Bi * right).normalized(), -lean * 0.6 * w))
 	_rot(sk, "Chest", Quaternion((Bi * right).normalized(), -lean * 0.4 * w))
+	# ---- 2b. STAGGER (the blade bounced off junk): a side-to-side wobble and a lean back
+	if stagger > 0.001:
+		_stagger_t += dt
+		var fwd_s := (Bi * fwd).normalized()
+		var right_b := (Bi * right).normalized()
+		var wob := sin(_stagger_t * 24.0) * 0.2 * stagger
+		_rot(sk, "Spine", Quaternion(fwd_s, wob * 0.5))
+		_rot(sk, "Chest", Quaternion(fwd_s, wob * 0.6))
+		_rot(sk, "Spine", Quaternion(right_b, 0.16 * stagger))
+		_rot(sk, "Head", Quaternion(fwd_s, -wob * 1.1))
+	else:
+		_stagger_t = 0.0
 	# ---- 3. HEAD looks at the tip, LEFT ARM counter-swings
 	if bones.get("Head", -1) >= 0:
 		var hg := sk.get_bone_global_pose(bones["Head"])
