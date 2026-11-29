@@ -7,11 +7,11 @@ extends Resource
 
 @export_group("Ground")
 ## The ground is a CALM backdrop: one even, mid-tone dusty tan, so Hinge, the enemies and the goo pop.
-@export var ground_a := Color(0.63, 0.56, 0.46)       ## THE ground colour (mid-tone dusty tan).
-@export var ground_b := Color(0.58, 0.51, 0.42)       ## A slightly darker tan (decal and puddle edges blend toward it).
-@export var dirt := Color(0.52, 0.45, 0.37)           ## Dirt patches (decals, puddle halos).
-@export var dirt_dark := Color(0.44, 0.37, 0.30)      ## Stains under props, tyre tracks (kept soft).
-@export var concrete := Color(0.62, 0.58, 0.52)       ## Cracked slab pad.
+@export var ground_a := Color(0.57, 0.51, 0.43)       ## THE ground colour (mid-tone dusty tan).
+@export var ground_b := Color(0.53, 0.47, 0.40)       ## A slightly darker tan (decal and puddle edges blend toward it).
+@export var dirt := Color(0.48, 0.42, 0.35)           ## Dirt patches (decals, puddle halos).
+@export var dirt_dark := Color(0.40, 0.34, 0.28)      ## Stains under props, tyre tracks (kept soft).
+@export var concrete := Color(0.58, 0.54, 0.49)       ## Cracked slab pad.
 @export var outside := Color(0.26, 0.20, 0.16)        ## Ground beyond the fence (darker frame).
 ## GROUND VARIATION: ONE knob for everything below (0 = perfectly flat colour, 1 = the tuned subtle.
 ## Look, 2 = twice as busy). CAMERA panel slider GROUND VAR, live.

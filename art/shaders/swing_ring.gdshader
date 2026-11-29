@@ -7,9 +7,9 @@ render_mode unshaded, cull_disabled, depth_draw_never, shadows_disabled, blend_m
 
 uniform float radius = 2.6;
 uniform float dot_spacing = 0.34;      // metres between dots
-uniform float dot_size = 0.045;        // dot radius, metres
+uniform float dot_size = 0.05;         // dot radius, metres
 uniform float line_w = 0.05;           // meter arc half width, metres
-uniform vec4 dot_color : source_color = vec4(1.0, 0.97, 0.9, 0.55);
+uniform vec4 dot_color : source_color = vec4(1.0, 0.98, 0.94, 0.8);
 uniform vec4 meter_color : source_color = vec4(0.2, 0.42, 1.0, 0.95);
 uniform float meter = 0.0;             // 0..1 share of the allowed length used
 uniform float meter_start = 0.0;       // angle (atan(z, x)) where the stroke started

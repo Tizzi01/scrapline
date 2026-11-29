@@ -29,7 +29,7 @@ with sync_playwright() as p:
     time.sleep(3.0 if "demo=" not in query else 5.0)
     pg.screenshot(path=out)
     for l in logs:
-        if any(k in l for k in ("JUNKYARD", "STATS", "ERROR", "rror")):
+        if any(k in l for k in ("JUNKYARD", "STATS", "ERROR", "rror", "WARN", "arn", "GL", "DEMO")):
             print(l[:300])
     b.close()
 print("saved", out)

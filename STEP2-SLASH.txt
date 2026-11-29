@@ -5,7 +5,9 @@ HOW TO OPEN IT
   Same as step 1: http://127.0.0.1:8796/phone.html  (server: python "D:\The app\scrapline3d\tools\serve.py")
   Extra web debug switches:  index.html?mode=b    starts in ONE FINGER
                              index.html?demo=slash plays one scripted swing through the dummy and
-                                                   freezes mid-slash (for screenshots)
+                                                   freezes mid-slash (for screenshots). Extras:
+                                                   &after=N frames after the first cut, &trail=0.6
+                                                   a longer trail (slow headless browsers)
 
 WHAT IS NEW
   - HINGE now carries KAGE (katana A, the owner's pick, about 1.09 m). It is swappable: the Hinge

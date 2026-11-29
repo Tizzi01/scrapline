@@ -9,11 +9,13 @@ LOOK OF THE WHOLE CHAPTER (one file)
     sun elevation + direction + colour + strength, shadow softness, shadow (ambient) colour,
     fog on/off + colour + density, outline on/off + colour + width (outline_width), per-face colour jitter,
     ground darkening (fake AO), vignette strength.
-    GROUND (step 1 polish): ground_a / ground_b (the slow light / dark sweep, ground_variation_scale),
-    and the ground SHADER's crisp world-space shapes: damp_tint / damp_amount / damp_scale (darker
-    damp patches), compact_tint / compact_amount / compact_scale (trodden dirt), patch_edge (edge
-    softness), gravel_dark_tint / gravel_light_tint / gravel_density / gravel_cell / gravel_size /
-    gravel_light_share (pebbles). Shader: art/shaders/ground.gdshaderinc (+ ground_toon / ground_soft).
+    GROUND (step 1 polish, owner: CALM backdrop): ground_a is the one even mid-tone dusty tan.
+    ground_variation is the ONE knob for all variation (0 = flat, 1 = the tuned subtle look; CAMERA
+    panel slider GROUND VAR, live). Under it, all soft and large, a few percent of value each:
+    sweep / ground_variation_scale (big light / dark sweep), damp_tint / damp_amount / damp_scale,
+    compact_tint / compact_amount / compact_scale, patch_edge (softness), and a few sparse pebbles
+    (gravel_*). Shader: art/shaders/ground.gdshaderinc (+ ground_toon / ground_soft). Stains under
+    props and tyre tracks are baked into the ground's vertex colours (kept soft).
     OIL PUDDLES: oil_core, oil_edge, oil_rim, oil_rim_width, oil_sheen, oil_sheen_width, oil_glint,
     oil_glint_strength (art/shaders/oil.gdshader).
     GOO AND SLASH: goo, goo_dark, goo_glow, slash_trail (HINGE's cobalt), slash_core, dummy_body,
@@ -172,8 +174,8 @@ LIGHT, OUTLINE, MATERIALS
   short, soft shadows under things. Theme: shadow_blur (softness), shadow_opacity (darkness),
   ambient_color / ambient_energy (fill on the shadow sides), shadow_distance (40 m, FIXED: it never
   follows the camera and has no fade, so shadows look the same wherever the player walks).
-  The CAMERA panel has SHADOW SOFT and SUN HEIGHT sliders (runtime only; copy the numbers into the
-  theme to keep them).
+  The CAMERA panel has SHADOW SOFT, SUN HEIGHT and GROUND VAR sliders (runtime only; copy the
+  numbers into the theme to keep them).
 
 UI
   scripts/ui/float_stick.gd    fixed joystick, bottom-left (settings/stick.tres)
