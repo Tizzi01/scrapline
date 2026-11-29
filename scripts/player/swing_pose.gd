@@ -13,6 +13,12 @@ extends SkeletonModifier3D
 var hinge: Node   ## Hinge_model.gd (reads swing_w, chest_yaw, arm_yaw, head_yaw, cloth, lean).
 var ok := false
 var runs := 0     ## How many frames it changed the pose (tests).
+var last_twist := 0.0   ## Chest twist applied last frame (rad). The skeleton restores the animated pose.
+                        ## After drawing, so outside code reads the result here (tests, debug).
+var last_look := 0.0    ## Head turn applied last frame (rad).
+var tip_lift := 0.0     ## Current hand lift that keeps a long blade's tip off the ground (rad).
+var min_tip_y := 99.0   ## Lowest tip height seen (m, tests).
+var sword_axis_socket := Vector3.UP
 var bones := {}
 var axes := {}    ## Bone to local axis that points along the limb (or the sword).
 const ARM_PITCH := 0.2      ## Blade a little below horizontal (rad).
@@ -33,6 +39,7 @@ func setup(sk: Skeleton3D, sword_axis_socket: Vector3) -> void:
 	var sock_rest := sk.get_bone_global_rest(bones["WeaponSocket.R"]) if bones["WeaponSocket.R"] >= 0 else hand_rest
 	var world_axis := sock_rest.basis * sword_axis_socket
 	axes["Hand.R"] = (hand_rest.basis.inverse() * world_axis).normalized()
+	sword_axis_socket = sword_axis_socket.normalized() if sword_axis_socket.length() > 0.0 else Vector3.UP
 
 
 func _limb_axis(sk: Skeleton3D, bone: String, child: String) -> Vector3:
@@ -41,8 +48,62 @@ func _limb_axis(sk: Skeleton3D, bone: String, child: String) -> Vector3:
 	return (b.basis.inverse() * (c.origin - b.origin)).normalized()
 
 
-func _process_modification_with_delta(_delta: float) -> void:
+func _process_modification_with_delta(delta: float) -> void:
 	_modify()
+	_clear_tip(delta)
+
+
+## Long blades: if the (animated or swung) pose puts the tip below hinge.tip_clearance, raise the sword.
+## Hand about the axis that lifts the tip straight up. Smoothed, so it never pops.
+func _clear_tip(delta: float) -> void:
+	if not ok or hinge == null or bones.get("WeaponSocket.R", -1) < 0:
+		return
+	var sk := get_skeleton()
+	if sk == null:
+		return
+	var blade: float = hinge.get("blade_len")
+	var clear: float = hinge.get("tip_clearance")
+	var B := sk.global_transform
+	var Bi := B.basis.orthonormalized().inverse()
+	var ground := 0.0
+	var p := hinge.get_parent()
+	while p != null and not (p is Player):
+		p = p.get_parent()
+	if p != null:
+		ground = (p as Node3D).global_position.y
+	# Lift the hand in small solved steps until the tip clears (a steep blade needs more than one).
+	var total := 0.0
+	for i in 4:
+		var low := _tip_y(sk, B, blade) - ground - clear
+		if low >= 0.0:
+			break
+		var step := clampf(asin(clampf(-low / maxf(blade, 0.1), 0.0, 1.0)) + 0.015, 0.0, 0.6)
+		_lift_hand(sk, B, Bi, step)
+		total += step
+	# Let go smoothly when the clip no longer needs it (no pop).
+	if total >= tip_lift:
+		tip_lift = total
+	else:
+		var keep := lerpf(tip_lift, total, 1.0 - exp(-12.0 * delta))
+		if keep - total > 0.0005:
+			_lift_hand(sk, B, Bi, keep - total)
+		tip_lift = keep
+	min_tip_y = minf(min_tip_y, _tip_y(sk, B, blade) - ground)
+
+
+func _tip_y(sk: Skeleton3D, B: Transform3D, blade: float) -> float:
+	var sock := sk.get_bone_global_pose(bones["WeaponSocket.R"])
+	return (B * (sock * (sword_axis_socket * blade))).y
+
+
+## Turn the sword hand about the horizontal axis that raises the blade tip.
+func _lift_hand(sk: Skeleton3D, B: Transform3D, Bi: Basis, angle: float) -> void:
+	var sock := sk.get_bone_global_pose(bones["WeaponSocket.R"])
+	var d := B.basis * (sock.basis * sword_axis_socket)
+	var side := d.cross(Vector3.UP)
+	if side.length() < 0.001:
+		return
+	_rot(sk, "Hand.R", Quaternion((Bi * side.normalized()).normalized(), angle))
 
 
 func _modify() -> void:
@@ -63,6 +124,7 @@ func _modify() -> void:
 	# 1. hips, waist, chest twist toward the stroke (the chest leads).
 	var chest_yaw: float = hinge.get("chest_yaw")
 	var twist := clampf(wrapf(chest_yaw - body_yaw, -PI, PI), -1.3, 1.3) * twist_k * w
+	last_twist = twist
 	_rot(sk, "Hips", Quaternion(up, twist * 0.22))
 	_rot(sk, "Spine", Quaternion(up, twist * 0.33))
 	_rot(sk, "Chest", Quaternion(up, twist * 0.45))
@@ -86,6 +148,7 @@ func _modify() -> void:
 	var head_yaw: float = hinge.get("head_yaw")
 	var cur_head := _yaw_of(sk.get_bone_global_pose(bones["Head"]).basis * Vector3.FORWARD, B) if bones["Head"] >= 0 else head_yaw
 	var look := clampf(wrapf(head_yaw - cur_head, -PI, PI), -1.0, 1.0) * w
+	last_look = look
 	_rot(sk, "Neck", Quaternion(up, look * 0.4))
 	_rot(sk, "Head", Quaternion(up, look * 0.6))
 	# 5. cloth follow-through (hood tip, back flap, sash) trails behind the turn.

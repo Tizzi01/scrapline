@@ -7,7 +7,7 @@ extends Resource
 @export_enum("STICK + DRAW", "ONE FINGER") var mode := 0  ## A = fixed stick and draw the swing, B = draw a dash line.
 @export_range(1.0, 5.0, 0.05) var ring_radius := 2.6       ## SWING RANGE (m): the dotted ring under Hinge, about a third of the screen width at the ARCHERO 55 camera. Power-ups can grow it.
 @export_range(0.25, 1.0, 0.05) var stroke_turns := 0.75    ## Max stroke = this x the ring's circumference (0.75 = 270 degrees). Same rule for the ONE FINGER dash line.
-@export_range(0.0, 0.6, 0.05) var min_reach := 0.35         ## The blade tip never comes closer to Hinge than this share of the ring.
+@export_range(0.0, 1.0, 0.05) var min_reach := 0.7          ## The blade tip stays at least this share of the ring out (the whole blade, hilt to tip, cuts).
 @export_range(0.0, 40.0, 1.0) var arm_px := 10.0            ## Finger travel (px, 1080 wide layout) before a stroke starts.
 
 @export_group("Swing")

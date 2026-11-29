@@ -3,13 +3,16 @@
 // Every value is a uniform set from themes/junkyard.tres by scripts/core/looks.gd.
 // Included by ground_toon.gdshader (OUTLINE ON) and ground_soft.gdshader (OUTLINE OFF).
 
-uniform vec3 damp_tint = vec3(0.80, 0.76, 0.74);
+uniform float variation = 1.0;      // ONE knob: scales every deviation below (theme ground_variation)
+uniform float sweep = 0.035;        // big soft light / dark sweep, +- share of value
+uniform float sweep_scale = 18.0;   // metres across one sweep
+uniform vec3 damp_tint = vec3(0.955, 0.945, 0.94);
 uniform float damp_amount = 0.3;
 uniform float damp_scale = 7.5;
 uniform vec3 compact_tint = vec3(1.09, 1.06, 1.02);
 uniform float compact_amount = 0.26;
 uniform float compact_scale = 5.5;
-uniform float patch_edge = 0.025;
+uniform float patch_edge = 0.08;
 uniform vec3 gravel_dark_tint = vec3(0.60, 0.56, 0.54);
 uniform vec3 gravel_light_tint = vec3(1.30, 1.24, 1.16);
 uniform float gravel_density = 0.32;
@@ -60,8 +63,10 @@ vec3 ground_colour(vec3 base) {
 	float cv = g_shape(p / max(compact_scale, 0.1) + 41.0);
 	float comp = g_cut(cv, mix(0.80, 0.30, clamp(compact_amount, 0.0, 1.0)), patch_edge) * (1.0 - damp);
 	vec3 c = base;
-	c *= mix(vec3(1.0), damp_tint, damp);
-	c *= mix(vec3(1.0), compact_tint, comp);
+	float v = max(variation, 0.0);
+	c *= 1.0 + (g_shape(p / max(sweep_scale, 0.1) + 13.0) - 0.5) * 2.0 * sweep * v;
+	c *= mix(vec3(1.0), damp_tint, damp * v);
+	c *= mix(vec3(1.0), compact_tint, comp * v);
 	// gravel: one pebble per cell at most (kept inside its cell, so no neighbour lookups)
 	vec2 cell = floor(p / gravel_cell);
 	vec2 f = fract(p / gravel_cell);
@@ -69,7 +74,7 @@ vec3 ground_colour(vec3 base) {
 	float h2 = g_hash(cell + 19.1);
 	float h3 = g_hash(cell + 71.7);
 	float dens = gravel_density * (1.0 - comp * 0.75) * (1.0 - damp * 0.3);
-	if (h < dens) {
+	if (h < dens && v > 0.0) {
 		vec2 at = vec2(0.25) + vec2(h2, h3) * 0.5;
 		float r = gravel_size / gravel_cell * (0.6 + 0.8 * h2);
 		vec2 d = (f - at) * vec2(1.0, 0.75 + h3 * 0.5);
@@ -79,10 +84,12 @@ vec3 ground_colour(vec3 base) {
 		if (h3 < gravel_light_share) {
 			float sd = length(d - shadow_offset / gravel_cell);
 			float sh = (1.0 - smoothstep(r - aa, r + aa, sd)) * (1.0 - peb);
-			c *= mix(vec3(1.0), gravel_dark_tint, sh * 0.8);
-			c *= mix(vec3(1.0), gravel_light_tint, peb);
+			c *= mix(vec3(1.0), gravel_dark_tint, sh * 0.5 * min(v, 1.0));
+			// light pebbles: pale and greyer than the dirt, so they read as stones, not confetti
+			vec3 pale = vec3(dot(c, vec3(0.3, 0.5, 0.2)));
+			c = mix(c, mix(c * gravel_light_tint, pale * gravel_light_tint, 0.3), peb * min(v, 1.0));
 		} else {
-			c *= mix(vec3(1.0), gravel_dark_tint, peb);
+			c *= mix(vec3(1.0), gravel_dark_tint, peb * min(v, 1.0));
 		}
 	}
 	return c;

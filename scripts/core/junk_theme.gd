@@ -6,28 +6,33 @@ extends Resource
 ## Props read their colours from here when they build, so a change shows up the next time the scene loads.
 
 @export_group("Ground")
-@export var ground_a := Color(0.56, 0.43, 0.30)       ## Dusty ochre-brown, lighter tone (the big slow variation).
-@export var ground_b := Color(0.50, 0.38, 0.27)       ## Dusty ochre-brown, darker tone.
-@export var dirt := Color(0.45, 0.34, 0.25)           ## Dirt patches (decals, puddle halos).
-@export var dirt_dark := Color(0.31, 0.22, 0.16)      ## Stains under props, tyre tracks.
-@export var concrete := Color(0.55, 0.50, 0.44)       ## Cracked slab pad.
-@export var outside := Color(0.24, 0.17, 0.13)        ## Ground beyond the fence (darker frame).
-@export_range(5.0, 60.0) var ground_variation_scale := 22.0  ## Metres across one light / dark sweep of ground_a / ground_b.
-## The ground SHADER (art/shaders/ground.gdshaderinc) paints crisp shapes on top, in world space,.
-## So the floor reads well even when the camera sees nothing else. Tints multiply the ground colour.
-@export var damp_tint := Color(0.80, 0.76, 0.74)      ## Darker damp patches (multiplies the ground).
-@export_range(0.0, 1.0) var damp_amount := 0.30       ## How much of the floor is damp (0 = none).
-@export_range(2.0, 30.0) var damp_scale := 7.5        ## Metres across one damp patch.
-@export var compact_tint := Color(1.09, 1.06, 1.02)   ## Compacted, trodden dirt: a touch lighter, fewer pebbles.
-@export_range(0.0, 1.0) var compact_amount := 0.26
-@export_range(2.0, 30.0) var compact_scale := 5.5
-@export_range(0.005, 0.2) var patch_edge := 0.025     ## Patch edge softness (small = crisp painted edge).
-@export var gravel_dark_tint := Color(0.60, 0.56, 0.54)   ## Dark pebbles (multiplies the ground).
-@export var gravel_light_tint := Color(1.30, 1.24, 1.16)  ## Light pebbles (with a small dark shadow under them).
-@export_range(0.0, 1.0) var gravel_density := 0.32    ## Share of gravel cells that hold a pebble.
-@export_range(0.1, 1.5) var gravel_cell := 0.34       ## Metres between pebbles.
-@export_range(0.01, 0.15) var gravel_size := 0.042    ## Pebble radius, metres.
-@export_range(0.0, 1.0) var gravel_light_share := 0.35 ## Share of pebbles that are light.
+## The ground is a CALM backdrop: one even, mid-tone dusty tan, so Hinge, the enemies and the goo pop.
+@export var ground_a := Color(0.63, 0.56, 0.46)       ## THE ground colour (mid-tone dusty tan).
+@export var ground_b := Color(0.58, 0.51, 0.42)       ## A slightly darker tan (decal and puddle edges blend toward it).
+@export var dirt := Color(0.52, 0.45, 0.37)           ## Dirt patches (decals, puddle halos).
+@export var dirt_dark := Color(0.44, 0.37, 0.30)      ## Stains under props, tyre tracks (kept soft).
+@export var concrete := Color(0.62, 0.58, 0.52)       ## Cracked slab pad.
+@export var outside := Color(0.26, 0.20, 0.16)        ## Ground beyond the fence (darker frame).
+## GROUND VARIATION: ONE knob for everything below (0 = perfectly flat colour, 1 = the tuned subtle.
+## Look, 2 = twice as busy). CAMERA panel slider GROUND VAR, live.
+@export_range(0.0, 2.0, 0.05) var ground_variation := 1.0
+## Painted by the ground SHADER (art/shaders/ground.gdshaderinc) in world space. All soft and large;.
+## At ground_variation 1 each changes the value by only a few percent.
+@export_range(0.0, 0.2) var sweep := 0.035            ## Big soft light / dark sweep (+- share of value).
+@export_range(5.0, 60.0) var ground_variation_scale := 18.0  ## Metres across one sweep.
+@export var damp_tint := Color(0.955, 0.945, 0.94)    ## Slightly darker damp patches (multiplies the ground).
+@export_range(0.0, 1.0) var damp_amount := 0.25       ## How much of the floor is damp.
+@export_range(2.0, 30.0) var damp_scale := 9.0        ## Metres across one damp patch.
+@export var compact_tint := Color(1.025, 1.02, 1.015) ## Slightly lighter trodden dirt.
+@export_range(0.0, 1.0) var compact_amount := 0.2
+@export_range(2.0, 30.0) var compact_scale := 7.0
+@export_range(0.0, 0.2) var patch_edge := 0.08        ## Patch edge softness in noise units (0.08 = a soft fade over about 1.5 m).
+@export var gravel_dark_tint := Color(0.86, 0.84, 0.83)   ## The few small dark pebbles (multiplies the ground).
+@export var gravel_light_tint := Color(1.08, 1.07, 1.06)  ## The few small light pebbles.
+@export_range(0.0, 1.0) var gravel_density := 0.07    ## Share of gravel cells that hold a pebble (sparse).
+@export_range(0.1, 1.5) var gravel_cell := 0.45       ## Metres between possible pebbles.
+@export_range(0.01, 0.15) var gravel_size := 0.03     ## Pebble radius, metres.
+@export_range(0.0, 1.0) var gravel_light_share := 0.4 ## Share of pebbles that are light.
 
 @export_group("Junk")
 @export var rust_light := Color(0.74, 0.42, 0.22)

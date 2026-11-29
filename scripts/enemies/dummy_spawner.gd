@@ -84,3 +84,10 @@ func spawn_walker(near: Vector3) -> CyborgDummy:
 	w.destroyed.connect(func() -> void: walkers.erase(w))
 	spawned.emit(w)
 	return w
+
+
+## Safety: a cut part that ever goes non-finite (a physics blow-up) is removed instead of spamming.
+func _physics_process(_d: float) -> void:
+	for c in debris.get_children():
+		if c is Node3D and not (c as Node3D).global_transform.is_finite():
+			c.queue_free()

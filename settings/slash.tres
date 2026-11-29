@@ -7,6 +7,7 @@ script = ExtResource("1")
 mode = 0
 ring_radius = 2.6
 stroke_turns = 0.75
+min_reach = 0.7
 swing_speed = 1500.0
 min_cut_speed = 2.5
 recovery_full = 0.42

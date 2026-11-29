@@ -9,6 +9,15 @@ LOOK OF THE WHOLE CHAPTER (one file)
     sun elevation + direction + colour + strength, shadow softness, shadow (ambient) colour,
     fog on/off + colour + density, outline on/off + colour + width (outline_width), per-face colour jitter,
     ground darkening (fake AO), vignette strength.
+    GROUND (step 1 polish): ground_a / ground_b (the slow light / dark sweep, ground_variation_scale),
+    and the ground SHADER's crisp world-space shapes: damp_tint / damp_amount / damp_scale (darker
+    damp patches), compact_tint / compact_amount / compact_scale (trodden dirt), patch_edge (edge
+    softness), gravel_dark_tint / gravel_light_tint / gravel_density / gravel_cell / gravel_size /
+    gravel_light_share (pebbles). Shader: art/shaders/ground.gdshaderinc (+ ground_toon / ground_soft).
+    OIL PUDDLES: oil_core, oil_edge, oil_rim, oil_rim_width, oil_sheen, oil_sheen_width, oil_glint,
+    oil_glint_strength (art/shaders/oil.gdshader).
+    GOO AND SLASH: goo, goo_dark, goo_glow, slash_trail (HINGE's cobalt), slash_core, dummy_body,
+    dummy_metal, dummy_paint.
     Values left at their default are not written in the .tres; the Inspector still shows them all.
     Props read the theme when the level loads, so a change re-skins everything on the next run.
     A second chapter = duplicate the .tres, change colours, point the new chapter at it.
@@ -18,13 +27,15 @@ MAP LAYOUT (only placements)
     Nothing but prop instances with a position, a turn and a few exported values. Move, copy,
     delete or swap them freely in the editor. Names matter only for tests: Crate_A, BarrelPush4,
     FenceNorth, FenceWest, Car1, ContainerRed.
-    COMBAT LAYOUT RULES (checked by the tests): the big junk (cars, containers, heaps, cube stacks,
-    tyre stacks, poles) stands in a row along the fences, either touching the fence and its
-    neighbours (gaps under 0.7 m, the player can't get in) or with 3 m or more between them. The
-    middle stays open: only Crate_A (low cover) and a few pushable barrels and tyres. The tests
-    check: about 74% of the yard is open ground (99% of the middle), every open spot is reachable,
-    and there are no notches narrower than 3 m to get wedged in. Ground decals and oil have no
-    collision, so put them anywhere.
+    COMBAT LAYOUT RULES (checked by the tests): big junk along the fences either touches the fence
+    and its neighbours (gaps under 0.7 m) or has 3 m or more between pieces. Since the step 1
+    polish the yard also has two ISLANDS (Car2 the wreck, north-west of centre; Island2Pile +
+    drums, south-east) and CLUSTERS set about 3 m in from the fences (PileSouthWest west, Car3 east),
+    each with a 3 m lane all round, so the space flows around them. The tests check: at least 65%
+    open (now 71%, centre 83%), every open spot reachable, no wedge pockets, and every lane away
+    from the fence line at least about 3 m wide (scripts/core/lane_check.gd). To see the layout as
+    text: godot --headless --path . --fixed-fps 60 -s res://tools/dev/map_ascii.gd
+    Ground decals and oil have no collision, so put them anywhere.
   scenes/chapters/junkyard.tscn  (scenes/chapters/junkyard_chapter.gd)
     The non-prop parts: arena size, spawn point, ground (dirt patches, tyre tracks, stains under
     props, cracked concrete pad), the sun and environment from the theme, and the invisible safety
@@ -44,7 +55,7 @@ PROPS (each its own scene, built from exported values and the MODELLED meshes)
     bale_stack.tscn     count, size  (crushed-car cubes, 2 models)
     fence_run.tscn      length, height_min/max, panel_min/max, gate_at, gate_width
                         (3 modelled panels; yard side is local +Z; its wall's inner face is at local z = 0)
-    oil_puddle.tscn     radius, stretch  (2 modelled puddles, no collision)
+    oil_puddle.tscn     radius, stretch, wobble, drops  (procedural clean blob + oil shader, no collision)
     ground_decal.tscn   kind (stain_a, stain_b, tracks), size, strength  (no collision, matte)
     backdrop_junk.tscn  length, depth, bales, tires, darken  (outside the fence, MultiMesh, no collision)
   Every prop builds ONE mesh (one draw call) with the shared vertex-colour material, plus its
@@ -78,9 +89,16 @@ PLAYER
                                                           walk bob and lean (exported values)
     Exported on Player: tuning (settings/move.tres), model_scene, stick_path.
   THE HERO, HINGE: Player > model_scene = scenes/models/hinge.tscn (scripts/player/hinge_model.gd),
-  which instances art/hero/hinge.glb (24 bones, clips Idle and Run, faces -Z, 1.73 m; the sword is
-  skinned to WeaponSocket.R so it stays in the hand). Exported on the Hinge node: outline_mult,
-  blend_smooth, run_speed_min/max.
+  which instances art/hero/hinge.glb (24 bones, clips Idle and Run, faces -Z, 1.73 m). Exported on
+  the Hinge node: outline_mult, blend_smooth, run_speed_min/max, sword, tip_clearance.
+    - THE SWORD: Hinge > sword = art/hero/katana_A.glb (KAGE, the owner's pick). Any GLB authored in
+      WeaponSocket.R bone space (origin = grip, +Y = blade) drops in: it hangs under a
+      BoneAttachment3D (SwordSocket) on WeaponSocket.R with an identity transform, and the rig's own
+      skinned Sword mesh is hidden. Empty = the old sword. Plain surfaces get the toon look and the
+      body outline; the glowing cobalt edge and white-hot line keep their emission. Its length is
+      measured at load (blade_len, about 1.09 m) and the slash trail uses it.
+    - tip_clearance (0.1 m): SwingPose lifts the sword hand whenever the pose would put the tip below
+      it (the Run clip dips the 1 m blade about 0.14 m into the ground). The blade is never shortened.
     - set_move_amount(ratio) (called by ModelPivot every frame) blends Idle -> Run by speed through
       an AnimationTree built in code (Blend2 + TimeScale on Run).
     - The GLB colours are merged into one toon vertex-colour surface (same toon look as the props,
@@ -97,7 +115,47 @@ PLAYER
 CAMERA
   settings/camera.tres (scripts/camera/cam_settings.gd): pitch, distance, fov, smoothing,
   aim_height, and the presets dictionary (name -> Vector4(pitch, distance, fov, smoothing)).
-  scripts/camera/cam_rig.gd follows the player. The debug panel edits a runtime copy.
+  DEFAULT = ARCHERO 55 (pitch 55, distance 19, fov 42); TOP 90 and STEEP 70 stay as presets.
+  scripts/camera/cam_rig.gd follows the player (in real time, so slow-mo never stutters it) and
+  adds shake_offset (scripts/fx/juice.gd). The debug panel edits a runtime copy.
+
+THE SLASH (step 2, see STEP2-SLASH.txt)
+  scenes/main.tscn holds two new nodes:
+    Dummies (scripts/enemies/dummy_spawner.gd, settings/dummy.tres): keeps one standing CYBORG DUMMY
+      at spawn and respawns it respawn_delay (1.5 s) after it is destroyed; spawn_walker() for the
+      debug WALKER. Cut parts land in Dummies/Debris.
+    Slash (scripts/combat/slasher.gd, settings/slash.tres): the blade. Modes, the 270 degree stroke
+      rule, recovery, cutting; it owns Juice (hit-stop, slow-mo, shake), GooFx, SlashTrail,
+      SwingRing and the ONE FINGER dash line.
+  settings/slash.tres (scripts/combat/slash_settings.gd): EVERY slash tuning value (mode, ring
+    radius, stroke_turns, min_reach, swing speed, recovery, lunge, dash speed, draw slow-mo, cut
+    width, hit-stop, shake, kill slow-mo, goo amount, part fling / spin, trail time, flash, debris
+    and splat life, body twist, settle, body speed, cloth lag). SlashSettings.SLIDERS lists the rows
+    of the SLASH debug panel; copy_text() is its COPY VALUES line.
+  scripts/combat/slash_input.gd: the drawing finger (any touch the stick does not take; the mouse
+    on PC). Forwards press / drag / release to the Slasher.
+  scripts/combat/swing_ring.gd + art/shaders/swing_ring.gdshader: the dotted SWING RANGE ring, the
+    stroke meter arc and the recovery refill.
+  scripts/enemies/cyborg_dummy.gd: the dummy, built from primitives with MeshKit (shared toon
+    material + outline, glowing goo bits). parts = arm_l, arm_r, antenna, tail (detach on their own),
+    head and torso (a hit there = kill). Hit circles are hit_scale (1.2) bigger than the art.
+  scripts/fx/goo_fx.gd: goo bursts (CPUParticles3D), drips from flying parts, ground splats that pop
+    in and fade (max_splats).
+  scripts/fx/slash_trail.gd: the cobalt blade ribbon (game-time aging: it freezes in a hit-stop).
+  scripts/fx/juice.gd: hit-stop / slow-mo / shake in REAL time, the only owner of Engine.time_scale.
+  Player (scripts/player/player.gd): dash_to (ONE FINGER), MASK_NORMAL (props + enemies block) and
+    MASK_DASH (a dash passes through enemies).
+  FULL-BODY SWING: scripts/player/swing_pose.gd (a SkeletonModifier3D under HINGE's skeleton) bends
+    Hips, Spine, Chest, the right arm and sword, the left arm, Neck / Head, HoodTip, Flap and
+    SashTail after Idle / Run. The springs live in hinge_model.gd (set_swing(), _swing_step():
+    body yaw, chest lead, arm follow-through, head look, cloth lag); PlayerVisual turns the whole
+    body with swing_body_yaw and applies the visual lunge. The sword axis is measured from the
+    Sword mesh at load, so a new sword on WeaponSocket.R works without code changes.
+
+JOYSTICK
+  scripts/ui/float_stick.gd + settings/stick.tres (StickSettings): FIXED base in the bottom-left
+  corner inside the safe area (offset_dp), only the knob moves; radius_dp, knob_dp, dead_zone,
+  full_at, grab_mult (how close to the base a touch must start). ONE FINGER mode hides it.
 
 LIGHT, OUTLINE, MATERIALS
   scripts/core/looks.gd: the few shared materials (props, ground, oil, accent, lamp) and the outline
@@ -118,15 +176,25 @@ LIGHT, OUTLINE, MATERIALS
   theme to keep them).
 
 UI
-  scripts/ui/float_stick.gd    floating joystick, left half (radius, dead zone, full_at exported)
-  scripts/ui/debug_panel.gd    CAMERA panel (sliders, presets, outline, FPS, copy values)
-  scripts/ui/loading_screen.gd SCRAPLINE + thin bar
+  scripts/ui/float_stick.gd    fixed joystick, bottom-left (settings/stick.tres)
+  scripts/ui/debug_panel.gd    CAMERA panel (sliders, presets, outline, FPS, copy values) and the
+                               SLASH panel (mode A / B, SPAWN WALKER, slash sliders, copy values)
+  scripts/ui/loading_screen.gd SCRAPLINE + thin bar + the name of the real step running
+  scripts/core/shader_warm.gd  shader warm-up behind the loading screen (each material drawn once,
+                               a few per frame; the bar moves per batch)
   scripts/ui/ui_style.gd       fonts (Oswald, OFL), button / text styles, safe-area top inset
-  scripts/main.gd              boot flow; vignette overlay. Web debug: ?at=x,z, ?outline=0, ?stats=1
+  scripts/main.gd              boot flow (honest loading: chapter 0-68%, dummy + UI to 74%, shader
+                               warm-up to 100%); vignette overlay. Web debug: ?at=x,z, ?outline=0,
+                               ?stats=1, ?mode=b, ?demo=slash (freeze mid-slash for screenshots)
 
 TESTS
   tests/tests.tscn (headless):
   "D:\The app\tools\godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 60 res://tests/tests.tscn
+
+DEV TOOLS (tools/dev)
+  map_ascii.gd  the layout as text with the open share, pockets and narrow lanes
+  dump_rig.gd   HINGE's bones and clips
+  shot.py       headless Chrome screenshot of the web build (muted): python tools/dev/shot.py out.png "?demo=slash"
 
 EXPORT
   Web:     ... --headless --path . --export-release "Web" "D:/The app/scrapline3d/build/web/index.html"

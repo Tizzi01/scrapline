@@ -7,13 +7,21 @@ extends Node3D
 ## - Outline: art/hero/hinge_outline.gdshader (screen-space px) as next_pass. Its width follows the
 ## Theme outline width (and the LINE WIDTH slider): world width * outline_mult, turned into pixels.
 ## For the current camera, so it stays consistent with the props. OUTLINE OFF hides it.
-## - The sword is skinned to the same skeleton (WeaponSocket.R), so it stays in the hand.
+## - THE SWORD is swappable: `sword` (a GLB authored in WeaponSocket.R bone space: origin = grip,
+## +Y = blade) hangs under a BoneAttachment3D on WeaponSocket.R with an identity transform. The.
+## Rig's own old Sword mesh is hidden. Default: KAGE (art/hero/katana_A.glb). Its plain surfaces get.
+## The toon look and the body outline; its glowing edge and white-hot line keep their emission.
+## Leave `sword` empty to show the rig's old sword again.
+## - Long blades: SwingPose lifts the hand a little whenever the animation would put the tip below
+## `tip_clearance` (the Run clip dips a 1 m blade into the ground), never shortening the blade.
 
 @export var model: PackedScene = preload("res://art/hero/hinge.glb")
 @export_range(0.0, 2.0, 0.05) var outline_mult := 0.4   ## X theme outline_width (0.4 = about 1.5 px on a 1920 px tall screen).
 @export_range(0.0, 1.0) var blend_smooth := 0.08          ## Seconds to follow the speed.
 @export var run_speed_min := 0.75                         ## Run clip time scale at a slow jog.
 @export var run_speed_max := 1.15                         ## ... and at full speed.
+@export var sword: PackedScene = preload("res://art/hero/katana_A.glb")  ## THE SWORD (any GLB in WeaponSocket.R space). Empty = the rig's old sword.
+@export_range(0.0, 0.5, 0.01) var tip_clearance := 0.1    ## The blade tip never goes lower than this above the ground (m).
 
 const OUTLINE_SHADER := preload("res://art/hero/hinge_outline.gdshader")
 
@@ -49,6 +57,9 @@ var _lead_v := 0.0
 var _arm_v := 0.0
 var _cloth_v := 0.0
 var sword_axis := Vector3.FORWARD   ## The sword's direction in WeaponSocket.R space (measured from the mesh).
+var blade_len := 0.9                ## Grip to tip (m), measured from the mesh (Slasher sizes the trail with it).
+var sword_node: Node3D              ## The attached sword (null = the rig's old skinned one).
+var sword_mats: Array[BaseMaterial3D] = []  ## Its plain (outlined, toon) materials.
 
 
 func _ready() -> void:
@@ -65,8 +76,46 @@ func _ready() -> void:
 		if anim.has_animation(clip):
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	_make_tree()
+	_attach_sword()
 	_sync_outline(true)
 	_make_swing()
+
+
+## Hang `sword` on WeaponSocket.R (identity: the GLB is authored in that bone's space) and hide the.
+## Rig's own sword. Plain surfaces get a toon copy of their material (outlined like the body).
+func _attach_sword() -> void:
+	if sword == null:
+		return
+	var sks := rig.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty():
+		return
+	var sk := sks[0] as Skeleton3D
+	if sk.find_bone("WeaponSocket.R") < 0:
+		return
+	for mi in rig.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name) == "Sword":
+			(mi as MeshInstance3D).visible = false
+	var ba := BoneAttachment3D.new()
+	ba.name = "SwordSocket"
+	ba.bone_name = "WeaponSocket.R"
+	sk.add_child(ba)
+	sword_node = sword.instantiate() as Node3D
+	sword_node.name = "SwordModel"
+	sword_node.transform = Transform3D.IDENTITY
+	ba.add_child(sword_node)
+	for n in sword_node.find_children("*", "MeshInstance3D", true, false):
+		var mi := n as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		for si in mi.mesh.get_surface_count():
+			var m := mi.get_active_material(si) as BaseMaterial3D
+			if m == null:
+				continue
+			if m.emission_enabled:
+				continue   # The cobalt edge and the white-hot line keep glowing as authored.
+			var t := m.duplicate() as BaseMaterial3D
+			t.set_meta("soft_roughness", t.roughness)
+			mi.set_surface_override_material(si, t)
+			sword_mats.append(t)
 
 
 func _make_swing() -> void:
@@ -78,6 +127,7 @@ func _make_swing() -> void:
 	swing_pose = SwingPose.new()
 	swing_pose.name = "SwingPose"
 	swing_pose.hinge = self
+	swing_pose.sword_axis_socket = sword_axis
 	sk.add_child(swing_pose)
 	swing_pose.setup(sk, sword_axis)
 
@@ -87,6 +137,21 @@ func _measure_sword(sk: Skeleton3D) -> Vector3:
 	var sock := sk.find_bone("WeaponSocket.R")
 	if sock < 0:
 		return Vector3.FORWARD
+	if sword_node != null:
+		# The attached sword's vertices are already in socket space: origin = grip.
+		var far := Vector3.UP
+		var fd := -1.0
+		for n in sword_node.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			var xf := sword_node.global_transform.affine_inverse() * mi.global_transform if mi.is_inside_tree() else mi.transform
+			for si in mi.mesh.get_surface_count():
+				for v in (mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+					var w := xf * v
+					if w.length_squared() > fd:
+						fd = w.length_squared()
+						far = w
+		blade_len = sqrt(maxf(fd, 0.0))
+		return far.normalized()
 	var rest := sk.get_bone_global_rest(sock)
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
 		if String(mi.name) != "Sword":
@@ -101,6 +166,7 @@ func _measure_sword(sk: Skeleton3D) -> Vector3:
 					bd = d
 					best = v
 		if bd > 0.0:
+			blade_len = sqrt(bd)
 			return (rest.basis.inverse() * (best - rest.origin)).normalized()
 	return Vector3.FORWARD
 
@@ -141,12 +207,13 @@ func _swing_step(delta: float) -> void:
 	var z := tune.settle
 	var dt := minf(delta, 1.0 / 30.0)
 	# Chest lead: ahead of the blade in the direction it is moving.
-	var lead_t := clampf(_omega * 0.06, -0.7, 0.7) * tune.body_twist if swing_active else 0.0
+	var lead_t := clampf(_omega * 0.11, -0.85, 0.85) * tune.body_twist if swing_active else 0.0
 	var l := _spring(_lead, _lead_v, lead_t, k * 1.4, z, dt)
 	_lead = l.x
 	_lead_v = l.y
 	# Body (whole Hinge) follows the blade, a part slower, overshoots and settles.
-	var b := _spring(swing_body_yaw, _body_v, _blade + BODY_OFF, k, z, dt)
+	# (slower than the chest, so the waist visibly twists between hips and chest).
+	var b := _spring(swing_body_yaw, _body_v, _blade + BODY_OFF, k * 0.6, z, dt)
 	swing_body_yaw = wrapf(b.x, -PI, PI)
 	_body_v = b.y
 	chest_yaw = _blade + BODY_OFF + _lead
@@ -307,4 +374,14 @@ func _sync_outline(force: bool) -> void:
 		body_mat.next_pass = outline if Looks.outline_on else null
 		for g in glow_mats:
 			g.next_pass = outline if Looks.outline_on else null
+		for m in sword_mats:
+			if Looks.outline_on:
+				m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+				m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+				m.roughness = 0.25
+			else:
+				m.diffuse_mode = BaseMaterial3D.DIFFUSE_BURLEY
+				m.specular_mode = BaseMaterial3D.SPECULAR_SCHLICK_GGX
+				m.roughness = m.get_meta("soft_roughness", 0.5)
+			m.next_pass = outline if Looks.outline_on else null
 	outline.set_shader_parameter("outline_px", outline_px())

@@ -39,6 +39,7 @@ const ROWS := [
 	["outline_width", "LINE WIDTH", 0.0, 0.08, 0.001, "%.3f m"],  ## Theme outline_width, live.
 	["shadow_soft", "SHADOW SOFT", 0.0, 6.0, 0.1, "%.1f"],         ## Theme shadow_blur, live.
 	["sun_height", "SUN HEIGHT", 15.0, 89.0, 1.0, "%d deg"],      ## Theme sun_elevation, live.
+	["ground_var", "GROUND VAR", 0.0, 2.0, 0.05, "%.2f"],          ## Theme ground_variation, live.
 ]
 
 
@@ -336,6 +337,8 @@ func _on_slider(key: String, val: float) -> void:
 		JunkTheme.get_default().sun_elevation = val  # Runtime only (not saved).
 		if on_look_changed.is_valid():
 			on_look_changed.call()
+	elif key == "ground_var":
+		Looks.set_ground_variation(val)
 	elif key == "shadow_soft":
 		JunkTheme.get_default().shadow_blur = val   # Runtime only (not saved), survives OUTLINE ON/OFF.
 		if sun != null:
@@ -351,6 +354,8 @@ func _value(key: String) -> float:
 		return Looks.outline_width()
 	if key == "sun_height":
 		return JunkTheme.get_default().sun_elevation
+	if key == "ground_var":
+		return Looks.ground_variation()
 	if key == "shadow_soft":
 		return sun.shadow_blur if sun != null else JunkTheme.get_default().shadow_blur
 	return float(rig.settings.get(key))
@@ -381,7 +386,7 @@ func sync() -> void:
 
 
 func copy_values_text() -> String:
-	return rig.copy_text() + (" outline=on" if Looks.outline_on else " outline=off") + " width=%.3f shadow=%.1f sun=%d" % [Looks.outline_width(), _value("shadow_soft"), roundi(_value("sun_height"))]
+	return rig.copy_text() + (" outline=on" if Looks.outline_on else " outline=off") + " width=%.3f shadow=%.1f sun=%d ground=%.2f" % [Looks.outline_width(), _value("shadow_soft"), roundi(_value("sun_height")), _value("ground_var")]
 
 
 func _on_copy() -> void:

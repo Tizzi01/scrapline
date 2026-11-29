@@ -163,26 +163,38 @@ func _process(delta: float) -> void:
 			print("STATS draw_calls=%d triangles=%d fps=%d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second()])
 
 
-## ?demo=slash: a scripted stroke through the dummy's arm and body, frozen mid-slash (screenshots).
+## ?demo=slash: a scripted stroke through the dummy, frozen a few frames after the first cut so the.
+## Trail, the goo and the flying part are all on screen (screenshots).
 func _demo_slash() -> void:
 	var d := spawner.dummy
 	if d == null:
 		return
-	player.teleport(d.global_position + Vector3(0.4, 0, 2.2))
+	player.teleport(d.global_position + Vector3(0.3, 0, 2.0))
 	rig.snap()
 	for i in 20:
 		await get_tree().physics_frame
 	var cam := rig.cam
-	var a := cam.unproject_position(d.global_position + Vector3(2.4, 0, 0.6))
-	var b := cam.unproject_position(d.global_position + Vector3(-2.4, 0, -0.4))
+	var a := cam.unproject_position(d.global_position + Vector3(2.6, 0, 0.8))
+	var b := cam.unproject_position(d.global_position + Vector3(-2.6, 0, 0.2))
+	var hit := [0]
+	slasher.cut.connect(func(_d: CyborgDummy, _r: String) -> void: hit[0] += 1)
 	slasher.press(a)
-	var n := 14
+	var n := 24
+	var after := 0
 	for i in n + 1:
 		slasher.drag(a.lerp(b, float(i) / n))
 		await get_tree().physics_frame
-		if i == 9:
-			break
-	# Freeze the frame (the trail, goo and flying parts hold still for the screenshot).
-	await get_tree().create_timer(0.03, true, false, true).timeout
+		if hit[0] > 0:
+			after += 1
+			if after >= int(_query_num("after", 5.0)):
+				break
 	slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
-	Engine.time_scale = 0.0
+	Engine.time_scale = 0.0001   # (not 0: physics with a zero step can blow resting debris up).
+
+
+func _query_num(key: String, def: float) -> float:
+	var q := _query()
+	var i := q.find(key + "=")
+	if i < 0:
+		return def
+	return q.substr(i + key.length() + 1).split("&")[0].to_float()

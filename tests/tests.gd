@@ -19,8 +19,13 @@ func _ready() -> void:
 	chapter = main.get_node("Junkyard")
 	player = main.get_node("Player")
 	rig = main.get_node("CamRig")
+	var t_boot := Time.get_ticks_msec()
 	while not chapter.is_built or main.get("panel") == null or not main.get("boot_done"):
 		await get_tree().process_frame
+		if Time.get_ticks_msec() - t_boot > 90000:
+			print("FAIL boot never finished (script error in main?)")
+			get_tree().quit(1)
+			return
 	for i in 10:
 		await get_tree().physics_frame
 	check("theme loads and OUTLINE ON is the default", JunkTheme.get_default().resource_path == "res://themes/junkyard.tres" and Looks.outline_on and Looks.solid().next_pass != null and Looks.solid().diffuse_mode == BaseMaterial3D.DIFFUSE_TOON, "path=%s on=%s" % [JunkTheme.get_default().resource_path, Looks.outline_on])
@@ -41,11 +46,31 @@ func _ready() -> void:
 	await _test_hero()
 	_test_open_layout()
 	await _test_shadows_stable()
+	# Step 2: the slash.
+	_test_loading_honest()
+	_test_ground_calm()
+	_test_slash_settings()
+	await _test_slash_mode_a()
+	await _test_swing_pose()
+	await _test_part_detach()
+	await _test_kill_and_respawn()
+	await _test_slash_mode_b()
+	await _test_walker()
+	await _test_katana()
 	print("TESTS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
 
+var _nan_reported := false
+
+
 func check(name: String, ok: bool, detail := "") -> void:
+	if not _nan_reported and main != null:
+		for c in main.find_children("*", "Node3D", true, false):
+			if not (c as Node3D).global_transform.is_finite():
+				_nan_reported = true
+				print("NAN before check '%s': %s" % [name, c.get_path()])
+				break
 	if ok:
 		passed += 1
 		print("PASS ", name, ("  (" + detail + ")") if detail != "" else "")
@@ -628,3 +653,388 @@ func _test_shadows_stable() -> void:
 	check("sun is high (short shadows) and SUN HEIGHT moves it live", el0 >= 55.0 and absf(meas - el0) < 0.5 and absf(meas2 - 40.0) < 0.6 and panel.copy_values_text().contains("sun=%d" % roundi(el0)), "theme=%.0f sun=%.1f slider40=%.1f" % [el0, meas, meas2])
 	check("shadows are soft and light (theme values applied)", sun.shadow_opacity < 0.9 and absf(sun.shadow_opacity - th.shadow_opacity) < 0.001 and sun.shadow_blur >= 2.0, "opacity=%.2f blur=%.1f" % [sun.shadow_opacity, sun.shadow_blur])
 	check("shadows: fixed range, no distance fade (same darkness everywhere)", absf(d0 - d1) < 0.001 and sun.directional_shadow_fade_start >= 0.999 and d0 >= 35.0, "range=%.1f fade_start=%.2f" % [d0, sun.directional_shadow_fade_start])
+
+
+# ====================================================================== step 2: THE SLASH
+
+func _si() -> SlashInput:
+	return main.get("slash_input")
+
+
+func _sl() -> Slasher:
+	return main.get("slasher")
+
+
+func _touch(pos: Vector2, pressed: bool, idx := 3) -> bool:
+	var t := InputEventScreenTouch.new()
+	t.index = idx
+	t.position = pos
+	t.pressed = pressed
+	return _si().handle_event(t)
+
+
+func _drag(pos: Vector2, idx := 3) -> bool:
+	var d := InputEventScreenDrag.new()
+	d.index = idx
+	d.position = pos
+	return _si().handle_event(d)
+
+
+func _settle_slash() -> void:
+	var sl := _sl()
+	sl.cancel()
+	sl.juice.reset()
+	await steps(3)
+
+
+func _test_loading_honest() -> void:
+	var log: Array = main.get("load_log")
+	var names := []
+	var last := -1.0
+	var mono := true
+	var warm_steps := 0
+	var in_warm := false
+	for e in log:
+		if e[0] == "s":
+			names.append(e[1])
+			in_warm = e[1] == "WARMING SHADERS"
+		else:
+			var v: float = e[1]
+			if v < last - 0.0001:
+				mono = false
+			last = v
+			if in_warm:
+				warm_steps += 1
+	var want := ["LAYING THE GROUND", "PILING THE JUNK", "WAKING THE DUMMY", "WARMING SHADERS"]
+	var all_there := true
+	for w in want:
+		all_there = all_there and names.has(w)
+	check("loading: the bar follows the real build steps (ground, props, dummy, shader warm-up)", all_there and mono and absf(last - 1.0) < 0.001 and warm_steps >= 3, "steps=%s monotonic=%s last=%.2f warm batches=%d" % [names, mono, last, warm_steps])
+
+
+func _test_slash_settings() -> void:
+	var st := load("res://settings/slash.tres") as SlashSettings
+	var sl := _sl()
+	check("slash settings load (270 degree rule, ring radius)", st != null and absf(st.stroke_turns - 0.75) < 0.001 and st.ring_radius > 1.5 and absf(sl.max_len() - 0.75 * TAU * sl.settings.ring_radius) < 0.001, "max stroke=%.2f m" % sl.max_len())
+	var panel: DebugPanel = main.get("panel")
+	var missing := []
+	for row in SlashSettings.SLIDERS:
+		if not panel.slash_sliders.has(row[0]):
+			missing.append(row[0])
+	for k in ["swing_speed", "ring_radius", "dash_speed", "draw_slowmo", "hitstop_ms", "shake", "goo_amount", "recovery_full", "kill_slowmo"]:
+		if not panel.slash_sliders.has(k):
+			missing.append(k)
+	check("SLASH panel has a slider for every tuning value", missing.is_empty() and panel.mode_buttons.size() == 2 and panel.walker_btn != null, "missing=%s" % [missing])
+	var s := panel.slash_sliders["swing_speed"] as FSlider
+	var before := sl.settings.swing_speed
+	s.set_from_ratio(1.0)
+	var live := sl.settings.swing_speed
+	s.set_from_ratio((before - s.min_v) / (s.max_v - s.min_v))
+	var txt := sl.settings.copy_text()
+	check("slash sliders change the live values, COPY VALUES lists them", absf(live - 3600.0) < 0.5 and absf(sl.settings.swing_speed - before) < 10.0 and txt.begins_with("slash mode=A") and txt.contains("ring_radius=") and txt.contains("hitstop_ms="), txt)
+
+
+func _test_slash_mode_a() -> void:
+	var sl := _sl()
+	var stick: FloatStick = main.get("stick")
+	await _settle_slash()
+	sl.set_mode(0)
+	player.teleport(Vector3(-4.0, 0, 7.5))
+	rig.snap()
+	await steps(5)
+	var vp := stick.size
+	# A press on the stick goes to the stick, not to the blade.
+	var took := _touch(stick.base_center(), true, 5)
+	check("STICK + DRAW: a touch on the stick never starts a swing", not took and sl.state == Slasher.IDLE)
+	# A stroke on the right half: the blade moves while the finger moves (live, before lift).
+	var p0 := Vector2(vp.x * 0.75, vp.y * 0.55)
+	_touch(p0, true)
+	var yaws := []
+	var live_samples := 0
+	for i in 8:
+		_drag(p0 + Vector2(-40.0 * (i + 1), -10.0 * (i + 1)))
+		await steps(1)
+		yaws.append(sl.blade)
+		live_samples = sl.trail.samples.size()
+	var moved := absf(wrapf(float(yaws[yaws.size() - 1]) - float(yaws[0]), -PI, PI))
+	check("STICK + DRAW: the blade follows the stroke live (before the finger lifts)", sl.state == Slasher.SWING and moved > 0.3 and live_samples > 2 and sl.ring.meter() > 0.0, "state=%d turned=%.2f rad trail=%d meter=%.2f" % [sl.state, moved, live_samples, sl.ring.meter()])
+	check("STICK + DRAW: the tip stays inside the swing range ring", Vector2(sl.tip.x - player.global_position.x, sl.tip.z - player.global_position.z).length() <= sl.settings.ring_radius + 0.01)
+	_touch(p0, false)
+	var short_rec := sl.recover_total
+	check("a short flick gets a short recovery", sl.state == Slasher.RECOVER and short_rec < sl.settings.recovery_full * 0.6 and short_rec >= sl.settings.recovery_min - 0.001, "recovery=%.2f s for %.2f m" % [short_rec, sl.stroke_len])
+	# No new swing during the recovery.
+	_touch(p0, true)
+	_drag(p0 + Vector2(-120, 0))
+	await steps(1)
+	check("anti-spam: no new swing during the recovery", sl.state == Slasher.RECOVER, "state=%d" % sl.state)
+	_touch(p0, false)
+	for i in 60:
+		if sl.state == Slasher.IDLE:
+			break
+		await steps(1)
+	# A long circular stroke stops by itself at 270 degrees of the ring, then a full recovery.
+	var c := Vector2(vp.x * 0.7, vp.y * 0.55)
+	var rr := 260.0
+	_touch(c + Vector2(rr, 0), true)
+	var ended_by_limit := false
+	for i in 200:
+		var a := float(i + 1) * 0.12
+		_drag(c + Vector2(cos(a), sin(a)) * rr)
+		await steps(1)
+		if sl.state == Slasher.RECOVER:
+			ended_by_limit = true
+			break
+	var used := sl.stroke_len
+	check("MAX STROKE: the swing ends by itself at 270 degrees of the ring", ended_by_limit and absf(used - sl.max_len()) < 0.05, "used=%.2f m max=%.2f m" % [used, sl.max_len()])
+	check("a full swing gets the full recovery (0.35 - 0.5 s)", absf(sl.recover_total - sl.settings.recovery_full) < 0.01 and sl.recover_total >= 0.35 and sl.recover_total <= 0.5, "recovery=%.2f s" % sl.recover_total)
+	_touch(c, false)
+	await _settle_slash()
+
+
+func _test_swing_pose() -> void:
+	var sl := _sl()
+	var pivot := player.get_node("ModelPivot") as PlayerVisual
+	var hero := pivot.model
+	var sp: SwingPose = hero.get("swing_pose")
+	check("HINGE has the procedural swing modifier", sp != null and sp.ok, "pose=%s" % sp)
+	if sp == null:
+		return
+	var sk := sp.get_skeleton()
+	var hood := sk.find_bone("HoodTip")
+	player.teleport(Vector3(-4.0, 0, 7.5))
+	await steps(30)
+	var runs0 := sp.runs
+	var vp := (main.get("stick") as FloatStick).size
+	var p0 := Vector2(vp.x * 0.8, vp.y * 0.45)
+	_touch(p0, true)
+	var max_twist := 0.0
+	var max_cloth := 0.0
+	for i in 14:
+		_drag(p0 + Vector2(-50.0 * (i + 1), 25.0 * (i + 1)))
+		await get_tree().process_frame
+		await steps(1)
+		max_twist = maxf(max_twist, absf(rad_to_deg(sp.last_twist)))
+		max_cloth = maxf(max_cloth, absf(float(hero.get("cloth"))))
+	var w: float = hero.get("swing_w")
+	check("FULL-BODY SWING: the pose changes on top of the animation (chest twists, cloth lags)", sp.runs > runs0 and w > 0.5 and max_twist > 8.0 and max_cloth > 0.01 and hood >= 0, "runs=%d w=%.2f chest twist=%.1f deg cloth=%.3f" % [sp.runs - runs0, w, max_twist, max_cloth])
+	var by: float = hero.get("swing_body_yaw")
+	var turn := absf(wrapf(by - (sl.blade + float(hero.get("BODY_OFF"))), -PI, PI))
+	check("FULL-BODY SWING: the whole body turns toward the blade", turn < 1.2, "body vs blade %.2f rad" % turn)
+	_touch(p0, false)
+	for i in 50:
+		await steps(1)
+	check("FULL-BODY SWING: it settles back to the animation after the swing", float(hero.get("swing_w")) < 0.05, "w=%.2f" % float(hero.get("swing_w")))
+	await _settle_slash()
+
+
+func _test_part_detach() -> void:
+	var sp: DummySpawner = main.get("spawner")
+	var d := sp.dummy
+	check("a CYBORG DUMMY stands in the yard", d != null and d.alive and d.attached_count() == 6, "dummy=%s" % d)
+	if d == null:
+		return
+	var sl := _sl()
+	var bursts0 := sl.goo.bursts
+	# A cut through the right arm only (the hit circle sits out past the body).
+	var c: Array = d.hit_circle("arm_r")
+	var cc: Vector2 = c[0]
+	var hits := d.parts_hit_by_capsule(cc + Vector2(0, -0.5), cc + Vector2(0, 0.5), 0.05)
+	var res := d.apply_cut(hits, Vector3.RIGHT)
+	await steps(2)
+	var deb := sp.debris.get_node_or_null("Debris_arm_r") as RigidBody3D
+	check("cutting the arm detaches it (dummy stays up)", res == "part" and d.alive and not d.parts["arm_r"]["attached"] and d.attached_count() == 5, "res=%s hits=%s" % [res, hits])
+	var y0 := deb.global_position.y if deb != null else 0.0
+	await steps(20)
+	var flew := deb != null and is_instance_valid(deb) and (deb.linear_velocity.length() > 0.1 or absf(deb.global_position.y - y0) > 0.05)
+	check("the cut part flies off with physics", flew, "debris=%s" % deb)
+	await steps(40)
+	check("glowing goo bursts and splats on the ground", sl.goo.bursts > bursts0 and sl.goo.splats.size() > 0, "bursts=%d splats=%d" % [sl.goo.bursts - bursts0, sl.goo.splats.size()])
+	# The antenna and the tail come off on their own too.
+	for part in ["antenna", "tail"]:
+		var hc: Array = d.hit_circle(part)
+		var at: Vector2 = hc[0]
+		var away := (at - Vector2(d.global_position.x, d.global_position.z)).normalized()
+		var tip := at + away * 0.3
+		var h2 := d.parts_hit_by_capsule(tip, tip + away * 0.2, 0.12)
+		d.apply_cut(h2, Vector3(away.x, 0, away.y))
+	check("antenna and tail are detachable on their own", not d.parts["antenna"]["attached"] and not d.parts["tail"]["attached"] and d.alive, "attached=%d" % d.attached_count())
+
+
+func _test_kill_and_respawn() -> void:
+	var sp: DummySpawner = main.get("spawner")
+	var sl := _sl()
+	await _settle_slash()
+	var d := sp.dummy
+	if d == null:
+		check("dummy present for the kill test", false)
+		return
+	var kills0 := sl.kills
+	var stops0 := sl.juice.hitstops
+	var respawns0 := sp.respawns
+	# A real stroke through the body (STICK and DRAW), like the ?demo=slash screenshot.
+	player.teleport(d.global_position + Vector3(0.3, 0, 2.0))
+	rig.snap()
+	await steps(5)
+	var cam := rig.cam
+	var a := cam.unproject_position(d.global_position + Vector3(2.6, 0, 0.8))
+	var b := cam.unproject_position(d.global_position + Vector3(-2.6, 0, 0.2))
+	_touch(a, true)
+	var min_scale := 1.0
+	var shook := false
+	for i in 25:
+		_drag(a.lerp(b, float(i + 1) / 25.0))
+		await steps(1)
+		min_scale = minf(min_scale, Engine.time_scale)
+		shook = shook or rig.shake_offset.length() > 0.001
+		if sl.kills > kills0:
+			for k in 3:
+				await get_tree().process_frame
+				min_scale = minf(min_scale, Engine.time_scale)
+				shook = shook or rig.shake_offset.length() > 0.001
+	_touch(b, false)
+	check("a stroke through the body kills the dummy (parts fly)", sl.kills > kills0 and (not is_instance_valid(d) or not d.alive), "kills=%d" % (sl.kills - kills0))
+	check("JUICE: hit-stop, camera shake and kill slow-mo fire", sl.juice.hitstops > stops0 and shook and min_scale < 0.95, "hitstops=%d shake=%s min time scale=%.2f" % [sl.juice.hitstops - stops0, shook, min_scale])
+	# Respawn 1.5 s (game time) after it is destroyed.
+	var t := 0.0
+	sl.juice.reset()
+	while sp.respawns == respawns0 and t < 4.0:
+		await get_tree().physics_frame
+		t += get_physics_process_delta_time()
+	var nd := sp.dummy
+	check("the dummy respawns 1.5 s after it is destroyed, whole again", sp.respawns > respawns0 and t > 1.2 and t < 2.2 and nd != null and nd.alive and nd.attached_count() == 6, "after %.2f s" % t)
+	await _settle_slash()
+
+
+func _test_slash_mode_b() -> void:
+	var sl := _sl()
+	var panel: DebugPanel = main.get("panel")
+	var stick: FloatStick = main.get("stick")
+	await _settle_slash()
+	panel.set_mode(1)
+	check("ONE FINGER: the stick is off", sl.mode_b() and not stick.enabled and not stick.visible)
+	player.teleport(Vector3(-9.5, 0, 9.0))   # A clear 12 m run to the east.
+	rig.snap()
+	await steps(5)
+	var vp := stick.size
+	var p0 := Vector2(vp.x * 0.2, vp.y * 0.8)   # Anywhere, even where the stick used to be.
+	var took := _touch(p0, true)
+	check("ONE FINGER: slow-mo while the finger is down", took and absf(Engine.time_scale - sl.settings.draw_slowmo) < 0.01, "time scale=%.2f" % Engine.time_scale)
+	var x0 := player.global_position.x
+	for i in 10:
+		_drag(p0 + Vector2(30.0 * (i + 1), 0))
+		await steps(2)
+	var x_live := player.global_position.x
+	check("ONE FINGER: HINGE dashes along the line while it is drawn", sl.state == Slasher.DASH and x_live > x0 + 0.4, "dx=%.2f state=%d" % [x_live - x0, sl.state])
+	# Drawing far past the limit: the line stops at 270 degrees of the ring's length.
+	for i in 30:
+		_drag(p0 + Vector2(300.0 + 40.0 * i, 0.0))
+		await steps(1)
+	check("ONE FINGER: the dash line obeys the same 270 degree length", sl.path_len <= sl.max_len() + 0.01 and sl.path_len > sl.max_len() * 0.9 and absf(Engine.time_scale - 1.0) < 0.01, "line=%.2f max=%.2f time scale=%.2f" % [sl.path_len, sl.max_len(), Engine.time_scale])
+	_touch(p0, false)
+	var t := 0
+	while sl.state == Slasher.DASH and t < 200:
+		await steps(1)
+		t += 1
+	var end := sl.path[sl.path.size() - 1]
+	var dist := Vector2(player.global_position.x - end.x, player.global_position.z - end.z).length()
+	check("ONE FINGER: the dash finishes, then the same recovery", sl.state == Slasher.RECOVER and absf(sl.recover_total - sl.settings.recovery_for(sl.path_len)) < 0.01 and dist < 1.0, "state=%d end gap=%.2f recovery=%.2f" % [sl.state, dist, sl.recover_total])
+	for i in 60:
+		await steps(1)
+	# A dash line straight through the dummy cuts it.
+	var sp: DummySpawner = main.get("spawner")
+	var d := sp.dummy
+	if d != null:
+		var cuts0 := sl.cuts
+		player.teleport(d.global_position + Vector3(0, 0, 2.6))
+		rig.snap()
+		await steps(3)
+		var q0 := Vector2(vp.x * 0.5, vp.y * 0.8)
+		var cam := rig.cam
+		var up_px := cam.unproject_position(d.global_position) - cam.unproject_position(d.global_position + Vector3(0, 0, 2.6))
+		_touch(q0, true)
+		for i in 12:
+			_drag(q0 + up_px * 2.2 * float(i + 1) / 12.0)
+			await steps(1)
+		_touch(q0, false)
+		for i in 60:
+			await steps(1)
+		check("ONE FINGER: the dash cuts what it crosses", sl.cuts > cuts0, "cuts=%d" % (sl.cuts - cuts0))
+	panel.set_mode(0)
+	check("back to STICK + DRAW: the stick is on again", not sl.mode_b() and stick.enabled and stick.visible)
+	await _settle_slash()
+	for i in 40:
+		await steps(1)
+
+
+func _test_walker() -> void:
+	var sp: DummySpawner = main.get("spawner")
+	var panel: DebugPanel = main.get("panel")
+	player.teleport(chapter.spawn)
+	await steps(3)
+	var n0 := sp.walkers.size()
+	panel.walker_btn.pressed.emit()
+	await steps(2)
+	var w: CyborgDummy = sp.walkers.back() if sp.walkers.size() > n0 else null
+	var p0 := w.global_position if w != null else Vector3.ZERO
+	await steps(90)
+	var moved := w.global_position.distance_to(p0) if w != null and is_instance_valid(w) else 0.0
+	check("debug WALKER button spawns a slow walking dummy", w != null and w.walking and moved > 0.5 and moved < 3.5, "moved %.2f m in 1.5 s" % moved)
+
+
+## KAGE (katana A) is HINGE's sword: on a BoneAttachment3D at WeaponSocket.R, the old sword hidden,.
+## Outlined like the body, the edge still glowing, and the long tip never digs into the ground in Run.
+func _test_katana() -> void:
+	var pivot := player.get_node("ModelPivot") as PlayerVisual
+	var hero := pivot.model
+	var sn: Node3D = hero.get("sword_node")
+	var ba := sn.get_parent() as BoneAttachment3D if sn != null else null
+	var old_hidden := true
+	for mi in hero.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name) == "Sword" and (mi as MeshInstance3D).visible:
+			old_hidden = false
+	check("KAGE katana hangs on WeaponSocket.R (identity), the old sword is hidden", sn != null and ba != null and ba.bone_name == "WeaponSocket.R" and sn.transform.is_equal_approx(Transform3D.IDENTITY) and old_hidden, "sword=%s" % sn)
+	var mats: Array = hero.get("sword_mats")
+	var outlined := not mats.is_empty()
+	for m in mats:
+		outlined = outlined and (m as BaseMaterial3D).next_pass == hero.get("outline")
+	var glowing := 0
+	if sn != null:
+		for n in sn.find_children("*", "MeshInstance3D", true, false):
+			var mi := n as MeshInstance3D
+			for si in mi.mesh.get_surface_count():
+				var m := mi.get_active_material(si) as BaseMaterial3D
+				if m != null and m.emission_enabled:
+					glowing += 1
+	var bl: float = hero.get("blade_len")
+	check("katana: body outline on the steel, cobalt edge and white-hot line still glow, about 1 m long", outlined and glowing >= 2 and bl > 0.95 and bl < 1.2, "outlined=%s glowing=%d blade=%.2f m" % [outlined, glowing, bl])
+	# Run for a while: the tip must stay above the ground (the Run clip alone dips it about 0.14 m).
+	var sp: SwingPose = hero.get("swing_pose")
+	player.teleport(Vector3(-9.5, 0, 9.0))
+	await steps(5)
+	sp.min_tip_y = 99.0
+	player.use_override = true
+	player.override_input = Vector2(1, 0)
+	await steps(70)
+	player.override_input = Vector2.ZERO
+	await steps(10)
+	player.use_override = false
+	check("katana: the tip clears the ground while running (hand lifted, blade not shortened)", sp.min_tip_y > 0.02 and sp.min_tip_y < 10.0, "lowest tip %.3f m" % sp.min_tip_y)
+	# The slash trail is as long as the blade.
+	var sl := _sl()
+	check("slash trail length follows the katana", absf(sl.blade_len() - bl) < 0.001, "trail blade=%.2f" % sl.blade_len())
+
+
+## The ground is a calm backdrop: one even tan, every variation scaled by ONE theme value (and slider).
+func _test_ground_calm() -> void:
+	var th := JunkTheme.get_default()
+	var panel: DebugPanel = main.get("panel")
+	var g := th.ground_a
+	var lum := g.r * 0.3 + g.g * 0.5 + g.b * 0.2
+	var sat := (maxf(g.r, maxf(g.g, g.b)) - minf(g.r, minf(g.g, g.b))) / maxf(g.r, maxf(g.g, g.b))
+	check("ground: mid-tone dusty tan, low saturation, subtle variation", lum > 0.45 and lum < 0.7 and sat < 0.32 and th.sweep <= 0.06 and absf(1.0 - th.damp_tint.v) < 0.08 and th.gravel_density < 0.15, "lum=%.2f sat=%.2f sweep=%.3f" % [lum, sat, th.sweep])
+	var s := panel.sliders["ground_var"] as FSlider
+	s.set_from_ratio(0.0)
+	var flat := Looks.ground_variation()
+	s.set_from_ratio(0.5)
+	var back := Looks.ground_variation()
+	check("GROUND VAR slider scales all ground variation live (one theme value)", flat < 0.001 and absf(back - 1.0) < 0.001 and panel.copy_values_text().contains("ground=1.00"), "0 -> %.2f, mid -> %.2f" % [flat, back])

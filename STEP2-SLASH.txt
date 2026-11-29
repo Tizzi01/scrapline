@@ -1,0 +1,87 @@
+SCRAPLINE 3D - STEP 2: THE SLASH (draw to cut a cyborg dummy)
+==============================================================
+
+HOW TO OPEN IT
+  Same as step 1: http://127.0.0.1:8796/phone.html  (server: python "D:\The app\scrapline3d\tools\serve.py")
+  Extra web debug switches:  index.html?mode=b    starts in ONE FINGER
+                             index.html?demo=slash plays one scripted swing through the dummy and
+                                                   freezes mid-slash (for screenshots)
+
+WHAT IS NEW
+  - HINGE now carries KAGE (katana A, the owner's pick, about 1.09 m). It is swappable: the Hinge
+    node's sword setting (scenes/models/hinge.tscn) takes any katana GLB made in the sword socket's
+    space. Its cobalt edge and white-hot line glow; the steel has the same thin outline as the body.
+    While running, the hand lifts a little so the long tip never digs into the ground.
+  - A CYBORG DUMMY stands a few steps north of where you start: a cartoony training dummy on a
+    spring pole, with two arms, a head with an antenna, and a cable tail.
+    Cut an arm, the antenna or the tail and only that part flies off. Cut through the body and it
+    is destroyed: the head, the body and everything still attached fly off. Glowing green goo
+    splashes out (drops plus splats on the ground that fade). It pops back up 1.5 s later.
+  - The dotted ring under HINGE is his SWING RANGE: he can turn and slash anywhere inside it
+    without walking.
+  - One stroke can be at most 270 degrees of that ring (0.75 x 2 x pi x radius). While you draw,
+    a cobalt arc fills up along the ring and a small tick shows where the stroke will stop. The
+    swing ends by itself at the limit.
+  - After every swing there is a short RECOVERY (no new swing): the ring dims and the dots light
+    up again around the circle. A full 270 degree swing = 0.42 s, a short flick = much less.
+
+MODE A, STICK + DRAW (default)
+  Phone: left thumb on the joystick (FIXED in the bottom-left corner, only the knob moves).
+         Right thumb: draw anywhere else. The sword follows your finger LIVE while it moves, around
+         HINGE, inside the ring. The stroke is copied at the same size it has on screen, starting
+         from behind the blade, so a straight flick becomes a wide arc in front of him; curve the
+         finger and the blade curves. The whole blade (hilt to tip) cuts.
+  PC:    W A S D (or arrows) to walk, the mouse is the finger (hold the left button and draw).
+         Clicking near the stick in the corner uses the stick instead.
+
+MODE B, ONE FINGER
+  No joystick. Draw anywhere: the line starts at HINGE (same size as on screen) and he dashes along
+  it while you draw, cutting everything within about 1 m of the line. Time slows down while the
+  finger is down. The line can be at most the same 270 degrees of the ring long; at the limit
+  slow-mo ends and he finishes the dash. Then the same recovery.
+  Switch modes in the SLASH panel (A STICK + DRAW / B ONE FINGER).
+
+THE SLASH PANEL (tap SLASH, top right, next to CAMERA)
+  A / B mode buttons, SPAWN WALKER (a slow walking dummy, does not respawn), COPY VALUES (puts every
+  slash value on the clipboard and in the box; send us that line), and sliders:
+    SWING RANGE     ring radius (m). Default 2.6 m, about a third of the screen width at the
+                    ARCHERO 55 camera. Power-ups can grow it later.
+    MAX STROKE      share of the ring's circumference one stroke may use (0.75 = 270 degrees)
+    SWING SPEED     fastest the blade can turn (degrees per second)
+    RECOVERY        recovery after a full-length swing (s); shorter strokes get less
+    LUNGE           how far HINGE leans / steps toward a blade tip out near the ring (visual)
+    DASH SPEED      ONE FINGER dash speed (m/s, game time)
+    DRAW SLOW-MO    ONE FINGER time scale while the finger is down
+    HIT-STOP        freeze on each cut (ms)
+    SHAKE           camera kick strength
+    KILL SLOW-MO    time scale for a moment after a kill, and KILL SLOW TIME how long (s)
+    GOO             how much goo (drops and splats)
+    PART FLING      how hard cut parts fly
+    BODY TWIST      how much hips / waist / chest twist into the swing
+    SETTLE          spring damping (low = more overshoot and wobble)
+    CLOTH LAG       follow-through of the hood tip, back flap and sash
+  The panel does not save. Copy the numbers into settings/slash.tres to keep them.
+
+THE SWING ON THE BODY (until hand-made swing animations exist)
+  The swing is procedural, on top of Idle / Run: the whole body turns toward the blade, hips,
+  waist and chest twist (the chest leads), the sword arm trails and whips past at the end, the left
+  arm counter-swings, the head looks along the slash, the hood tip, back flap and sash lag behind,
+  and everything overshoots a little and settles.
+
+JUICE ON A CUT
+  40 ms hit-stop, a short camera kick along the swing, a white-cobalt impact flash, a white flash on
+  the dummy, green goo bursts and splats, the cobalt blade trail, and a short slow-mo on a kill.
+  No sound yet.
+
+WHAT IS PLACEHOLDER / ROUGH
+  - The dummy is built from simple shapes in code (scripts/enemies/cyborg_dummy.gd).
+  - The swing pose is procedural; the sword in HINGE's hand points along the blade but lags it a
+    little by design; the cobalt trail is the true cut line.
+  - The trail is as long as the katana and sits out at the blade tip, which reaches the ring (2.6 m)
+    while HINGE's arm + katana reach about 1.8 m (plus the lunge), so cuts near the ring read as a
+    "slash wave" rather than the steel touching.
+  - No sound, no haptics yet.
+
+FOR US
+  Tests (headless): same command as step 1. They now also cover both modes, the 270 degree limit,
+  the recovery, part detachment, the kill, the 1.5 s respawn, the swing pose and the loading steps.

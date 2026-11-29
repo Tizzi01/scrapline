@@ -18,6 +18,7 @@ var facing := 0.0                          ## Yaw in radians (0 = facing up the 
 var dash_to := Vector3.INF                 ## ONE FINGER dash: Slasher sets the next point on the line.
 const MASK_NORMAL := 1 | 4                 ## Props and walls, and enemies (layer 3) block the player.
 const MASK_DASH := 1                       ## A dash goes through enemies (it cuts them).
+@export var max_dash_speed := 45.0         ## ONE FINGER: never faster than this (m/s), even if the line jumps ahead.
 
 @onready var pivot: PlayerVisual = $ModelPivot
 
@@ -91,7 +92,7 @@ func _dash(delta: float) -> void:
 	move_input = Vector2.ZERO
 	var to := dash_to - position
 	to.y = 0.0
-	velocity = to / maxf(delta, 1e-4)
+	velocity = (to / maxf(delta, 1e-4)).limit_length(max_dash_speed)
 	move_and_slide()
 	if absf(position.y - ground_y) > 0.0001:
 		position.y = ground_y
