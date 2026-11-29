@@ -1,0 +1,33 @@
+[gd_resource type="Resource" script_class="SlashSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/slash_settings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+mode = 0
+ring_radius = 2.6
+stroke_turns = 0.75
+swing_speed = 1500.0
+min_cut_speed = 2.5
+recovery_full = 0.42
+recovery_min = 0.06
+lunge = 0.55
+dash_speed = 22.0
+draw_slowmo = 0.28
+dash_cut_width = 1.0
+hitstop_ms = 40.0
+shake = 0.14
+shake_time = 0.16
+kill_slowmo = 0.3
+kill_slowmo_time = 0.2
+goo_amount = 1.0
+part_fling = 4.5
+part_spin = 11.0
+trail_time = 0.13
+flash_time = 0.09
+debris_life = 5.0
+splat_life = 6.0
+body_twist = 1.0
+settle = 0.45
+body_speed = 18.0
+cloth_lag = 1.0

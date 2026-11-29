@@ -51,21 +51,21 @@ rust = 0.7
 
 
 [node name="ContainerOlive" parent="." instance=ExtResource("5_container")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.7, 0, -7)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 9.7, 0, -9.5)
 rust = 0.5
 paint = Color(0.46, 0.47, 0.36, 1)
-
+length = 7.0
 
 [node name="Car1" parent="." instance=ExtResource("4_car_shell")]
 transform = Transform3D(0.034899, 0, -0.999391, 0, 1, 0, 0.999391, 0, 0.034899, 6.2, 0, 11.9)
 
 
 [node name="Car2" parent="." instance=ExtResource("4_car_shell")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -9.95, 0, -7.45)
+transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -3.8, 0, -4.6)
 
 
 [node name="Car3" parent="." instance=ExtResource("4_car_shell")]
-transform = Transform3D(0.999391, 0, 0.034899, 0, 1, 0, -0.034899, 0, 0.999391, 9.9, 0, -1.55)
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 6.4, 0, -0.6)
 
 
 [node name="CarFlipped" parent="." instance=ExtResource("4_car_shell")]
@@ -73,21 +73,15 @@ transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.98, 0, -11.9)
 flipped = true
 
 
-[node name="PileBig" parent="." instance=ExtResource("10_scrap_pile")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9.8, 0, -11.5)
-radius = 1.5
-pieces = 2
-
-
 [node name="PileEast" parent="." instance=ExtResource("10_scrap_pile")]
-transform = Transform3D(0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, 0.766044, 9.6, 0, 9.6)
+transform = Transform3D(0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, 0.766044, 9.6, 0, 10.2)
 radius = 1.4
 
 
 [node name="PileSouthWest" parent="." instance=ExtResource("10_scrap_pile")]
-transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -9.4, 0, 2.17)
+transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -6, 0, 3.6)
 radius = 1.6
-
+pieces = 2
 
 [node name="Tires1" parent="." instance=ExtResource("11_tire_stack")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.95, 0, -12.4)
@@ -169,7 +163,7 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.45, 0, -3.72)
 
 
 [node name="BarrelW3" parent="." instance=ExtResource("3_barrel")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.45, 0, 10.75)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 10.45, 0, 8.4)
 
 
 [node name="BarrelTipped" parent="." instance=ExtResource("3_barrel")]
@@ -193,7 +187,7 @@ pushable = true
 
 
 [node name="Crate_A" parent="." instance=ExtResource("6_crate")]
-transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, -3, 0, -2.5)
+transform = Transform3D(0.990268, 0, 0.139173, 0, 1, 0, -0.139173, 0, 0.990268, 1.6, 0, -2)
 size = 1.0
 
 
@@ -203,20 +197,10 @@ size = 1.1
 stack = 2
 
 
-[node name="Crate2" parent="." instance=ExtResource("6_crate")]
-transform = Transform3D(0.990268, 0, -0.139173, 0, 1, 0, 0.139173, 0, 0.990268, -10.45, 0, 0.1)
-size = 1.0
-
-
 [node name="CrateStack3" parent="." instance=ExtResource("6_crate")]
 transform = Transform3D(0.997564, 0, -0.069756, 0, 1, 0, 0.069756, 0, 0.997564, -8.45, 0, 12.4)
 size = 1.0
 stack = 2
-
-
-[node name="Crate3" parent="." instance=ExtResource("6_crate")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.5, 0, 4.1)
-size = 0.8
 
 
 [node name="PoleWest" parent="." instance=ExtResource("8_light_pole")]
@@ -224,11 +208,11 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.55, 0, -1.9)
 
 
 [node name="PoleEast" parent="." instance=ExtResource("8_light_pole")]
-transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10.6, 0, 1.2)
+transform = Transform3D(-1, 0, 0, 0, 1, 0, 0, 0, -1, 10.55, 0, -5.3)
 
 
 [node name="PoleSouthWest" parent="." instance=ExtResource("8_light_pole")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.55, 0, 4.85)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.55, 0, 7.4)
 
 
 [node name="PoleMid" parent="." instance=ExtResource("8_light_pole")]
@@ -243,15 +227,30 @@ pushable = true
 
 
 [node name="TirePush3" parent="." instance=ExtResource("11_tire_stack")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.6, 0, -7.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.6, 0, -8.4)
 count = 1
 pushable = true
 
 
 [node name="TirePush4" parent="." instance=ExtResource("11_tire_stack")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7, 0, -3)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.6, 0, -0.6)
 count = 1
 pushable = true
+
+
+[node name="Island2Pile" parent="." instance=ExtResource("10_scrap_pile")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 3.4, 0, 5.9)
+radius = 1.15
+pieces = 2
+
+
+[node name="Island2Drum" parent="." instance=ExtResource("3_barrel")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, -0, 0, 1, 2.35, 0, 5)
+
+
+[node name="Island2Tipped" parent="." instance=ExtResource("3_barrel")]
+transform = Transform3D(6.12323e-17, 0, 1, 0, 1, 0, -1, 0, 6.12323e-17, 4.95, 0, 6.1)
+tipped = true
 
 
 [node name="Oil1" parent="." instance=ExtResource("9_oil_puddle")]

@@ -18,6 +18,18 @@ var last_copy := ""
 var _fps_t := 0.0
 var on_look_changed: Callable  ## main.gd: re-applies the sun for the chosen look
 var sun: DirectionalLight3D     ## the chapter sun (SHADOW SOFT slider); set before setup()
+# SLASH panel (step 2): control mode, WALKER button, every slash tuning value, copy values
+var slasher: Slasher
+var spawner: DummySpawner
+var stick: FloatStick
+var slash_toggle: Button
+var slash_panel: PanelContainer
+var slash_sliders := {}   ## key -> FSlider
+var slash_values := {}    ## key -> Label
+var mode_buttons := {}    ## 0 / 1 -> Button
+var walker_btn: Button
+var slash_copy_box: TextEdit
+var slash_last_copy := ""
 
 const ROWS := [
 	["pitch", "PITCH", 45.0, 90.0, 1.0, "%d deg"],
@@ -145,13 +157,176 @@ func setup(r: CamRig) -> void:
 
 func blockers() -> Array[Control]:
 	var a: Array[Control] = [toggle, panel]
+	if slash_toggle != null:
+		a.append(slash_toggle)
+		a.append(slash_panel)
 	return a
 
 
 func set_open(on: bool) -> void:
 	panel.visible = on
 	toggle.text = "CLOSE" if on else "CAMERA"
+	if on and slash_panel != null:
+		set_slash_open(false)
 	sync()
+
+
+# ------------------------------------------------------------------ SLASH panel
+
+func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
+	slasher = sl
+	spawner = sp
+	stick = st
+	var top := UIStyle.top_inset(get_viewport_rect().size)
+	slash_toggle = Button.new()
+	slash_toggle.name = "SlashToggle"
+	slash_toggle.text = "SLASH"
+	slash_toggle.focus_mode = Control.FOCUS_NONE
+	slash_toggle.anchor_left = 1.0
+	slash_toggle.anchor_right = 1.0
+	slash_toggle.offset_left = -24 - 230 - 16 - 200
+	slash_toggle.offset_right = -24 - 230 - 16
+	slash_toggle.offset_top = top
+	slash_toggle.offset_bottom = top + 112
+	slash_toggle.pressed.connect(func() -> void: set_slash_open(not slash_panel.visible))
+	add_child(slash_toggle)
+	slash_panel = PanelContainer.new()
+	slash_panel.name = "SlashPanel"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.045, 0.045, 0.86)
+	sb.set_corner_radius_all(26)
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 18
+	slash_panel.add_theme_stylebox_override("panel", sb)
+	slash_panel.anchor_right = 1.0
+	slash_panel.anchor_bottom = 1.0
+	slash_panel.offset_left = 24
+	slash_panel.offset_right = -24
+	slash_panel.offset_top = top + 112 + 14
+	slash_panel.offset_bottom = -160
+	slash_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(slash_panel)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	slash_panel.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 4)
+	scroll.add_child(v)
+	var mh := HBoxContainer.new()
+	mh.add_theme_constant_override("separation", 12)
+	for m in [[0, "A  STICK + DRAW"], [1, "B  ONE FINGER"]]:
+		var b := Button.new()
+		b.text = m[1]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 104)
+		var mm: int = m[0]
+		b.pressed.connect(func() -> void: set_mode(mm))
+		mh.add_child(b)
+		mode_buttons[mm] = b
+	v.add_child(mh)
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 12)
+	walker_btn = Button.new()
+	walker_btn.text = "SPAWN WALKER"
+	walker_btn.focus_mode = Control.FOCUS_NONE
+	walker_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	walker_btn.custom_minimum_size = Vector2(0, 104)
+	walker_btn.pressed.connect(spawn_walker)
+	bh.add_child(walker_btn)
+	var cb := Button.new()
+	cb.text = "COPY VALUES"
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cb.custom_minimum_size = Vector2(0, 104)
+	cb.pressed.connect(_on_slash_copy)
+	bh.add_child(cb)
+	v.add_child(bh)
+	slash_copy_box = TextEdit.new()
+	slash_copy_box.editable = false
+	slash_copy_box.custom_minimum_size = Vector2(0, 150)
+	slash_copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	v.add_child(slash_copy_box)
+	for row in SlashSettings.SLIDERS:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 8)
+		var l := Label.new()
+		l.text = row[1]
+		l.custom_minimum_size = Vector2(250, 0)
+		l.add_theme_font_override("font", UIStyle.bold(1))
+		l.add_theme_font_size_override("font_size", 28)
+		h.add_child(l)
+		var sl2 := FSlider.new()
+		sl2.custom_minimum_size = Vector2(0, 74)
+		sl2.name = "Slash_" + String(row[0])
+		sl2.min_v = row[2]
+		sl2.max_v = row[3]
+		sl2.step = row[4]
+		var key: String = row[0]
+		sl2.changed.connect(func(val: float) -> void: _on_slash_slider(key, val))
+		h.add_child(sl2)
+		var vl := Label.new()
+		vl.custom_minimum_size = Vector2(150, 0)
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		vl.add_theme_font_size_override("font_size", 28)
+		h.add_child(vl)
+		v.add_child(h)
+		slash_sliders[key] = sl2
+		slash_values[key] = vl
+	slash_panel.visible = false
+	sync_slash()
+
+
+func set_slash_open(on: bool) -> void:
+	slash_panel.visible = on
+	slash_toggle.text = "CLOSE" if on else "SLASH"
+	if on and panel.visible:
+		set_open(false)
+	sync_slash()
+
+
+func set_mode(m: int) -> void:
+	slasher.set_mode(m)
+	if stick != null:
+		stick.set_enabled(m == 0)
+	sync_slash()
+
+
+func spawn_walker() -> void:
+	if spawner != null and slasher != null and slasher.player != null:
+		spawner.spawn_walker(slasher.player.global_position)
+
+
+func _on_slash_slider(key: String, val: float) -> void:
+	slasher.settings.set(key, val)
+	sync_slash()
+
+
+func sync_slash() -> void:
+	if slasher == null:
+		return
+	var st := slasher.settings
+	for row in SlashSettings.SLIDERS:
+		var key: String = row[0]
+		var val: float = st.get(key)
+		(slash_sliders[key] as FSlider).set_value_silent(val)
+		var fmt: String = row[5]
+		(slash_values[key] as Label).text = fmt % (roundi(val) if fmt.contains("%d") else val)
+	for m in mode_buttons:
+		(mode_buttons[m] as Button).button_pressed = (m == st.mode)
+	slash_last_copy = st.copy_text()
+	slash_copy_box.text = slash_last_copy
+
+
+func _on_slash_copy() -> void:
+	slash_last_copy = slasher.settings.copy_text()
+	slash_copy_box.text = slash_last_copy
+	_to_clipboard(slash_last_copy)
+	slash_copy_box.select_all()
 
 
 func _on_slider(key: String, val: float) -> void:

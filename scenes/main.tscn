@@ -1,10 +1,14 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1_m"]
 [ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
 [ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_p"]
 [ext_resource type="Script" path="res://scripts/camera/cam_rig.gd" id="4_c"]
 [ext_resource type="Resource" path="res://settings/camera.tres" id="5_s"]
+[ext_resource type="Script" path="res://scripts/enemies/dummy_spawner.gd" id="6_d"]
+[ext_resource type="Resource" path="res://settings/dummy.tres" id="7_ds"]
+[ext_resource type="Script" path="res://scripts/combat/slasher.gd" id="8_sl"]
+[ext_resource type="Resource" path="res://settings/slash.tres" id="9_ss"]
 
 [node name="Main" type="Node3D"]
 script = ExtResource("1_m")
@@ -16,3 +20,14 @@ script = ExtResource("1_m")
 [node name="CamRig" type="Node3D" parent="."]
 script = ExtResource("4_c")
 settings = ExtResource("5_s")
+
+[node name="Dummies" type="Node3D" parent="."]
+script = ExtResource("6_d")
+settings = ExtResource("7_ds")
+
+[node name="Slash" type="Node3D" parent="."]
+script = ExtResource("8_sl")
+tuning = ExtResource("9_ss")
+player_path = NodePath("../Player")
+rig_path = NodePath("../CamRig")
+spawner_path = NodePath("../Dummies")

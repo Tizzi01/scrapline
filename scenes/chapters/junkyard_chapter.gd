@@ -29,9 +29,12 @@ func theme_res() -> JunkTheme:
 	return palette if palette != null else JunkTheme.get_default()
 
 
-## Builds the chapter over several frames. progress(0..1) is called after each step.
-func build(progress: Callable = Callable()) -> void:
+## Builds the chapter over several frames. progress(0..1) is called after each real step, and
+## step(name) when a new kind of work starts (the loading screen shows it).
+func build(progress: Callable = Callable(), step: Callable = Callable()) -> void:
 	var th := theme_res()
+	if step.is_valid():
+		step.call("LIGHTING THE YARD")
 	Looks.reset_from_theme()
 	_lighting(th)
 	_walls()
@@ -46,6 +49,8 @@ func build(progress: Callable = Callable()) -> void:
 			c.owner = null
 			layout_root.remove_child(c)
 		add_child(layout_root)
+	if step.is_valid():
+		step.call("LAYING THE GROUND")
 	var t0 := Time.get_ticks_msec()
 	var stains := _stains(props)
 	_ground(th, stains)
@@ -53,6 +58,8 @@ func build(progress: Callable = Callable()) -> void:
 	_report(progress, 0.25)
 	await get_tree().process_frame
 	# add props in time slices (~40 ms of work per frame) so the bar moves but frames are few
+	if step.is_valid():
+		step.call("PILING THE JUNK")
 	t0 = Time.get_ticks_msec()
 	var slice := Time.get_ticks_msec()
 	for i in props.size():
@@ -162,14 +169,11 @@ func _ground(th: JunkTheme, stains: Array) -> void:
 	var hz := arena_size.y * 0.5 + ground_margin
 	var nx := int(hx * 2.0 / ground_cell)
 	var nz := int(hz * 2.0 / ground_cell)
+	# one slow light / dark sweep only: the crisp patches and the gravel are painted by the ground
+	# shader (art/shaders/ground.gdshaderinc), so there is no per-vertex grain or blurry blotches
 	var n1 := FastNoiseLite.new()
 	n1.seed = 11
-	n1.frequency = 0.07
-	var n2 := FastNoiseLite.new()
-	n2.seed = 23
-	n2.frequency = 0.11
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 5
+	n1.frequency = 1.0 / maxf(5.0, th.ground_variation_scale)
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
@@ -179,30 +183,27 @@ func _ground(th: JunkTheme, stains: Array) -> void:
 		for i in nx + 1:
 			var x := -hx + i * ground_cell
 			var z := -hz + j * ground_cell
-			var c := th.ground_a.lerp(th.ground_b, n1.get_noise_2d(x, z) * 0.5 + 0.5)
-			var d := smoothstep(0.22, 0.34, n2.get_noise_2d(x, z))
-			c = c.lerp(th.dirt, d * 0.75)
+			var c := th.ground_a.lerp(th.ground_b, smoothstep(-0.45, 0.45, n1.get_noise_2d(x, z)))
 			if absf(x) < ax + 3.0 and absf(z) < az + 4.0:
 				# tyre tracks
 				var td := _track_dist(Vector2(x, z))
 				if td < 0.35:
-					c = c.lerp(th.dirt_dark, (1.0 - td / 0.35) * 0.55)
-				# stains under props (things that sat here a long time)
+					c = c.lerp(th.dirt_dark, (1.0 - td / 0.35) * 0.45)
+				# stains under props (things that sat here a long time): a firm core, short falloff
 				for s in stains:
 					var sv: Vector3 = s
-					var rr := sv.z * 1.35
+					var rr := sv.z * 1.3
 					if absf(x - sv.x) > rr or absf(z - sv.y) > rr:
 						continue
 					var dd := Vector2(x - sv.x, z - sv.y).length()
 					if dd < rr:
-						c = c.lerp(th.dirt_dark, (1.0 - dd / rr) * 0.45)
+						c = c.lerp(th.dirt_dark, smoothstep(rr, rr * 0.6, dd) * 0.42)
 			# outside the fence: darker frame
 			var ox := maxf(absf(x) - ax, 0.0)
 			var oz := maxf(absf(z) - az, 0.0)
 			var od := Vector2(ox, oz).length()
 			c = c.lerp(th.outside, smoothstep(0.0, 3.5, od) * 0.85)
-			var f := 1.0 + rng.randf_range(-0.035, 0.035)
-			cols.append(Color(c.r * f, c.g * f, c.b * f))
+			cols.append(Color(c.r, c.g, c.b))
 			verts.append(Vector3(x, 0, z))
 			norms.append(Vector3.UP)
 	var idx := PackedInt32Array()

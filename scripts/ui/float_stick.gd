@@ -1,33 +1,68 @@
 class_name FloatStick
 extends Control
-## Floating joystick on the LEFT half (research/game5/mobile-feel-research.md section 1):
-## the base appears under the thumb, 60 dp radius, scaled radial dead zone 0.12, full speed at 75%
-## of the radius, the base follows the thumb past the rim, a faint ghost ring shows where to start.
+## The joystick (owner spec, step 2): the base is FIXED in the bottom-left corner, inside the safe
+## area. It never floats or follows the thumb; only the knob moves, and it stays inside the base.
+## A touch near the base (grab_mult radii) takes the stick. Scaled radial dead zone, full speed at
+## full_at of the radius. All sizes in settings/stick.tres (StickSettings).
 ## On PC the mouse acts as a finger (emulate_touch_from_mouse), and WASD / arrows also work.
+## (The class keeps its old name so scenes and tests stay valid.)
 
-@export var radius_dp := 60.0
-@export var knob_dp := 24.0
-@export var dead_zone := 0.12
-@export var full_at := 0.75
+@export var settings: StickSettings
 
 var blockers: Array[Control] = []   ## touches starting on these are ignored (debug panel, buttons)
+var enabled := true                 ## ONE FINGER mode turns the stick off (and hides it)
 var output := Vector2.ZERO
 var touch_id := -1
-var base := Vector2.ZERO
+var base := Vector2.ZERO            ## fixed centre of the base (layout px)
 var knob := Vector2.ZERO
 
 
 func _ready() -> void:
+	if settings == null:
+		settings = load("res://settings/stick.tres") as StickSettings
+	if settings == null:
+		settings = StickSettings.new()
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	resized.connect(_place)
+	_place()
 
 
 func radius_px() -> float:
-	return radius_dp * UIStyle.DP
+	return settings.radius_dp * UIStyle.DP
+
+
+## The fixed base centre: bottom-left corner + safe area + offset.
+func base_center() -> Vector2:
+	var vp := size if size.x > 1.0 else get_viewport_rect().size
+	var inset := UIStyle.bottom_left_inset(vp)
+	var r := radius_px()
+	return Vector2(inset.x + settings.offset_dp.x * UIStyle.DP + r, vp.y - inset.y - settings.offset_dp.y * UIStyle.DP - r)
+
+
+func _place() -> void:
+	base = base_center()
+	if touch_id == -1:
+		knob = base
+	queue_redraw()
+
+
+func set_enabled(on: bool) -> void:
+	enabled = on
+	if not on:
+		release()
+	visible = on
 
 
 func active() -> bool:
 	return touch_id != -1
+
+
+## True if a press at p would take the stick (the slash input asks before it takes a finger).
+func would_grab(p: Vector2) -> bool:
+	if not enabled or not is_visible_in_tree() or _blocked(p):
+		return false
+	return p.distance_to(base) <= radius_px() * settings.grab_mult
 
 
 func _input(e: InputEvent) -> void:
@@ -38,11 +73,11 @@ func handle_event(e: InputEvent) -> bool:
 	if e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
 		if t.pressed and touch_id == -1:
-			if t.position.x > size.x * 0.5 or _blocked(t.position):
+			base = base_center()
+			if not would_grab(t.position):
 				return false
 			touch_id = t.index
-			base = t.position
-			knob = base
+			knob = t.position
 			_update()
 			return true
 		if not t.pressed and t.index == touch_id:
@@ -52,10 +87,6 @@ func handle_event(e: InputEvent) -> bool:
 		var d := e as InputEventScreenDrag
 		if d.index != touch_id:
 			return false
-		var off := d.position - base
-		var r := radius_px()
-		if off.length() > r:
-			base = d.position - off.normalized() * r
 		knob = d.position
 		_update()
 		return true
@@ -65,6 +96,7 @@ func handle_event(e: InputEvent) -> bool:
 func release() -> void:
 	touch_id = -1
 	output = Vector2.ZERO
+	knob = base
 	queue_redraw()
 
 
@@ -81,25 +113,24 @@ func _blocked(p: Vector2) -> bool:
 
 
 func _update() -> void:
-	var d := (knob - base) / radius_px()
+	var r := radius_px()
+	var d := (knob - base) / r
 	var m := d.length()
-	if m <= dead_zone:
+	if m <= settings.dead_zone:
 		output = Vector2.ZERO
 	else:
-		output = d / m * clampf((m - dead_zone) / (full_at - dead_zone), 0.0, 1.0)
+		output = d / m * clampf((m - settings.dead_zone) / (settings.full_at - settings.dead_zone), 0.0, 1.0)
 	queue_redraw()
 
 
 func _draw() -> void:
-	var r := radius_px()
-	var kr := knob_dp * UIStyle.DP
-	var ink := Color(1, 1, 1)
-	if touch_id == -1:
-		var idle := Vector2(r + 40.0 * UIStyle.DP, size.y - r - 70.0 * UIStyle.DP)
-		draw_arc(idle, r, 0.0, TAU, 48, Color(ink, 0.16), 4.0, true)
-		draw_circle(idle, kr, Color(ink, 0.10))
+	if not enabled:
 		return
-	draw_circle(base, r, Color(0, 0, 0, 0.12))
-	draw_arc(base, r, 0.0, TAU, 48, Color(ink, 0.30), 4.0, true)
-	var k := base + (knob - base).limit_length(r)
-	draw_circle(k, kr, Color(ink, 0.45))
+	var r := radius_px()
+	var kr := settings.knob_dp * UIStyle.DP
+	var ink := Color(1, 1, 1)
+	var on := touch_id != -1
+	draw_circle(base, r, Color(0, 0, 0, 0.16 if on else 0.08))
+	draw_arc(base, r, 0.0, TAU, 56, Color(ink, 0.34 if on else 0.18), 4.0, true)
+	var k := base + (knob - base).limit_length(r - kr * 0.5)
+	draw_circle(k, kr, Color(ink, 0.5 if on else 0.16))

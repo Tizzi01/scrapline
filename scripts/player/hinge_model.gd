@@ -28,6 +28,28 @@ var _target := 0.0
 var _amount := 0.0
 var _outline_state := -1
 
+# ---- procedural swing (SwingPose reads these; Slasher feeds set_swing every frame)
+const BODY_OFF := 0.6        ## the body faces this far (rad) to the left of the blade: a right-hand slash
+var swing_pose: SwingPose
+var swing_active := false
+var swing_w := 0.0           ## 0 = pure animation .. 1 = full swing pose
+var swing_body_yaw := 0.0    ## world yaw the whole body (ModelPivot) turns to
+var chest_yaw := 0.0
+var arm_yaw := 0.0
+var head_yaw := 0.0
+var cloth := 0.0
+var lean := 0.0
+var twist_k := 1.0
+var _blade := 0.0
+var _omega := 0.0
+var _tune: SlashSettings
+var _body_v := 0.0
+var _lead := 0.0
+var _lead_v := 0.0
+var _arm_v := 0.0
+var _cloth_v := 0.0
+var sword_axis := Vector3.FORWARD   ## the sword's direction in WeaponSocket.R space (measured from the mesh)
+
 
 func _ready() -> void:
 	rig = model.instantiate() as Node3D
@@ -44,6 +66,100 @@ func _ready() -> void:
 			anim.get_animation(clip).loop_mode = Animation.LOOP_LINEAR
 	_make_tree()
 	_sync_outline(true)
+	_make_swing()
+
+
+func _make_swing() -> void:
+	var sks := rig.find_children("*", "Skeleton3D", true, false)
+	if sks.is_empty():
+		return
+	var sk := sks[0] as Skeleton3D
+	sword_axis = _measure_sword(sk)
+	swing_pose = SwingPose.new()
+	swing_pose.name = "SwingPose"
+	swing_pose.hinge = self
+	sk.add_child(swing_pose)
+	swing_pose.setup(sk, sword_axis)
+
+
+## The sword's long axis in WeaponSocket.R space: from the socket to the farthest sword vertex.
+func _measure_sword(sk: Skeleton3D) -> Vector3:
+	var sock := sk.find_bone("WeaponSocket.R")
+	if sock < 0:
+		return Vector3.FORWARD
+	var rest := sk.get_bone_global_rest(sock)
+	for mi in rig.find_children("*", "MeshInstance3D", true, false):
+		if String(mi.name) != "Sword":
+			continue
+		var best := rest.origin
+		var bd := -1.0
+		var m := (mi as MeshInstance3D).mesh
+		for si in m.get_surface_count():
+			for v in (m.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
+				var d := v.distance_squared_to(rest.origin)
+				if d > bd:
+					bd = d
+					best = v
+		if bd > 0.0:
+			return (rest.basis.inverse() * (best - rest.origin)).normalized()
+	return Vector3.FORWARD
+
+
+## Slasher calls this every frame. blade_yaw = world yaw of the blade (Player.facing convention),
+## omega = how fast it turns (rad / s, signed). active = a stroke is on.
+func set_swing(active: bool, blade_yaw: float, omega: float, tune: SlashSettings) -> void:
+	if active and not swing_active and swing_w < 0.05:
+		# start from the current look, so the body visibly winds into the swing
+		var cur := global_transform.basis.z
+		swing_body_yaw = atan2(cur.x, cur.z)
+		chest_yaw = swing_body_yaw
+		arm_yaw = swing_body_yaw - BODY_OFF
+		head_yaw = swing_body_yaw
+		_body_v = 0.0
+		_arm_v = 0.0
+	swing_active = active
+	_blade = blade_yaw
+	_omega = omega
+	_tune = tune
+
+
+func _spring(x: float, v: float, target: float, k: float, z: float, dt: float) -> Vector2:
+	var e := wrapf(target - x, -PI, PI)
+	v += (k * k * e - 2.0 * z * k * v) * dt
+	return Vector2(x + v * dt, v)
+
+
+func _swing_step(delta: float) -> void:
+	var tune := _tune if _tune != null else SlashSettings.new()
+	var want := 1.0 if swing_active else 0.0
+	var rate := 18.0 if swing_active else 4.0
+	swing_w = move_toward(swing_w, want, delta * rate)
+	if swing_w <= 0.0:
+		return
+	twist_k = tune.body_twist
+	var k := tune.body_speed
+	var z := tune.settle
+	var dt := minf(delta, 1.0 / 30.0)
+	# chest lead: ahead of the blade in the direction it is moving
+	var lead_t := clampf(_omega * 0.06, -0.7, 0.7) * tune.body_twist if swing_active else 0.0
+	var l := _spring(_lead, _lead_v, lead_t, k * 1.4, z, dt)
+	_lead = l.x
+	_lead_v = l.y
+	# body (whole HINGE) follows the blade, a bit slower, overshoots and settles
+	var b := _spring(swing_body_yaw, _body_v, _blade + BODY_OFF, k, z, dt)
+	swing_body_yaw = wrapf(b.x, -PI, PI)
+	_body_v = b.y
+	chest_yaw = _blade + BODY_OFF + _lead
+	# the sword arm trails the blade a touch and whips past it when the blade stops
+	var a := _spring(arm_yaw, _arm_v, _blade, k * 2.2, z * 0.8, dt)
+	arm_yaw = wrapf(a.x, -PI, PI)
+	_arm_v = a.y
+	head_yaw = _blade + _lead * 0.6
+	# cloth lags behind the turn
+	var c := _spring(cloth, _cloth_v, clampf(-_body_v * 0.09, -0.9, 0.9) * tune.cloth_lag, 11.0, 0.25, dt)
+	cloth = c.x
+	_cloth_v = c.y
+	lean = clampf(absf(_omega) * 0.05, 0.0, 1.0)
 
 
 func _make_materials() -> void:
@@ -161,6 +277,7 @@ func _process(delta: float) -> void:
 		_amount = _target
 	_apply_blend()
 	_sync_outline(false)
+	_swing_step(delta)
 
 
 ## Outline width in screen pixels from the theme / slider world width, for the current camera.

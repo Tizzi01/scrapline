@@ -1,0 +1,11 @@
+[gd_resource type="Resource" script_class="DummySettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/enemies/dummy_settings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+spawn = Vector3(-1.2, 0, 0.6)
+respawn_delay = 1.5
+walk_speed = 1.0
+hit_scale = 1.2
+size = 1.0

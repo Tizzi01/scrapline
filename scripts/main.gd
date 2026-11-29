@@ -6,15 +6,24 @@ extends Node3D
 @onready var chapter: JunkyardChapter = $Junkyard
 @onready var player: Player = $Player
 @onready var rig: CamRig = $CamRig
+@onready var spawner: DummySpawner = $Dummies
+@onready var slasher: Slasher = $Slash
 
 var loading: LoadingScreen
 var stick: FloatStick
 var panel: DebugPanel
 var vignette: TextureRect
+var slash_input: SlashInput
+var load_log: Array = []   ## [step, progress] pairs as they really happened (tests)
+var boot_done := false     ## true once the loading screen starts to fade (everything built and warmed)
 
 
 
 
+## Loading is HONEST: the bar only moves when a real step is done.
+##   0.00 - 0.68  the chapter: lighting, ground, then the props in time slices
+##   0.68 - 0.74  the dummy (built and placed) and the UI
+##   0.74 - 1.00  shader warm-up: each material drawn once, a few per frame (ShaderWarm)
 func _ready() -> void:
 	loading = LoadingScreen.new()
 	add_child(loading)
@@ -23,17 +32,35 @@ func _ready() -> void:
 	rig.target = player
 	rig.snap()
 	await get_tree().process_frame
-	await chapter.build(loading.set_progress)
+	await chapter.build(func(v: float) -> void: _progress(v * 0.68), _step)
+	_step("WAKING THE DUMMY")
+	spawner.start()
 	_build_ui()
 	player.stick = stick
+	_progress(0.74)
+	await get_tree().process_frame
+	_step("WARMING SHADERS")
+	await ShaderWarm.run(self, rig.cam, _progress, 0.74, 1.0)
 	player.process_mode = Node.PROCESS_MODE_INHERIT
-	# a couple of frames behind the loading screen so shaders compile before it fades
-	for i in 3:
-		await get_tree().process_frame
 	if _query().contains("outline=0"):
 		panel.set_outline(false)
+	if _query().contains("mode=b"):
+		panel.set_mode(1)
 	print("JUNKYARD READY props=%d" % chapter.layout_root.get_child_count())
+	boot_done = true
 	await loading.finish()
+	if _query().contains("demo=slash"):
+		_demo_slash()
+
+
+func _progress(v: float) -> void:
+	loading.set_progress(v)
+	load_log.append(["p", v])
+
+
+func _step(name: String) -> void:
+	loading.set_step(name)
+	load_log.append(["s", name])
 
 
 func _build_ui() -> void:
@@ -89,11 +116,21 @@ func _build_ui() -> void:
 	panel.sun = chapter.sun
 	panel.setup(rig)
 	panel.on_look_changed = chapter.apply_theme
+	slash_input = SlashInput.new()
+	slash_input.name = "SlashInput"
+	hud.add_child(slash_input)
+	hud.move_child(slash_input, 0)
+	slash_input.slasher = slasher
+	slash_input.stick = stick
+	panel.setup_slash(slasher, spawner, stick)
 	stick.blockers = panel.blockers()
+	slash_input.blockers = panel.blockers()
+	stick.set_enabled(not slasher.mode_b())
 
 
 ## Web debug: index.html?at=x,z starts the player at that spot, ?outline=0 starts with OUTLINE OFF,
-## ?stats=1 prints draw calls and triangles to the browser console.
+## ?stats=1 prints draw calls and triangles to the browser console, ?mode=b starts in ONE FINGER,
+## ?demo=slash plays a scripted swing through the dummy and freezes mid-slash (for screenshots).
 func _query() -> String:
 	if OS.has_feature("web"):
 		var q = JavaScriptBridge.eval("location.search", true)
@@ -124,3 +161,28 @@ func _process(delta: float) -> void:
 		if _stats_on == 1 and _stats_t > 2.0:
 			_stats_t = 0.0
 			print("STATS draw_calls=%d triangles=%d fps=%d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second()])
+
+
+## ?demo=slash: a scripted stroke through the dummy's arm and body, frozen mid-slash (screenshots).
+func _demo_slash() -> void:
+	var d := spawner.dummy
+	if d == null:
+		return
+	player.teleport(d.global_position + Vector3(0.4, 0, 2.2))
+	rig.snap()
+	for i in 20:
+		await get_tree().physics_frame
+	var cam := rig.cam
+	var a := cam.unproject_position(d.global_position + Vector3(2.4, 0, 0.6))
+	var b := cam.unproject_position(d.global_position + Vector3(-2.4, 0, -0.4))
+	slasher.press(a)
+	var n := 14
+	for i in n + 1:
+		slasher.drag(a.lerp(b, float(i) / n))
+		await get_tree().physics_frame
+		if i == 9:
+			break
+	# freeze the frame (the trail, goo and flying parts hold still for the screenshot)
+	await get_tree().create_timer(0.03, true, false, true).timeout
+	slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
+	Engine.time_scale = 0.0

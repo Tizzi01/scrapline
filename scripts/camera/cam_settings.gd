@@ -2,9 +2,9 @@ class_name CamSettings
 extends Resource
 ## Camera values (live copy: res://settings/camera.tres). The debug panel changes them at runtime.
 
-@export_range(45.0, 90.0) var pitch := 70.0          ## degrees down from horizontal (90 = straight down)
-@export_range(8.0, 45.0) var distance := 22.0        ## metres from the player along the view line
-@export_range(15.0, 75.0) var fov := 38.0            ## vertical field of view, degrees
+@export_range(45.0, 90.0) var pitch := 55.0          ## degrees down from horizontal (90 = straight down). Default = ARCHERO 55
+@export_range(8.0, 45.0) var distance := 19.0        ## metres from the player along the view line
+@export_range(15.0, 75.0) var fov := 42.0            ## vertical field of view, degrees
 @export_range(0.0, 0.6) var smoothing := 0.12        ## follow lag in seconds (0 = locked to the player)
 @export var aim_height := 0.8                        ## the point on the player the camera looks at
 ## preset name -> Vector4(pitch, distance, fov, smoothing)

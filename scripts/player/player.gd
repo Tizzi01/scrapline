@@ -15,6 +15,9 @@ var use_override := false                  ## tests / bots can drive the player
 var override_input := Vector2.ZERO
 var move_input := Vector2.ZERO             ## the input used this tick (x right, y down the screen)
 var facing := 0.0                          ## yaw in radians (0 = facing up the screen, -Z)
+var dash_to := Vector3.INF                 ## ONE FINGER dash: Slasher sets the next point on the line
+const MASK_NORMAL := 1 | 4                 ## props + walls, and enemies (layer 3) block the player
+const MASK_DASH := 1                       ## a dash goes through enemies (it cuts them)
 
 @onready var pivot: PlayerVisual = $ModelPivot
 
@@ -24,6 +27,7 @@ func _ready() -> void:
 	if tuning == null:
 		tuning = MoveTuning.new()
 	motion_mode = CharacterBody3D.MOTION_MODE_FLOATING
+	collision_mask = MASK_NORMAL
 	wall_min_slide_angle = deg_to_rad(5.0)
 	ground_y = position.y
 	if stick == null and not stick_path.is_empty():
@@ -56,6 +60,9 @@ func read_input() -> Vector2:
 
 
 func _physics_process(delta: float) -> void:
+	if dash_to != Vector3.INF:
+		_dash(delta)
+		return
 	move_input = read_input()
 	var target := Vector3(move_input.x, 0.0, move_input.y) * tuning.speed
 	var flat := Vector3(velocity.x, 0.0, velocity.z)
@@ -77,6 +84,21 @@ func _physics_process(delta: float) -> void:
 	if move_input.length() > 0.1:
 		var want := atan2(-move_input.x, -move_input.y)
 		facing = lerp_angle(facing, want, 1.0 - exp(-tuning.turn_rate * delta))
+
+
+## ONE FINGER: go straight to the next point on the drawn line (props still block, slide along).
+func _dash(delta: float) -> void:
+	move_input = Vector2.ZERO
+	var to := dash_to - position
+	to.y = 0.0
+	velocity = to / maxf(delta, 1e-4)
+	move_and_slide()
+	if absf(position.y - ground_y) > 0.0001:
+		position.y = ground_y
+	# keep a normal running speed for the run animation (and no slide when the dash ends)
+	velocity = to.normalized() * tuning.speed if to.length() > 0.01 else Vector3.ZERO
+	if to.length() > 0.05:
+		facing = atan2(-to.x, -to.z)
 
 
 func _push_props() -> void:

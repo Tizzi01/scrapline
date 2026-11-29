@@ -72,6 +72,21 @@ static func gui_theme() -> Theme:
 	return t
 
 
+## Left and bottom safe-area insets (rounded corners, gesture bar) in layout pixels.
+static func bottom_left_inset(vp: Vector2) -> Vector2:
+	var out := Vector2.ZERO
+	var win := DisplayServer.window_get_size()
+	if win.x > 0 and DisplayServer.get_name() != "headless":
+		var safe := DisplayServer.get_display_safe_area()
+		var scr := DisplayServer.screen_get_size()
+		var k := vp.x / float(win.x)
+		out.x = maxf(0.0, safe.position.x) * k
+		out.y = maxf(0.0, float(scr.y - safe.end.y)) * k if OS.has_feature("mobile") else 0.0
+	if OS.has_feature("mobile"):
+		out.y = maxf(out.y, 16.0 * DP)
+	return out
+
+
 ## Top inset (status bar / camera hole) in layout pixels.
 static func top_inset(vp: Vector2) -> float:
 	var top := 0.0
