@@ -195,7 +195,7 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	# ---- natural feet (the animation, before the body moves)
 	var nat_pre: Array[Vector3] = [_wp(sk, B, "Foot.L"), _wp(sk, B, "Foot.R")]
 	# ---- 1. ROOT: offset, drop, hop, yaw
-	var ro := _vspring(root_off, _root_off_v, root_target, om * 0.9, z, dt)
+	var ro := _vspring(root_off, _root_off_v, root_target, om * 1.5, maxf(z, 0.6), dt)
 	root_off = ro[0]
 	_root_off_v = ro[1]
 	var dr := _spring(drop, _drop_v, (drop_target + STANCE_DROP) if swinging else 0.0, om, 0.8, dt)
@@ -408,8 +408,11 @@ func _legs(sk: Skeleton3D, B: Transform3D, Bo: Basis, nat_pre: Array[Vector3], f
 				f["slide0"] = to
 			f["plant"] = plant
 		else:
-			var need := plant.distance_to(nflat) > STEP_DIST or Vector3(plant.x, y, plant.z).distance_to(hip) > (l1 + l2) * 0.995
-			if need and pin > 0.5 and (not other_stepping[i] or plant.distance_to(nflat) > STEP_DIST * 2.0):
+			var stretched := Vector3(plant.x, y, plant.z).distance_to(hip) > (l1 + l2) * 0.97
+			var need := plant.distance_to(nflat) > STEP_DIST
+			# a leg about to be over-stretched steps at once (even with the other foot in the air),
+			# so the planted foot is never dragged
+			if pin > 0.5 and (stretched or (need and (not other_stepping[i] or plant.distance_to(nflat) > STEP_DIST * 2.0))):
 				f["from"] = plant
 				f["t"] = 0.0
 				other_stepping[1 - i] = true

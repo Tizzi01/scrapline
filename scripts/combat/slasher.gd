@@ -319,17 +319,39 @@ func root_offset_for(rel: Vector3) -> Vector3:
 	return off
 
 
-## The strongest body offset needed along the line between s0 and s1 (m): the body anticipates a
-## close or far part of the line before the tip gets there.
-func _window_offset(s0: float, s1: float) -> Vector3:
+## The body offset for the part of the line between s0 and s1 (m), so the body anticipates a close
+## or far part before the tip gets there. strongest = false: the one that needs the most movement
+## (the wind-up steps first); mean = true: the average, so a zigzag between close and far points
+## keeps both in reach instead of lunging past the close ones.
+func _window_offset(s0: float, s1: float, mean := false) -> Vector3:
+	s0 = maxf(s0, 0.0)
 	var best := root_offset_for(stroke.at(s0))
+	var sum := best
+	var n := 1
 	var s := s0 + 0.15
 	while s < s1 and s < stroke.length + 0.15:
 		var o := root_offset_for(stroke.at(s))
+		sum += o
+		n += 1
 		if o.length() > best.length():
 			best = o
 		s += 0.15
-	return best
+	return sum / n if mean else best
+
+
+## Nudge a body offset so the line point `rel` (a little ahead of the tip) is within comfortable
+## reach of it: step toward a point that is too far, away from one that is too close.
+func _fit_offset(off: Vector3, rel: Vector3) -> Vector3:
+	var k := blade_len() / 1.09
+	var v := Vector3(rel.x - off.x, 0.0, rel.z - off.z)
+	var d := v.length()
+	if d < 1e-3:
+		return off
+	if d > reach_far * k:
+		off += v / d * (d - reach_far * k)
+	elif d < reach_near * k:
+		off -= v / d * (reach_near * k - d)
+	return off.limit_length(maxf(settings.lunge, settings.step_back))
 
 
 func _ease(u: float) -> float:
@@ -440,7 +462,8 @@ func _step_path(dt: float) -> void:
 				swing_s = stroke.length * _ease(u)
 				rel = stroke.at(swing_s)
 				tan = stroke.tangent(swing_s)
-				off = _window_offset(swing_s, swing_s + settings.swing_speed * maxf(settings.follow_lag * 2.0, 0.08))
+				off = _window_offset(swing_s - 0.3, swing_s + settings.swing_speed * maxf(settings.follow_lag * 1.5, 0.06), true)
+				off = _fit_offset(off, stroke.at(swing_s + settings.swing_speed * settings.follow_lag * 0.7))
 				if _hop:
 					hop_y = settings.hop_height * sin(PI * clampf((u - 0.2) / 0.6, 0.0, 1.0))
 				line.set_cut(swing_s)

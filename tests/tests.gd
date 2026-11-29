@@ -930,6 +930,8 @@ func _test_tip_trace() -> void:
 				worst = maxf(worst, sp.tip_error)
 				var h := player.global_position
 				worst_line = maxf(worst_line, stroke.distance_to(Vector3(sp.last_tip.x - h.x, 0, sp.last_tip.z - h.z)))
+				if OS.has_environment("TIPDBG"):
+					print("DBG %s s=%.2f rel=%s err=%.3f off=%s tgt_y=%.2f tip_y=%.2f" % [name, sl.swing_s, sl.tip_rel, sp.tip_error, sp.root_off, sp.tip_target.y, sp.last_tip.y])
 			var off := sp.root_off * sp.w
 			back = minf(back, off.dot(cdir))
 			var tip_dir := Vector3(sl.tip_rel.x, 0, sl.tip_rel.z).normalized()
