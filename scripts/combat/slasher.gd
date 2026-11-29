@@ -1,31 +1,38 @@
 class_name Slasher
 extends Node3D
-## THE SLASH. The finger IS the blade: the swing follows the drawn stroke live, every physics frame.
-## While the finger moves, never only on lift. Two control modes (settings.mode, debug panel):
+## THE SLASH. Two control modes (settings.mode, debug panel) and, in mode A, two draw styles:
 ##
 ## MODE A, STICK and DRAW: the fixed stick moves Hinge; a stroke anywhere else (the right thumb, the.
-## Mouse on PC) drives the blade around him inside the dotted SWING RANGE ring. The stroke is.
-## Copied 1:1 (same size as on screen) and anchored behind the blade's start, so a straight flick.
-## Becomes an arc in front of him. The blade turns toward the finger at up to swing_speed.
+## Mouse on PC) is a line drawn on the ground around him. The dotted ring is the AREA he can cut.
+## Without walking: any line inside it works (near, far, zigzag, curve, straight). A stroke that.
+## Starts outside the ring does nothing; the part of a line outside it is pulled onto its edge.
+## DRAW THEN RELEASE (default, like the reference): a dashed preview appears where you draw; when.
+## The finger LIFTS, Hinge swings and the blade TIP runs along exactly that line (eased, at.
+## Swing_speed), the whole body solving for it (SwingPose). Nothing swings before the lift.
+## LIVE: the blade tip follows the finger in real time while it moves.
 ## MODE B, ONE FINGER: no stick. A stroke anywhere draws a dash line from Hinge (1:1, relative);.
 ## Time slows while the finger is down and Hinge dashes along the line live, cutting what it passes.
 ##
-## Both: a stroke may be at most stroke_turns x the ring's circumference long (270 degrees), shown as.
-## A cobalt arc filling up along the ring. After each swing there is a short RECOVERY scaled by the.
-## Stroke length (the ring dims and refills). Every value is in settings/slash.tres.
+## INK: one stroke may be at most stroke_turns x the ring's circumference long (0.75 = "270.
+## Degrees") and may wind at most the same 270 degrees around Hinge (no spiral spins). The ink is.
+## Full again for the next stroke. After each swing there is a short RECOVERY scaled by the length.
+## Every value is in settings/slash.tres.
 
 signal cut(dummy: CyborgDummy, result: String)
 signal swing_started
 signal swing_ended(length: float)
 
-enum { IDLE, ARMED, SWING, DASH, RECOVER }
+enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER }
+enum { WIND, PATH, OVER }
 
 @export var tuning: SlashSettings   ## Res://settings/slash.tres (a runtime copy is edited by the panel).
 @export var player_path: NodePath
 @export var rig_path: NodePath
 @export var spawner_path: NodePath
-@export var blade_height := 0.95    ## The cut and the trail happen at this height (m).
-@export var hilt := 0.45            ## The trail starts this far from HINGE's centre (m).
+@export var blade_height := 0.95    ## ONE FINGER: the dash blade's height (m).
+@export var hilt := 0.45            ## Fallback blade start from HINGE's centre (m) when no pose is known.
+@export var reach_near := 1.05      ## A tip closer than this to Hinge makes him step back (m, for a 1.09 m blade).
+@export var reach_far := 1.4        ## A tip farther than this makes him lunge (m, for a 1.09 m blade).
 
 var settings: SlashSettings
 var player: Player
@@ -35,29 +42,47 @@ var juice: Juice
 var goo: GooFx
 var trail: SlashTrail
 var ring: SwingRing
+var line: StrokeLine
 var path_line: MeshInstance3D
-var path_im := ArrayMesh.new()   ## The ONE FINGER line (rebuilt while drawing).
+var path_im := ArrayMesh.new()   ## The ONE FINGER line (rebuilt only when it grows or the dash moves on).
+var stroke := SwingStroke.new()
 
 var state := IDLE
-var blade := 0.0            ## Blade yaw (world, Player.facing convention).
-var reach := 1.5            ## Blade tip distance from Hinge (m).
-var omega := 0.0            ## Blade turn speed (rad / s).
+var phase := WIND
+var live := false           ## This swing follows the finger (LIVE style).
+var blade := 0.0            ## Blade yaw (world, Player.facing convention): Hinge to tip.
+var omega := 0.0
 var stroke_len := 0.0       ## Metres used in this stroke.
 var recover_left := 0.0
 var recover_total := 0.0
 var cuts := 0
 var kills := 0
 var swings := 0
-var tip := Vector3.ZERO
+var last_impact := 1.0      ## Impact strength of the last cut (1 = at impact_ref_speed).
+var last_hit_speed := 0.0   ## Blade tip speed at the last cut (m / s).
+var tip := Vector3.ZERO     ## The tip TARGET this frame (world), on the drawn line during PATH.
+var tip_rel := Vector3.ZERO ## ... as an offset from Hinge.
+var tip_tan := Vector3.ZERO
+var root_off := Vector3.ZERO
+var swing_s := 0.0          ## Metres of the line the tip has covered.
+var _t := 0.0               ## Time in the current phase.
+var _wind_time := 0.1
+var _path_time := 0.3
+var _over_d := 0.1
+var _wind_from := Vector3.ZERO
+var _wind_h := 0.8
+var _back := Vector3.BACK   ## The step-back direction for this stroke.
+var _hop := false
 var _tip_prev := Vector3.ZERO
 var _hilt_prev := Vector3.ZERO
+var _have_prev := false
 var _start_screen := Vector2.ZERO
 var _start_world := Vector3.ZERO
 var _now_world := Vector3.ZERO
-var _anchor := Vector3.ZERO     ## Mode A: cursor offset from Hinge at the stroke start.
-var _meter_start := 0.0
-var _meter_dir := 0.0
 var _finger_down := false
+var _live_tip := Vector3.ZERO
+var _meter_start := 0.0
+var _meter_dir := 1.0
 # Mode B.
 var path: PackedVector3Array = []
 var path_len := 0.0
@@ -65,7 +90,8 @@ var dash_s := 0.0
 var _drawing := false
 var _dash_prev := Vector3.ZERO
 var _dash_over := 0.0           ## Time spent at the end of the line (a prop may block the last part).
-var _cut_this_stroke := {}      ## Dummy id to parts already cut in this stroke.
+var _drawn_s := -1.0
+var _drawn_n := 0
 
 
 func _ready() -> void:
@@ -93,6 +119,9 @@ func _ready() -> void:
 	ring.name = "Ring"
 	ring.radius = settings.ring_radius
 	add_child(ring)
+	line = StrokeLine.new()
+	line.name = "StrokeLine"
+	add_child(line)
 	path_line = MeshInstance3D.new()
 	path_line.name = "DashLine"
 	path_line.top_level = true
@@ -110,9 +139,18 @@ func mode_b() -> bool:
 	return settings.mode == 1
 
 
+func live_style() -> bool:
+	return settings.draw_style == 1
+
+
 func set_mode(m: int) -> void:
 	cancel()
 	settings.mode = m
+
+
+func set_style(s: int) -> void:
+	cancel()
+	settings.draw_style = s
 
 
 func max_len() -> float:
@@ -120,7 +158,7 @@ func max_len() -> float:
 
 
 func busy() -> bool:
-	return state == SWING or state == DASH or state == ARMED
+	return state == SWING or state == DASH or state == ARMED or state == DRAW
 
 
 # ------------------------------------------------------------------ input (from SlashInput)
@@ -129,13 +167,26 @@ func press(screen: Vector2) -> void:
 	_finger_down = true
 	if state != IDLE:
 		return
-	state = ARMED
 	_start_screen = screen
 	_start_world = ground(screen)
 	_now_world = _start_world
 	if mode_b():
+		state = ARMED
 		juice.draw_slowmo = settings.draw_slowmo
 		juice._apply()
+		return
+	var rel := _start_world - hero_pos()
+	rel.y = 0.0
+	if not stroke.begin(rel, settings.ring_radius, max_len(), settings.max_rotation()):
+		return   # Started outside the ring: nothing.
+	_meter_start = SwingRing.angle_of(rel)
+	ring.set_alpha(settings.ring_alpha_draw)
+	_update_meter()
+	if live_style():
+		_begin_live()
+	else:
+		state = DRAW
+		line.set_stroke(stroke)
 
 
 func drag(screen: Vector2) -> void:
@@ -143,20 +194,31 @@ func drag(screen: Vector2) -> void:
 		return
 	_now_world = ground(screen)
 	if state == ARMED and screen.distance_to(_start_screen) >= settings.arm_px:
-		if mode_b():
-			_begin_dash()
-		else:
-			_begin_swing()
+		_begin_dash()
 	if state == DASH and _drawing:
 		_extend_path()
+	if state == DRAW or (state == SWING and live and phase == PATH):
+		var rel := _now_world - hero_pos()
+		rel.y = 0.0
+		if stroke.add(rel):
+			if state == DRAW:
+				line.set_stroke(stroke)
+			_update_meter()
 
 
 func release(_screen: Vector2) -> void:
 	_finger_down = false
 	if state == ARMED:
 		state = IDLE
-	elif state == SWING:
-		_end_swing()
+	elif state == DRAW:
+		if stroke.length >= settings.min_stroke:
+			_begin_path_swing()
+		else:
+			state = IDLE
+			line.clear()
+			_meter_off()
+	elif state == SWING and live and phase == PATH:
+		_finish_path()
 	elif state == DASH:
 		_drawing = false
 	juice.draw_slowmo = 1.0
@@ -170,11 +232,14 @@ func cancel() -> void:
 	juice.draw_slowmo = 1.0
 	juice._apply()
 	trail.clear()
-	ring.set_meter(false, 0.0, 0.0, 1.0, 0.0)
+	line.clear()
+	stroke.reset()
+	_meter_off()
 	ring.set_ready(1.0)
 	if player != null:
 		player.dash_to = Vector3.INF
-	_set_swing(false)
+		player.collision_mask = Player.MASK_NORMAL
+	_drive(false)
 
 
 ## Screen point to the ground plane (y = 0), through the camera.
@@ -198,16 +263,11 @@ static func yaw_of(v: Vector3) -> float:
 	return atan2(-v.x, -v.z)
 
 
-static func ring_angle(v: Vector3) -> float:   ## The ring shader's angle convention.
-	return atan2(v.z, v.x)
-
-
 ## Grip-to-tip length of HINGE's sword (measured from the attached katana), so the trail matches it.
 func blade_len() -> float:
-	if player != null:
-		var pv := player.get_node_or_null("ModelPivot") as PlayerVisual
-		if pv != null and pv.model != null and "blade_len" in pv.model:
-			return float(pv.model.get("blade_len"))
+	var m := _model()
+	if m != null and "blade_len" in m:
+		return float(m.get("blade_len"))
 	return 1.0
 
 
@@ -215,105 +275,239 @@ func hero_pos() -> Vector3:
 	return Vector3(player.global_position.x, 0.0, player.global_position.z) if player != null else Vector3.ZERO
 
 
-# ------------------------------------------------------------------ mode A
+func _model() -> Node:
+	if player == null:
+		return null
+	var pv := player.get_node_or_null("ModelPivot") as PlayerVisual
+	return pv.model if pv != null else null
 
-func _begin_swing() -> void:
-	var move := _now_world - _start_world
-	move.y = 0.0
-	var d := move.normalized() if move.length() > 0.001 else Vector3.RIGHT
-	# Anchor behind the stroke and out to the front side, so a straight line sweeps a wide arc in front.
-	# (about 110 degrees, the tip near the ring); the whole blade from hilt to tip cuts.
-	# The arc bulges toward the side of Hinge where the finger is (draw above him on screen = cut in.
-	# Front, below him = cut behind); right on his line, toward where he faces.
-	var side := Vector3(-d.z, 0, d.x)
-	var rel := _start_world - hero_pos()
-	rel.y = 0.0
-	var pick := side.dot(rel)
-	if absf(pick) < 0.3:
-		pick = side.dot(dir_of(player.facing) if player != null else Vector3.FORWARD)
-	if pick < 0.0:
-		side = -side
-	var r := settings.ring_radius
-	_anchor = -d * r * 0.8 + side * r * 0.55 - move
-	var start := _anchor + move
-	blade = yaw_of(start)
-	reach = clampf(start.length(), settings.min_reach * r, r)
-	omega = 0.0
-	stroke_len = 0.0
-	_meter_start = ring_angle(start)
-	_meter_dir = 0.0
-	var h := hero_pos()
-	tip = h + dir_of(blade) * reach
-	_tip_prev = tip
-	_hilt_prev = h + dir_of(blade) * hilt
-	_cut_this_stroke.clear()
-	trail.clear()
-	trail.life = settings.trail_time
+
+func pose() -> SwingPose:
+	var m := _model()
+	return m.get("swing_pose") as SwingPose if m != null and "swing_pose" in m else null
+
+
+# ------------------------------------------------------------------ the body plan
+
+## Blade tip height over the ground for a tip at flat offset `rel` from Hinge: close cuts go low.
+func tip_height_for(rel: Vector3) -> float:
+	var k := smoothstep(0.45, 1.25, Vector2(rel.x, rel.z).length())
+	return lerpf(settings.tip_height * 0.55, settings.tip_height, k)
+
+
+## How far the hips drop (m) for a tip at `rel`: low close cuts and deep lunges bend the knees.
+func crouch_for(rel: Vector3) -> float:
+	var d := Vector2(rel.x, rel.z).length()
+	var near := 1.0 - smoothstep(0.45, 1.25, d)
+	var far := smoothstep(reach_far, maxf(reach_far + 0.1, settings.ring_radius), d)
+	return settings.crouch * maxf(near, far * 0.7)
+
+
+## Where the body should stand (flat offset from Hinge) to reach a tip at `rel` comfortably:
+## A step BACK for a close line, a step / lunge FORWARD for a far one.
+func root_offset_for(rel: Vector3) -> Vector3:
+	var k := blade_len() / 1.09
+	var near := reach_near * k
+	var far := reach_far * k
+	var flat := Vector3(rel.x, 0.0, rel.z)
+	var d := flat.length()
+	var off := Vector3.ZERO
+	if d < near:
+		off += _back * minf(settings.step_back, near - d)
+	if d > far:
+		off += flat.normalized() * minf(settings.lunge, d - far)
+	return off
+
+
+func _ease(u: float) -> float:
+	u = clampf(u, 0.0, 1.0)
+	var smoother := u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+	return lerpf(u, smoother, settings.swing_ease)
+
+
+func _set_back(from_rel: Vector3) -> void:
+	var c := Vector3(from_rel.x, 0.0, from_rel.z)
+	if c.length() > 0.05:
+		_back = -c.normalized()
+	elif player != null:
+		_back = -dir_of(player.facing)
+
+
+func _start_swing_common() -> void:
 	state = SWING
 	swings += 1
+	recover_total = 0.0
+	_t = 0.0
+	swing_s = 0.0
+	_have_prev = false
+	trail.clear()
+	trail.life = settings.trail_time
+	_hop = rad_to_deg(stroke.sweep()) >= settings.hop_threshold
 	swing_started.emit()
 
 
-func _step_swing(dt: float) -> void:
+## DRAW THEN RELEASE: the finger lifted. Plan the swing along the drawn line.
+func _begin_path_swing() -> void:
+	live = false
+	_set_back(stroke.closest())
+	_start_swing_common()
+	# Wind up: the tip goes from where it is now to the start of the line (the step comes first).
+	var sp := pose()
+	var now_tip := sp.last_tip if sp != null and sp.has_tip else hero_pos() + dir_of(player.facing if player != null else 0.0) * 0.8
+	_wind_from = now_tip - hero_pos()
+	_wind_from.y = 0.0
+	_wind_h = clampf(now_tip.y - (player.global_position.y if player != null else 0.0), 0.2, 1.4)
+	var gap := _wind_from.distance_to(stroke.pts[0])
+	_wind_time = clampf(0.07 + gap / (settings.swing_speed * 1.6), 0.08, 0.16)
+	_path_time = maxf(0.1, stroke.length / maxf(settings.swing_speed, 0.1))
+	_over_d = clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35)
+	phase = WIND
+	line.set_cut(-1.0)
+	ring.set_alpha(settings.ring_alpha)
+	_meter_off()
+	_step_path(0.0)
+
+
+## LIVE: the swing starts as soon as the finger is down; the tip follows it.
+func _begin_live() -> void:
+	live = true
+	_set_back(stroke.pts[0])
+	_start_swing_common()
+	phase = PATH
+	_live_tip = stroke.pts[0]
+	line.set_stroke(stroke)
+
+
+func _finish_path() -> void:
+	phase = OVER
+	_t = 0.0
+	stroke_len = stroke.length
+	recover_total = settings.recovery_for(stroke_len)
+	recover_left = recover_total
+	line.fade_out(0.15)
+	_meter_off()
+	ring.set_alpha(settings.ring_alpha)
+
+
+func _step_path(dt: float) -> void:
+	_t += dt
 	var h := hero_pos()
-	var r := settings.ring_radius
-	var cursor := _anchor + (_now_world - _start_world)
-	cursor.y = 0.0
-	var want_r := clampf(cursor.length(), settings.min_reach * r, r)
-	var want_yaw := yaw_of(cursor) if cursor.length() > 0.05 else blade
-	var max_turn := deg_to_rad(settings.swing_speed) * dt
-	var turn := clampf(wrapf(want_yaw - blade, -PI, PI), -max_turn, max_turn)
-	var prev_blade := blade
-	var prev_reach := reach
-	blade = wrapf(blade + turn, -PI, PI)
-	reach = lerpf(reach, want_r, 1.0 - exp(-25.0 * dt))
-	omega = turn / maxf(dt, 1e-5)
-	var new_tip := h + dir_of(blade) * reach
-	var new_hilt := h + dir_of(blade) * hilt
-	# The stroke length is the blade tip's path relative to Hinge (in the ring area).
-	var seg := (dir_of(blade) * reach).distance_to(dir_of(prev_blade) * prev_reach)
-	var left := max_len() - stroke_len
-	var ended := false
-	if seg >= left and seg > 0.0:
-		# Clamp the last step to the limit, then end the swing.
-		var k := left / seg
-		blade = wrapf(prev_blade + turn * k, -PI, PI)
-		reach = lerpf(prev_reach, reach, k)
-		new_tip = h + dir_of(blade) * reach
-		new_hilt = h + dir_of(blade) * hilt
-		seg = left
-		ended = true
-	stroke_len += seg
-	if _meter_dir == 0.0 and absf(turn) > 0.002:
-		_meter_dir = -signf(turn)   # Yaw grows counter-clockwise, the ring angle grows the other way.
-	var speed := seg / maxf(dt, 1e-5)
-	if speed >= settings.min_cut_speed:
-		var poly := PackedVector2Array([_v2(_hilt_prev), _v2(_tip_prev), _v2(new_tip), _v2(new_hilt)])
-		var cut_dir := (new_tip - _tip_prev)
-		cut_dir.y = 0.0
-		_cut_poly(poly, cut_dir)
-	# The trail is as long as the steel (the katana measured at load), out at the tip.
-	var trail_in := h + dir_of(blade) * maxf(hilt, reach - blade_len())
-	trail.add_sample(trail_in + Vector3.UP * blade_height, new_tip + Vector3.UP * blade_height)
-	_tip_prev = new_tip
-	_hilt_prev = new_hilt
-	tip = new_tip
-	_visual(true, reach)
-	ring.set_meter(true, stroke_len / maxf(0.01, max_len()), _meter_start, _meter_dir if _meter_dir != 0.0 else 1.0, settings.stroke_turns * TAU)
-	if ended:
-		_end_swing()
+	var ground_y := player.global_position.y if player != null else 0.0
+	var rel := Vector3.ZERO
+	var tan := Vector3.ZERO
+	var height := settings.tip_height
+	var off_rel := Vector3.ZERO
+	var hop_y := 0.0
+	var cutting := false
+	match phase:
+		WIND:
+			var u := clampf(_t / _wind_time, 0.0, 1.0)
+			var e := u * u * (3.0 - 2.0 * u)
+			rel = _wind_from.lerp(stroke.pts[0], e)
+			tan = stroke.tangent(0.0)
+			height = lerpf(_wind_h, tip_height_for(stroke.pts[0]), e)
+			off_rel = stroke.pts[0]
+			if u >= 1.0:
+				phase = PATH
+				_t = 0.0
+		PATH:
+			if live:
+				_live_tip = _live_tip.lerp(stroke.pts[stroke.size() - 1], 1.0 - exp(-dt / maxf(0.012, settings.follow_lag * 0.4)))
+				rel = _live_tip
+				swing_s = stroke.length
+				tan = stroke.tangent(stroke.length)
+				off_rel = rel
+				if stroke.full and _live_tip.distance_to(stroke.pts[stroke.size() - 1]) < 0.05:
+					_finish_path()
+			else:
+				var u := clampf(_t / _path_time, 0.0, 1.0)
+				swing_s = stroke.length * _ease(u)
+				rel = stroke.at(swing_s)
+				tan = stroke.tangent(swing_s)
+				off_rel = stroke.at(swing_s + settings.swing_speed * settings.follow_lag)
+				if _hop:
+					hop_y = settings.hop_height * sin(PI * clampf((u - 0.2) / 0.6, 0.0, 1.0))
+				line.set_cut(swing_s)
+				if u >= 1.0:
+					_finish_path()
+			height = tip_height_for(rel)
+			cutting = true
+		OVER:
+			var u := clampf(_t / 0.09, 0.0, 1.0)
+			var end := stroke.pts[stroke.size() - 1] if not live else _live_tip
+			tan = stroke.tangent(stroke.length)
+			rel = end + tan * _over_d * (1.0 - (1.0 - u) * (1.0 - u))
+			height = tip_height_for(rel)
+			off_rel = end
+			if u >= 1.0:
+				_end_swing()
+				return
+	tip_rel = rel
+	tip_tan = tan
+	tip = h + rel + Vector3.UP * (ground_y + height)
+	root_off = root_offset_for(off_rel)
+	var new_blade := yaw_of(rel) if Vector2(rel.x, rel.z).length() > 0.05 else blade
+	omega = wrapf(new_blade - blade, -PI, PI) / maxf(dt, 1e-4)
+	blade = new_blade
+	_drive(true, tip, tan, root_off, crouch_for(rel), hop_y, true)
+	# Cut along the drawn line (the tip target) from the real hand (the whole blade cuts).
+	var hilt_w := _hilt_now(h, rel)
+	if _have_prev and cutting and dt > 0.0:
+		var speed := Vector2(tip.x - _tip_prev.x, tip.z - _tip_prev.z).length() / dt
+		if speed >= settings.min_cut_speed:
+			var poly := PackedVector2Array([_v2(_hilt_prev), _v2(_tip_prev), _v2(tip), _v2(hilt_w)])
+			var cut_dir := tip - _tip_prev
+			cut_dir.y = 0.0
+			_cut_poly(poly, cut_dir, speed)
+	_trail_sample()
+	_tip_prev = tip
+	_hilt_prev = hilt_w
+	_have_prev = true
+
+
+## The blade's start for the cut: the real sword hand when the pose is known.
+func _hilt_now(h: Vector3, rel: Vector3) -> Vector3:
+	var sp := pose()
+	if sp != null and sp.has_tip:
+		return sp.last_hand
+	var flat := Vector3(rel.x, 0, rel.z)
+	return h + flat.normalized() * minf(hilt, flat.length() * 0.5) if flat.length() > 0.01 else h
+
+
+## The trail follows the real blade (hand to tip as posed), as long as the steel.
+func _trail_sample() -> void:
+	var sp := pose()
+	if sp != null and sp.has_tip:
+		var a := sp.last_hand
+		var b := sp.last_tip
+		var d := b - a
+		var bl := blade_len()
+		var start := a + d.normalized() * maxf(0.0, d.length() - bl) if d.length() > 0.01 else a
+		trail.add_sample(start, b)
+	else:
+		trail.add_sample(hero_pos() + Vector3.UP * blade_height, tip)
 
 
 func _end_swing() -> void:
-	recover_total = settings.recovery_for(stroke_len)
-	recover_left = recover_total
 	state = RECOVER
-	_set_swing(false)
-	ring.set_meter(false, 0.0, 0.0, 1.0, 0.0)
+	_drive(false)
 	if player != null:
 		player.dash_to = Vector3.INF
 		player.collision_mask = Player.MASK_NORMAL
+	if recover_total <= 0.0:
+		recover_total = settings.recovery_for(stroke_len)
+		recover_left = recover_total
 	swing_ended.emit(stroke_len)
+
+
+func _update_meter() -> void:
+	var left := stroke.ink_left() / maxf(0.01, stroke.ink)
+	ring.set_meter(true, left, _meter_start, 1.0, settings.stroke_turns * TAU)
+
+
+func _meter_off() -> void:
+	ring.set_meter(false, 0.0, 0.0, 1.0, 0.0)
+	ring.set_alpha(settings.ring_alpha)
 
 
 # ------------------------------------------------------------------ mode B
@@ -323,16 +517,15 @@ func _begin_dash() -> void:
 	path_len = 0.0
 	dash_s = 0.0
 	stroke_len = 0.0
+	recover_total = 0.0
 	_drawing = true
 	_dash_prev = hero_pos()
 	_dash_over = 0.0
-	_cut_this_stroke.clear()
 	trail.clear()
 	trail.life = settings.trail_time * 1.6
 	state = DASH
 	swings += 1
-	_meter_start = ring_angle(_now_world - _start_world)
-	_meter_dir = 1.0
+	_meter_start = SwingRing.angle_of(_now_world - _start_world)
 	if player != null:
 		player.collision_mask = Player.MASK_DASH
 	_extend_path()
@@ -374,7 +567,7 @@ func _step_dash(dt: float) -> void:
 	var moved := pos - _dash_prev
 	if moved.length() > 0.01:
 		var dir := moved.normalized()
-		_cut_capsule(_v2(_dash_prev), _v2(pos), settings.dash_cut_width, dir)
+		_cut_capsule(_v2(_dash_prev), _v2(pos), settings.dash_cut_width, dir, moved.length() / maxf(dt, 1e-4))
 		var want := yaw_of(dir) - 1.0      # Sword held out to the right, a little ahead.
 		var turn := wrapf(want - blade, -PI, PI)
 		blade = wrapf(blade + turn * (1.0 - exp(-20.0 * dt)), -PI, PI)
@@ -388,18 +581,24 @@ func _step_dash(dt: float) -> void:
 	var target := _path_point(dash_s)
 	if player != null:
 		player.dash_to = target
-	_visual(true, 1.2)
-	ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, _meter_dir, settings.stroke_turns * TAU)
-	_draw_path()
+	var gy := player.global_position.y if player != null else 0.0
+	_drive(true, pos + dir_of(blade) * 1.35 + Vector3.UP * (gy + blade_height * 0.85), dir_of(blade + PI * 0.5), Vector3.ZERO, 0.0, 0.0, false)
+	ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0, settings.stroke_turns * TAU)
+	if path.size() != _drawn_n or absf(dash_s - _drawn_s) > 0.15:
+		_draw_path()
 	if not _drawing and dash_s >= path_len - 0.001:
 		_dash_over += dt
 		# Arrived, or a prop is in the way of the last part: the dash is over.
 		if pos.distance_to(target) < 0.35 or _dash_over > 0.2:
 			path_im.clear_surfaces()
+			_drawn_n = 0
+			_meter_off()
 			_end_swing()
 
 
 func _draw_path() -> void:
+	_drawn_n = path.size()
+	_drawn_s = dash_s
 	path_im.clear_surfaces()
 	if path.size() < 2:
 		return
@@ -429,13 +628,9 @@ func _draw_path() -> void:
 	var cols := PackedColorArray()
 	cols.resize(verts.size())
 	cols.fill(Color(th.slash_trail, 0.8))
-	var n := PackedVector3Array()
-	n.resize(verts.size())
-	n.fill(Vector3.UP)
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = n
 	arr[Mesh.ARRAY_COLOR] = cols
 	path_im.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
@@ -456,29 +651,37 @@ func _targets() -> Array[CyborgDummy]:
 	return out
 
 
-func _cut_poly(poly: PackedVector2Array, dir: Vector3) -> void:
+func _cut_poly(poly: PackedVector2Array, dir: Vector3, speed: float) -> void:
 	for d in _targets():
-		_resolve(d, d.parts_hit_by_poly(poly), dir)
+		_resolve(d, d.parts_hit_by_poly(poly), dir, speed)
 
 
-func _cut_capsule(a: Vector2, b: Vector2, r: float, dir: Vector3) -> void:
+func _cut_capsule(a: Vector2, b: Vector2, r: float, dir: Vector3, speed: float) -> void:
 	for d in _targets():
-		_resolve(d, d.parts_hit_by_capsule(a, b, r), dir)
+		_resolve(d, d.parts_hit_by_capsule(a, b, r), dir, speed)
 
 
-func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3) -> void:
+## Impact strength from the blade speed at contact: 1 at impact_ref_speed, softer when slow,.
+## Harder when fast (hit-stop, shake, flash, goo and part fling all scale with it).
+func impact_for(speed: float) -> float:
+	return clampf(speed / maxf(0.1, settings.impact_ref_speed), 0.35, 1.8)
+
+
+func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3, speed: float) -> void:
 	if hits.is_empty():
 		return
-	var at := d.global_position + Vector3.UP * blade_height
 	var c: Array = d.hit_circle(hits[0])
-	at = Vector3((c[0] as Vector2).x, blade_height, (c[0] as Vector2).y)
-	var res := d.apply_cut(hits, dir)
+	var at := Vector3((c[0] as Vector2).x, maxf(0.5, tip.y), (c[0] as Vector2).y)
+	var k := impact_for(speed)
+	var res := d.apply_cut(hits, dir, k)
 	if res == "":
 		return
 	cuts += 1
-	juice.hitstop(settings.hitstop_ms)
-	juice.shake(settings.shake * (1.6 if res == "kill" else 1.0), settings.shake_time, dir)
-	_impact(at, res == "kill")
+	last_impact = k
+	last_hit_speed = speed
+	juice.hitstop(settings.hitstop_ms * clampf(0.5 + 0.5 * k, 0.6, 1.5))
+	juice.shake(settings.shake * k * (1.6 if res == "kill" else 1.0), settings.shake_time, dir)
+	_impact(at, res == "kill", k)
 	if res == "kill":
 		kills += 1
 		juice.slowmo(settings.kill_slowmo, settings.kill_slowmo_time)
@@ -501,7 +704,7 @@ static func impact_material() -> ShaderMaterial:
 
 
 ## A quick white-cobalt impact flash at the cut (real time, so it plays through the hit-stop).
-func _impact(at: Vector3, big: bool) -> void:
+func _impact(at: Vector3, big: bool, k := 1.0) -> void:
 	if has_meta("no_impact"):
 		return
 	if _flash_mesh == null:
@@ -515,7 +718,7 @@ func _impact(at: Vector3, big: bool) -> void:
 	mi.top_level = true
 	add_child(mi)
 	mi.global_position = at
-	var s0 := 0.5 if not big else 0.8
+	var s0 := (0.5 if not big else 0.8) * clampf(0.7 + 0.3 * k, 0.75, 1.3)
 	mi.scale = Vector3.ONE * s0
 	var tw := mi.create_tween()
 	tw.set_ignore_time_scale(true)
@@ -527,36 +730,25 @@ func _impact(at: Vector3, big: bool) -> void:
 
 # ------------------------------------------------------------------ frame
 
-func _visual(active: bool, r: float) -> void:
-	_set_swing(active)
-	if player == null:
+## Feed HINGE's body solve (SwingPose via hinge_model.gd).
+func _drive(active: bool, tip_w := Vector3.ZERO, tan := Vector3.ZERO, off := Vector3.ZERO, drop := 0.0, hop := 0.0, hold := false) -> void:
+	var m := _model()
+	if m == null or not m.has_method("drive_swing"):
 		return
-	var pv := player.get_node_or_null("ModelPivot") as PlayerVisual
-	if pv != null:
-		var out := clampf((r - 1.3) / maxf(0.1, settings.ring_radius - 1.3), 0.0, 1.0)
-		pv.lunge = dir_of(blade) * out * settings.lunge if active and not mode_b() else Vector3.ZERO
-
-
-func _set_swing(active: bool) -> void:
-	if player == null:
-		return
-	var pv := player.get_node_or_null("ModelPivot") as PlayerVisual
-	if pv == null or pv.model == null:
-		return
-	if pv.model.has_method("set_swing"):
-		pv.model.call("set_swing", active, blade, omega, settings)
-	if not active:
-		pv.lunge = Vector3.ZERO
+	m.call("drive_swing", active, tip_w, tan, off, drop, hop, hold, settings)
 
 
 func _physics_process(dt: float) -> void:
 	if player != null:
 		ring.follow(player.global_position)
+		line.follow(player.global_position)
 	if absf(ring.radius - settings.ring_radius) > 0.001:
 		ring.set_radius(settings.ring_radius)
+	var drawing := state == DRAW or (state == SWING and live and phase == PATH)
+	ring.set_alpha(settings.ring_alpha_draw if drawing else settings.ring_alpha)
 	match state:
 		SWING:
-			_step_swing(dt)
+			_step_path(dt)
 		DASH:
 			_step_dash(dt)
 		RECOVER:
@@ -565,5 +757,8 @@ func _physics_process(dt: float) -> void:
 			if recover_left <= 0.0:
 				state = IDLE
 				ring.set_ready(1.0)
+				stroke.reset()
+		DRAW:
+			pass
 		_:
-			_set_swing(false)
+			pass

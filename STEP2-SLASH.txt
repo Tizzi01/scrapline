@@ -87,3 +87,67 @@ WHAT IS PLACEHOLDER / ROUGH
 FOR US
   Tests (headless): same command as step 1. They now also cover both modes, the 270 degree limit,
   the recovery, part detachment, the kill, the 1.5 s respawn, the swing pose and the loading steps.
+
+
+STEP 2C: THE SWING REWORK (owner playtest: "the swing mechanic is bad") + WEB LAG FIX
+=====================================================================================
+
+WHAT CHANGED IN THE SWING
+  - The dotted ring is now an AREA, not a path. Draw ANY line inside it: close to HINGE, far out,
+    zigzags, curves, straight cuts. A stroke that starts outside the ring does nothing; the part of a
+    line that goes outside is pulled back onto the ring's edge.
+  - "270 degrees" is only the INK: one stroke may be 0.75 x the ring's circumference long (12.25 m at
+    the default 2.6 m ring). A thin cobalt arc on the ring shrinks as you use it, and the dashed line
+    gets fainter toward the end. When the ink runs out the line just stops growing. The ink is full
+    again for the next stroke. One swing may also wind at most 270 degrees around HINGE, so a tight
+    spiral can never make him spin round and round.
+  - No auto-swing. DRAW THEN RELEASE (the default, like the reference): a dashed preview line appears
+    where you draw; when you LIFT the finger HINGE swings and the blade TIP runs along exactly that
+    line (eased in and out at SWING SPEED). Lift early and he swings what you drew. The dashed line
+    disappears behind the blade as it passes.
+  - LIVE (SLASH panel, next to DRAW, RELEASE): the blade tip follows the finger in real time, to compare.
+  - The ring is much quieter: about 30% opacity, a little brighter while you draw (RING ALPHA slider).
+
+THE BODY (procedural, every frame of the swing)
+  The KAGE blade tip is put ON the line (measured in the tests: within a few cm for close, mid, far
+  and zigzag lines) and the whole body moves to make that happen:
+  - Close line: a quick step BACK first (the hand pulls back in the wind-up), and the cut goes low:
+    knees and waist bend.
+  - Far line (inside the ring): he steps / lunges toward it and extends; deep lunges drop the hips.
+  - Big sweeps (more than HOP AT degrees around him) add a small hop.
+  - Hips, waist and chest twist toward the blade (the chest leads), the head looks at the tip, the
+    left arm counter-swings, the sword arm reaches with IK and the wrist turns the blade so the
+    glowing edge faces the way it cuts.
+  - The feet are planted: they never slide while he twists; when the body moves or turns too far they
+    STEP (lift, short arc, down).
+  - Hood tip, back flap and sash trail behind, everything overshoots a little and settles. The step /
+    lunge settles back and he keeps facing where the cut ended.
+
+HITS
+  The impact (hit-stop, camera kick, white flash size, goo, how hard parts fly) now scales with the
+  blade's speed at the moment it touches the robot: a fast cut hits harder than a slow drag.
+
+NEW SLIDERS IN THE SLASH PANEL (COPY VALUES includes them all, plus style= and quality=)
+  INK           share of a full turn per stroke (0.75)
+  SWING SPEED   how fast the tip runs along the line (m/s, 22)
+  SWING EASE    0 = constant speed, 1 = full ease in / out (0.5)
+  STEP BACK     how far he steps back for a close line (m, 0.75)
+  LUNGE         how far he steps / lunges for a far line (m, 1.0)
+  CROUCH        how far the hips drop for low cuts and deep lunges (m, 0.16)
+  HOP AT        a swing sweeping more than this (degrees around him) adds a hop (200; 300 = never)
+  IK STIFFNESS  1 = tip exactly on the line, lower = looser (1.0)
+  FOLLOW LAG    how far behind the blade the hips, waist and step follow (s, 0.07)
+  BLADE LEAN    0 = blade straight out from the shoulder, 1 = along the line (0.3)
+  TIP HEIGHT    the blade's height for mid-range cuts (m, 0.8; close cuts go lower)
+  RING ALPHA    the ring's opacity (0.30)
+  IMPACT REF    the blade speed that gives a normal hit (m/s, 14)
+  plus the old RECOVERY, DASH SPEED, DRAW SLOW-MO, HIT-STOP, SHAKE, KILL SLOW-MO, GOO, PART FLING,
+  BODY TWIST, SETTLE, CLOTH LAG.
+  Buttons: A STICK + DRAW / B ONE FINGER, DRAW, RELEASE / LIVE, QUALITY AUTO / LOW / MED / HIGH.
+
+LAG (Intel UHD in Chrome)
+  The page was drawing 3D at the full screen resolution of a DPR 2 laptop (3174 x 1606, 5 million
+  pixels) with 2x MSAA and a 4096 soft shadow map: about 20 fps. Now there is a QUALITY setting:
+  AUTO (default) starts at MED on the web, measures the FPS and steps down (or tries one level up).
+  MED renders the 3D at a capped resolution (the UI stays sharp), a 2048 shadow map with a cheap
+  filter, fewer goo drops / splats / drips and a cap on flying parts. Numbers: settings/quality.tres.

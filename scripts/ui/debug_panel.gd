@@ -27,6 +27,9 @@ var slash_panel: PanelContainer
 var slash_sliders := {}   ## Key to FSlider.
 var slash_values := {}    ## Key to Label.
 var mode_buttons := {}    ## 0 / 1 to Button.
+var style_buttons := {}   ## 0 DRAW THEN RELEASE / 1 LIVE to Button.
+var quality_buttons := {} ## -1 AUTO / 0 LOW / 1 MED / 2 HIGH -> Button
+var quality: Quality      ## Main.gd sets it.
 var walker_btn: Button
 var slash_copy_box: TextEdit
 var slash_last_copy := ""
@@ -230,6 +233,39 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 		mh.add_child(b)
 		mode_buttons[mm] = b
 	v.add_child(mh)
+	var sh := HBoxContainer.new()
+	sh.add_theme_constant_override("separation", 12)
+	for m in [[0, "DRAW, RELEASE"], [1, "LIVE"]]:
+		var b := Button.new()
+		b.text = m[1]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 96)
+		var ss: int = m[0]
+		b.pressed.connect(func() -> void: set_style(ss))
+		sh.add_child(b)
+		style_buttons[ss] = b
+	v.add_child(sh)
+	var qh := HBoxContainer.new()
+	qh.add_theme_constant_override("separation", 8)
+	var ql := Label.new()
+	ql.text = "QUALITY"
+	ql.add_theme_font_override("font", UIStyle.bold(1))
+	ql.add_theme_font_size_override("font_size", 28)
+	qh.add_child(ql)
+	for m in [[-1, "AUTO"], [0, "LOW"], [1, "MED"], [2, "HIGH"]]:
+		var b := Button.new()
+		b.text = m[1]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 96)
+		var qq: int = m[0]
+		b.pressed.connect(func() -> void: set_quality(qq))
+		qh.add_child(b)
+		quality_buttons[qq] = b
+	v.add_child(qh)
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 12)
 	walker_btn = Button.new()
@@ -297,6 +333,21 @@ func set_mode(m: int) -> void:
 	sync_slash()
 
 
+func set_style(st: int) -> void:
+	slasher.set_style(st)
+	sync_slash()
+
+
+## -1 = AUTO (from the FPS), 0 / 1 / 2 = LOW / MED / HIGH.
+func set_quality(q: int) -> void:
+	if quality != null:
+		if q < 0:
+			quality.choose(Quality.tier, true)
+		else:
+			quality.choose(q, false)
+	sync_slash()
+
+
 func spawn_walker() -> void:
 	if spawner != null and slasher != null and slasher.player != null:
 		spawner.spawn_walker(slasher.player.global_position)
@@ -319,6 +370,10 @@ func sync_slash() -> void:
 		(slash_values[key] as Label).text = fmt % (roundi(val) if fmt.contains("%d") else val)
 	for m in mode_buttons:
 		(mode_buttons[m] as Button).button_pressed = (m == st.mode)
+	for m in style_buttons:
+		(style_buttons[m] as Button).button_pressed = (m == st.draw_style)
+	for m in quality_buttons:
+		(quality_buttons[m] as Button).button_pressed = (m == -1 and Quality.auto) or (m == Quality.tier and not Quality.auto)
 	slash_last_copy = st.copy_text()
 	slash_copy_box.text = slash_last_copy
 
@@ -417,4 +472,4 @@ func _process(delta: float) -> void:
 	_fps_t = 0.5
 	var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
-	fps_label.text = "FPS %d   draw calls %d   triangles %dk" % [Engine.get_frames_per_second(), dc, prims / 1000]
+	fps_label.text = "FPS %d   draw calls %d   triangles %dk   %s x%.2f" % [Engine.get_frames_per_second(), dc, prims / 1000, Quality.label(), Quality.scale]

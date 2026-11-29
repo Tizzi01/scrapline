@@ -39,6 +39,9 @@ static var _flash_mat: StandardMaterial3D
 static var _glow_mat: StandardMaterial3D
 
 
+var _power := 1.0   ## Impact strength of the cut being applied.
+
+
 func _ready() -> void:
 	if settings == null:
 		settings = load("res://settings/dummy.tres") as DummySettings
@@ -304,21 +307,24 @@ static func _circle_poly(c: Vector2, r: float, poly: PackedVector2Array) -> bool
 
 
 ## Apply a cut. `hits` from parts_hit_by_*; `dir` = flat world direction of the blade there.
+## `power` = impact strength (1 = a normal hit; the Slasher scales it with the blade speed): parts.
+## Fly harder, the goo splashes more, the body wobbles more.
 ## Returns "kill", "part" or "" (nothing new was cut).
-func apply_cut(hits: Array[String], dir: Vector3) -> String:
+func apply_cut(hits: Array[String], dir: Vector3, power := 1.0) -> String:
 	if not alive or hits.is_empty():
 		return ""
 	var kill := false
 	for h in hits:
 		if parts[h]["kill"]:
 			kill = true
+	_power = clampf(power, 0.2, 2.5)
 	if kill:
 		_kill(dir)
 		return "kill"
 	for h in hits:
 		_detach(h, dir, 1.0)
 	_flash()
-	_kick(dir, 0.6)
+	_kick(dir, 0.6 * _power)
 	return "part"
 
 
@@ -332,7 +338,7 @@ func _kill(dir: Vector3) -> void:
 	_detach("torso", dir, 0.7, true)
 	_flash()
 	if goo != null:
-		goo.burst(global_position + Vector3(0, 1.0, 0) * settings.size, dir, 1.8)
+		goo.burst(global_position + Vector3(0, 1.0, 0) * settings.size, dir, 1.8 * sqrt(_power))
 	collision_layer = 0
 	destroyed.emit()
 	# The base pops back into the ground.
@@ -380,7 +386,7 @@ func _detach(part: String, dir: Vector3, power: float, quiet := false) -> void:
 	cs.shape = bs
 	cs.position = box.get_center()
 	rb.add_child(cs)
-	var fling := (slash.part_fling if slash != null else 4.5) * power
+	var fling := (slash.part_fling if slash != null else 4.5) * power * lerpf(1.0, _power, 0.6)
 	var spin := slash.part_spin if slash != null else 11.0
 	var d := Vector3(dir.x, 0, dir.z).normalized() if Vector3(dir.x, 0, dir.z).length() > 0.01 else Vector3.BACK
 	var out := Vector3(at.x - global_position.x, 0, at.z - global_position.z)
@@ -390,12 +396,19 @@ func _detach(part: String, dir: Vector3, power: float, quiet := false) -> void:
 	if _stumps.has(part):
 		(_stumps[part] as Node3D).visible = true
 	if goo != null and not quiet:
-		goo.burst(at, d, 1.0)
+		goo.burst(at, d, sqrt(_power))
 	elif goo != null:
-		goo.burst(at, d, 0.6)
-	# Drip goo from the flying part for a moment.
-	if goo != null:
+		goo.burst(at, d, 0.6 * sqrt(_power))
+	# Drip goo from the flying part for a moment (none on LOW quality).
+	if goo != null and Quality.drip > 0:
 		GooFx.drip(rb, 0.55)
+	# A cap on flying / lying parts (QUALITY): the oldest go first.
+	if debris_root != null:
+		var n := debris_root.get_child_count()
+		for i in maxi(0, n - Quality.max_debris):
+			var old := debris_root.get_child(i)
+			if old != rb and not old.is_queued_for_deletion():
+				old.queue_free()
 	var life := slash.debris_life if slash != null else 5.0
 	var tw := rb.create_tween()
 	tw.tween_interval(life)

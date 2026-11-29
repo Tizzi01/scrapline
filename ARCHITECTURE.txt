@@ -121,38 +121,52 @@ CAMERA
   scripts/camera/cam_rig.gd follows the player (in real time, so slow-mo never stutters it) and
   adds shake_offset (scripts/fx/juice.gd). The debug panel edits a runtime copy.
 
-THE SLASH (step 2, see STEP2-SLASH.txt)
-  scenes/main.tscn holds two new nodes:
+THE SLASH (step 2, see STEP2-SLASH.txt; the swing rework is "STEP 2C" there)
+  scenes/main.tscn holds:
     Dummies (scripts/enemies/dummy_spawner.gd, settings/dummy.tres): keeps one standing CYBORG DUMMY
       at spawn and respawns it respawn_delay (1.5 s) after it is destroyed; spawn_walker() for the
-      debug WALKER. Cut parts land in Dummies/Debris.
-    Slash (scripts/combat/slasher.gd, settings/slash.tres): the blade. Modes, the 270 degree stroke
-      rule, recovery, cutting; it owns Juice (hit-stop, slow-mo, shake), GooFx, SlashTrail,
-      SwingRing and the ONE FINGER dash line.
-  settings/slash.tres (scripts/combat/slash_settings.gd): EVERY slash tuning value (mode, ring
-    radius, stroke_turns, min_reach, swing speed, recovery, lunge, dash speed, draw slow-mo, cut
-    width, hit-stop, shake, kill slow-mo, goo amount, part fling / spin, trail time, flash, debris
-    and splat life, body twist, settle, body speed, cloth lag). SlashSettings.SLIDERS lists the rows
-    of the SLASH debug panel; copy_text() is its COPY VALUES line.
-  scripts/combat/slash_input.gd: the drawing finger (any touch the stick does not take; the mouse
-    on PC). Forwards press / drag / release to the Slasher.
-  scripts/combat/swing_ring.gd + art/shaders/swing_ring.gdshader: the dotted SWING RANGE ring, the
-    stroke meter arc and the recovery refill.
-  scripts/enemies/cyborg_dummy.gd: the dummy, built from primitives with MeshKit (shared toon
-    material + outline, glowing goo bits). parts = arm_l, arm_r, antenna, tail (detach on their own),
-    head and torso (a hit there = kill). Hit circles are hit_scale (1.2) bigger than the art.
-  scripts/fx/goo_fx.gd: goo bursts (CPUParticles3D), drips from flying parts, ground splats that pop
-    in and fade (max_splats).
-  scripts/fx/slash_trail.gd: the cobalt blade ribbon (game-time aging: it freezes in a hit-stop).
+      debug WALKER. Cut parts land in Dummies/Debris (capped by QUALITY, the oldest go first).
+    Slash (scripts/combat/slasher.gd, settings/slash.tres): modes, the stroke, the swing timeline,
+      recovery, cutting, impact; it owns Juice, GooFx, SlashTrail, SwingRing, StrokeLine (the dashed
+      preview) and the ONE FINGER dash line.
+  settings/slash.tres (scripts/combat/slash_settings.gd): EVERY slash tuning value. SLIDERS lists the
+    rows of the SLASH debug panel; copy_text() is its COPY VALUES line.
+  THE STROKE: scripts/combat/swing_stroke.gd (SwingStroke, pure data). Points are offsets from HINGE.
+    The ring is an AREA: a stroke that starts outside it is ignored, later points outside are pulled
+    onto its edge. INK per stroke = stroke_turns x the circumference (0.75); the winding around HINGE
+    is capped to stroke_turns x 360 degrees (no spiral spins). Both refill at once for the next stroke.
+  DRAW STYLES (mode A, SLASH panel): DRAW THEN RELEASE (default: preview line, the swing starts on
+    the lift and the tip runs along the line at swing_speed with swing_ease) and LIVE (the tip follows
+    the finger in real time).
+  THE BODY SOLVE: scripts/player/swing_pose.gd (SwingPose, a SkeletonModifier3D under HINGE's
+    skeleton). The Slasher sends a blade TIP TARGET, its direction, where the body should stand (a step
+    back for close lines, a lunge for far ones: root_offset_for()), a hips drop (crouch_for()) and a hop.
+    SwingPose: Root bone (step, turn, drop, hop, springs with follow_lag / settle), hips + spine + chest
+    twist (the chest leads) and lean, head look, left arm counter-swing, an analytic two-bone IK on the
+    sword arm that puts the KAGE TIP on the target (the wrist turns the blade out from the shoulder,
+    tilted along the line by blade_lean, the glowing edge facing the cut), two-bone leg IK with planted
+    feet that step instead of sliding, and HoodTip / Flap / SashTail follow-through. At the end the new
+    facing is handed to Player.facing (no snap back). hinge_model.gd: drive_swing() forwards to it and
+    measures the sword axis, blade_len and the edge side from the KAGE mesh at load.
+  scripts/combat/slash_input.gd: the drawing finger (any touch the stick does not take; the mouse on PC).
+  scripts/combat/swing_ring.gd + art/shaders/swing_ring.gdshader: the dotted ring (ring_alpha about
+    0.3, ring_alpha_draw while drawing), the thin INK arc and the recovery refill.
+  scripts/combat/stroke_line.gd + art/shaders/stroke_line.gdshader: the dashed preview (rebuilt only
+    when the line grows; the part the blade passed hides, the line fades toward the end of the ink).
+  scripts/enemies/cyborg_dummy.gd: the dummy; apply_cut(hits, dir, power): power = impact strength.
+  scripts/fx/goo_fx.gd: goo bursts, drips, ground splats (6 pooled splat shapes, counts by QUALITY).
+  scripts/fx/slash_trail.gd: the cobalt blade ribbon along the real posed blade (packed arrays).
   scripts/fx/juice.gd: hit-stop / slow-mo / shake in REAL time, the only owner of Engine.time_scale.
-  Player (scripts/player/player.gd): dash_to (ONE FINGER), MASK_NORMAL (props + enemies block) and
-    MASK_DASH (a dash passes through enemies).
-  FULL-BODY SWING: scripts/player/swing_pose.gd (a SkeletonModifier3D under HINGE's skeleton) bends
-    Hips, Spine, Chest, the right arm and sword, the left arm, Neck / Head, HoodTip, Flap and
-    SashTail after Idle / Run. The springs live in hinge_model.gd (set_swing(), _swing_step():
-    body yaw, chest lead, arm follow-through, head look, cloth lag); PlayerVisual turns the whole
-    body with swing_body_yaw and applies the visual lunge. The sword axis is measured from the
-    Sword mesh at load, so a new sword on WeaponSocket.R works without code changes.
+  IMPACT: Slasher.impact_for(blade speed at contact) = speed / impact_ref_speed (0.35 .. 1.8) scales
+    the hit-stop, shake, flash, goo and part fling.
+
+QUALITY (render cost, scripts/core/quality.gd + settings/quality.tres, QualityTiers)
+  LOW / MED / HIGH or AUTO (default): AUTO starts at MED on the web, measures the FPS for 2.5 s, steps
+  down below 45 fps, tries one level up once at 57+ and keeps it only if it holds. Each level sets the
+  3D render scale (capped to max_mpix million pixels, the UI stays sharp), MSAA, the sun shadow map
+  size and filter, goo drops, splats, drips and the debris cap. SLASH panel: QUALITY buttons; the
+  CAMERA panel's top line shows the level and the scale. Web: window.scraplineStats = {fps, draw_calls,
+  triangles, quality, scale} (refreshed every second) for checking a real browser.
 
 JOYSTICK
   scripts/ui/float_stick.gd + settings/stick.tres (StickSettings): FIXED base in the bottom-left
@@ -180,7 +194,8 @@ LIGHT, OUTLINE, MATERIALS
 UI
   scripts/ui/float_stick.gd    fixed joystick, bottom-left (settings/stick.tres)
   scripts/ui/debug_panel.gd    CAMERA panel (sliders, presets, outline, FPS, copy values) and the
-                               SLASH panel (mode A / B, SPAWN WALKER, slash sliders, copy values)
+                               SLASH panel (mode A / B, DRAW / LIVE, QUALITY, SPAWN WALKER, slash
+                               sliders, copy values)
   scripts/ui/loading_screen.gd SCRAPLINE + thin bar + the name of the real step running
   scripts/core/shader_warm.gd  shader warm-up behind the loading screen (each material drawn once,
                                a few per frame; the bar moves per batch)

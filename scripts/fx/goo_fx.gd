@@ -64,7 +64,7 @@ static func drop_mesh() -> SphereMesh:
 
 ## A burst at `pos` (world), flying mostly along `dir` (flat world direction of the cut) and up.
 func burst(pos: Vector3, dir: Vector3, strength := 1.0) -> void:
-	var amt := (settings.goo_amount if settings != null else 1.0) * strength
+	var amt := (settings.goo_amount if settings != null else 1.0) * strength * Quality.goo_scale
 	if amt <= 0.01:
 		return
 	bursts += 1
@@ -113,7 +113,7 @@ static func drip(parent: Node3D, seconds: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "GooDrip"
 	p.mesh = drop_mesh()
-	p.amount = 10
+	p.amount = maxi(2, Quality.drip)
 	p.lifetime = 0.45
 	p.local_coords = false
 	p.direction = Vector3.UP
@@ -137,29 +137,39 @@ func splat(at: Vector3, radius: float) -> Node3D:
 	var th := JunkTheme.get_default()
 	var mi := MeshInstance3D.new()
 	mi.name = "GooSplat"
-	mi.mesh = _splat_mesh(radius, th)
+	mi.mesh = _pooled_splat(th)   # A few unit shapes built once (no mesh building per splat).
 	var mat := splat_material().duplicate() as StandardMaterial3D
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 	mi.global_position = Vector3(at.x, 0.018 + 0.0015 * (splats.size() % 6), at.z)
 	mi.rotation.y = _rng.randf_range(0.0, TAU)
-	mi.scale = Vector3(0.2, 1.0, 0.2)
+	mi.scale = Vector3(0.2 * radius, 1.0, 0.2 * radius)
 	var life := settings.splat_life if settings != null else 6.0
 	var tw := mi.create_tween()
-	tw.tween_property(mi, "scale", Vector3(1.15, 1.0, 1.15), 0.07)
-	tw.tween_property(mi, "scale", Vector3.ONE, 0.08)
+	tw.tween_property(mi, "scale", Vector3(1.15 * radius, 1.0, 1.15 * radius), 0.07)
+	tw.tween_property(mi, "scale", Vector3(radius, 1.0, radius), 0.08)
 	tw.tween_interval(maxf(0.1, life - 1.2))
 	tw.tween_property(mat, "albedo_color:a", 0.0, 1.0)
 	tw.tween_callback(func() -> void:
 		splats.erase(mi)
 		mi.queue_free())
 	splats.append(mi)
-	while splats.size() > max_splats:
+	while splats.size() > mini(max_splats, Quality.max_splats):
 		var old: Node3D = splats.pop_front()
 		if is_instance_valid(old):
 			old.queue_free()
 	return mi
+
+
+static var _splat_pool: Array[ArrayMesh] = []
+
+
+func _pooled_splat(th: JunkTheme) -> ArrayMesh:
+	if _splat_pool.size() < 6:
+		_splat_pool.append(_splat_mesh(1.0, th))
+		return _splat_pool[_splat_pool.size() - 1]
+	return _splat_pool[_rng.randi_range(0, _splat_pool.size() - 1)]
 
 
 func _splat_mesh(radius: float, th: JunkTheme) -> ArrayMesh:

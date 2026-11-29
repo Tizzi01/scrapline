@@ -51,7 +51,10 @@ func _ready() -> void:
 	_test_ground_calm()
 	_test_slash_settings()
 	await _test_slash_mode_a()
+	await _test_tip_trace()
+	await _test_live_style()
 	await _test_swing_pose()
+	_test_impact_and_quality()
 	await _test_part_detach()
 	await _test_kill_and_respawn()
 	await _test_slash_mode_b()
@@ -715,13 +718,13 @@ func _test_loading_honest() -> void:
 func _test_slash_settings() -> void:
 	var st := load("res://settings/slash.tres") as SlashSettings
 	var sl := _sl()
-	check("slash settings load (270 degree rule, ring radius)", st != null and absf(st.stroke_turns - 0.75) < 0.001 and st.ring_radius > 1.5 and absf(sl.max_len() - 0.75 * TAU * sl.settings.ring_radius) < 0.001, "max stroke=%.2f m" % sl.max_len())
+	check("slash settings load (ink = 0.75 x the ring's circumference, ring radius)", st != null and absf(st.stroke_turns - 0.75) < 0.001 and st.ring_radius > 1.5 and absf(sl.max_len() - 0.75 * TAU * sl.settings.ring_radius) < 0.001 and absf(sl.settings.max_rotation() - deg_to_rad(270.0)) < 0.001, "ink=%.2f m" % sl.max_len())
 	var panel: DebugPanel = main.get("panel")
 	var missing := []
 	for row in SlashSettings.SLIDERS:
 		if not panel.slash_sliders.has(row[0]):
 			missing.append(row[0])
-	for k in ["swing_speed", "ring_radius", "dash_speed", "draw_slowmo", "hitstop_ms", "shake", "goo_amount", "recovery_full", "kill_slowmo"]:
+	for k in ["swing_speed", "ring_radius", "dash_speed", "draw_slowmo", "hitstop_ms", "shake", "goo_amount", "recovery_full", "kill_slowmo", "step_back", "lunge", "crouch", "hop_threshold", "ik_stiffness", "follow_lag", "ring_alpha"]:
 		if not panel.slash_sliders.has(k):
 			missing.append(k)
 	check("SLASH panel has a slider for every tuning value", missing.is_empty() and panel.mode_buttons.size() == 2 and panel.walker_btn != null, "missing=%s" % [missing])
@@ -731,7 +734,53 @@ func _test_slash_settings() -> void:
 	var live := sl.settings.swing_speed
 	s.set_from_ratio((before - s.min_v) / (s.max_v - s.min_v))
 	var txt := sl.settings.copy_text()
-	check("slash sliders change the live values, COPY VALUES lists them", absf(live - 3600.0) < 0.5 and absf(sl.settings.swing_speed - before) < 10.0 and txt.begins_with("slash mode=A") and txt.contains("ring_radius=") and txt.contains("hitstop_ms="), txt)
+	check("slash sliders change the live values, COPY VALUES lists them", absf(live - 60.0) < 0.01 and absf(sl.settings.swing_speed - before) < 0.6 and txt.begins_with("slash mode=A style=DRAW") and txt.contains("ring_radius=") and txt.contains("hitstop_ms=") and txt.contains("step_back=") and txt.contains("follow_lag=") and txt.contains("ring_alpha="), txt)
+
+
+## Screen point of a flat offset `rel` from Hinge (the finger that draws there).
+func _px(rel: Vector3) -> Vector2:
+	var h := player.global_position
+	return rig.cam.unproject_position(Vector3(h.x + rel.x, 0.0, h.z + rel.z))
+
+
+## Draw a line through flat offsets `pts` (one point per physics frame). Returns the max swing weight.
+## Seen while the finger was still down (must stay 0 in DRAW THEN RELEASE).
+func _draw_line(pts: Array, lift := true) -> float:
+	var sl := _sl()
+	var sp := sl.pose()
+	var max_w := 0.0
+	_touch(_px(pts[0]), true)
+	await steps(1)
+	for i in range(1, pts.size()):
+		_drag(_px(pts[i]))
+		await steps(1)
+		max_w = maxf(max_w, sp.w if sp != null else 0.0)
+	if lift:
+		_touch(_px(pts[pts.size() - 1]), false)
+	return max_w
+
+
+func _arc(r: float, a0: float, a1: float, n: int) -> Array:
+	var out := []
+	for i in n + 1:
+		var a := lerpf(a0, a1, float(i) / n)
+		out.append(Vector3(cos(a), 0, sin(a)) * r)
+	return out
+
+
+func _seg(p0: Vector3, p1: Vector3, n: int) -> Array:
+	var out := []
+	for i in n + 1:
+		out.append(p0.lerp(p1, float(i) / n))
+	return out
+
+
+func _wait_idle(max_frames := 240) -> void:
+	var sl := _sl()
+	for i in max_frames:
+		if sl.state == Slasher.IDLE:
+			return
+		await steps(1)
 
 
 func _test_slash_mode_a() -> void:
@@ -739,56 +788,193 @@ func _test_slash_mode_a() -> void:
 	var stick: FloatStick = main.get("stick")
 	await _settle_slash()
 	sl.set_mode(0)
+	sl.set_style(0)
 	player.teleport(Vector3(-4.0, 0, 7.5))
 	rig.snap()
 	await steps(5)
-	var vp := stick.size
+	var r := sl.settings.ring_radius
 	# A press on the stick goes to the stick, not to the blade.
 	var took := _touch(stick.base_center(), true, 5)
 	check("STICK + DRAW: a touch on the stick never starts a swing", not took and sl.state == Slasher.IDLE)
-	# A stroke on the right half: the blade moves while the finger moves (live, before lift).
-	var p0 := Vector2(vp.x * 0.75, vp.y * 0.55)
-	_touch(p0, true)
-	var yaws := []
-	var live_samples := 0
-	for i in 8:
-		_drag(p0 + Vector2(-40.0 * (i + 1), -10.0 * (i + 1)))
-		await steps(1)
-		yaws.append(sl.blade)
-		live_samples = sl.trail.samples.size()
-	var moved := absf(wrapf(float(yaws[yaws.size() - 1]) - float(yaws[0]), -PI, PI))
-	check("STICK + DRAW: the blade follows the stroke live (before the finger lifts)", sl.state == Slasher.SWING and moved > 0.3 and live_samples > 2 and sl.ring.meter() > 0.0, "state=%d turned=%.2f rad trail=%d meter=%.2f" % [sl.state, moved, live_samples, sl.ring.meter()])
-	check("STICK + DRAW: the tip stays inside the swing range ring", Vector2(sl.tip.x - player.global_position.x, sl.tip.z - player.global_position.z).length() <= sl.settings.ring_radius + 0.01)
-	_touch(p0, false)
-	var short_rec := sl.recover_total
-	check("a short flick gets a short recovery", sl.state == Slasher.RECOVER and short_rec < sl.settings.recovery_full * 0.6 and short_rec >= sl.settings.recovery_min - 0.001, "recovery=%.2f s for %.2f m" % [short_rec, sl.stroke_len])
-	# No new swing during the recovery.
-	_touch(p0, true)
-	_drag(p0 + Vector2(-120, 0))
+	check("RING: subtle when idle (25-35% alpha), from the settings", sl.ring.alpha() >= 0.25 and sl.ring.alpha() <= 0.35 and absf(sl.ring.alpha() - sl.settings.ring_alpha) < 0.001, "alpha=%.2f" % sl.ring.alpha())
+	# 1. a ZIGZAG inside the ring is accepted, shown as a preview, and NOTHING swings before the lift.
+	var zig := [Vector3(-1.4, 0, -0.6), Vector3(-0.8, 0, -1.6), Vector3(-0.2, 0, -0.5), Vector3(0.4, 0, -1.7), Vector3(1.0, 0, -0.6), Vector3(1.5, 0, -1.5)]
+	var pts := []
+	for i in zig.size() - 1:
+		pts.append_array(_seg(zig[i], zig[i + 1], 4).slice(0 if i == 0 else 1))
+	var want_len := 0.0
+	for i in zig.size() - 1:
+		want_len += (zig[i] as Vector3).distance_to(zig[i + 1])
+	var swings0 := sl.swings
+	var cuts0 := sl.cuts
+	var max_w := await _draw_line(pts, false)
+	await steps(20)   # The finger rests: still no swing.
+	var bright := sl.ring.alpha()
+	check("DRAW THEN RELEASE: a zigzag inside the ring is accepted (preview line, ink used)", sl.state == Slasher.DRAW and sl.stroke.size() > 10 and absf(sl.stroke.length - want_len) < 0.15 and sl.stroke.clamped == 0 and sl.line.visible and sl.line.shown_pts == sl.stroke.size(), "state=%d pts=%d len=%.2f want=%.2f" % [sl.state, sl.stroke.size(), sl.stroke.length, want_len])
+	check("DRAW THEN RELEASE: no swing before the finger lifts", max_w < 0.01 and sl.swings == swings0 and sl.trail.samples.size() == 0 and sl.cuts == cuts0 and float(player.get_node("ModelPivot").get("model").get("swing_w")) < 0.01, "max w=%.3f swings=%d" % [max_w, sl.swings - swings0])
+	check("RING: a bit brighter while drawing", bright > sl.settings.ring_alpha + 0.05, "drawing alpha=%.2f" % bright)
+	_touch(_px(zig[zig.size() - 1]), false)
 	await steps(1)
-	check("anti-spam: no new swing during the recovery", sl.state == Slasher.RECOVER, "state=%d" % sl.state)
-	_touch(p0, false)
-	for i in 60:
-		if sl.state == Slasher.IDLE:
-			break
-		await steps(1)
-	# A long circular stroke stops by itself at 270 degrees of the ring, then a full recovery.
-	var c := Vector2(vp.x * 0.7, vp.y * 0.55)
-	var rr := 260.0
-	_touch(c + Vector2(rr, 0), true)
-	var ended_by_limit := false
-	for i in 200:
-		var a := float(i + 1) * 0.12
-		_drag(c + Vector2(cos(a), sin(a)) * rr)
+	check("DRAW THEN RELEASE: lifting the finger starts the swing along the line", sl.state == Slasher.SWING and sl.swings == swings0 + 1, "state=%d" % sl.state)
+	var short_rec := 0.0
+	for i in 120:
 		await steps(1)
 		if sl.state == Slasher.RECOVER:
-			ended_by_limit = true
+			short_rec = sl.recover_total
 			break
-	var used := sl.stroke_len
-	check("MAX STROKE: the swing ends by itself at 270 degrees of the ring", ended_by_limit and absf(used - sl.max_len()) < 0.05, "used=%.2f m max=%.2f m" % [used, sl.max_len()])
-	check("a full swing gets the full recovery (0.35 - 0.5 s)", absf(sl.recover_total - sl.settings.recovery_full) < 0.01 and sl.recover_total >= 0.35 and sl.recover_total <= 0.5, "recovery=%.2f s" % sl.recover_total)
-	_touch(c, false)
+	check("the swing ends with a recovery scaled by the line length", short_rec >= sl.settings.recovery_min - 0.001 and short_rec < sl.settings.recovery_full, "recovery=%.2f s for %.2f m" % [short_rec, sl.stroke.length])
+	# No new swing during the recovery.
+	_touch(_px(Vector3(0.5, 0, -1.0)), true)
+	_drag(_px(Vector3(-0.5, 0, -1.0)))
+	await steps(1)
+	check("anti-spam: no new stroke during the recovery", sl.state == Slasher.RECOVER, "state=%d" % sl.state)
+	_touch(_px(Vector3(-0.5, 0, -1.0)), false)
+	await _wait_idle()
+	# 2. a stroke that STARTS outside the ring does nothing.
+	swings0 = sl.swings
+	await _draw_line(_seg(Vector3(r + 0.8, 0, 0), Vector3(0.5, 0, -0.5), 8))
+	await steps(3)
+	check("a stroke that starts outside the ring is ignored", sl.state == Slasher.IDLE and sl.swings == swings0 and sl.stroke.is_empty(), "state=%d swings=%d" % [sl.state, sl.swings - swings0])
+	# The part of a line outside the ring is pulled onto its edge.
+	await _draw_line(_seg(Vector3(0.8, 0, -0.4), Vector3(r + 1.5, 0, -0.4), 10), false)
+	var inside := true
+	for p in sl.stroke.pts:
+		inside = inside and p.length() <= r + 0.001
+	check("the part of a line outside the ring is clamped to its edge", sl.state == Slasher.DRAW and inside and sl.stroke.clamped > 0, "clamped=%d" % sl.stroke.clamped)
+	_touch(Vector2.ZERO, false)
+	await _wait_idle()
+	# 3. INK: a long back-and-forth line stops at 0.75 x the circumference, still no swing until the lift.
+	var long := []
+	for k in 14:
+		if k % 2 == 0:
+			long.append_array(_seg(Vector3(-1.8, 0, -0.3 - 0.1 * k), Vector3(1.8, 0, -0.35 - 0.1 * k), 6))
+		else:
+			long.append_array(_seg(Vector3(1.8, 0, -0.35 - 0.1 * k), Vector3(-1.8, 0, -0.3 - 0.1 * k), 6))
+	swings0 = sl.swings
+	await _draw_line(long, false)
+	await steps(10)
+	check("INK: the line stops growing at 0.75 x the ring's circumference (no swing yet)", sl.state == Slasher.DRAW and sl.stroke.full and absf(sl.stroke.length - sl.max_len()) < 0.01 and sl.swings == swings0, "len=%.2f max=%.2f state=%d" % [sl.stroke.length, sl.max_len(), sl.state])
+	_touch(Vector2.ZERO, false)
+	await steps(1)
+	var full_ok := sl.state == Slasher.SWING
+	for i in 200:
+		await steps(1)
+		if sl.state == Slasher.RECOVER:
+			break
+	check("a full-ink swing runs on release and gets the full recovery (0.35 - 0.5 s)", full_ok and absf(sl.recover_total - sl.settings.recovery_full) < 0.01 and sl.recover_total >= 0.35 and sl.recover_total <= 0.5, "recovery=%.2f s" % sl.recover_total)
+	await _wait_idle()
+	check("INK refills at once for the next stroke", sl.state == Slasher.IDLE and sl.stroke.is_empty())
+	# 4. ROTATION: a tight spiral can never wind past 270 degrees around Hinge.
+	var st := SwingStroke.new()
+	st.begin(Vector3(0.9, 0, 0), r, sl.max_len(), sl.settings.max_rotation())
+	for i in 200:
+		var a := float(i + 1) * 0.15
+		st.add(Vector3(cos(a), 0, sin(a)) * 0.9)
+	check("ROTATION: a spiral stops at 270 degrees of winding (no multi-turn spins)", st.full and st.out_of_turn and st.sweep() <= sl.settings.max_rotation() + 0.01 and st.length < sl.max_len(), "sweep=%.0f deg len=%.2f" % [rad_to_deg(st.sweep()), st.length])
+	var zz := SwingStroke.new()
+	zz.begin(Vector3(1.5, 0, 0), r, 100.0, sl.settings.max_rotation())
+	for k in 8:
+		for i in 10:
+			var a := (float(i) / 10.0 if k % 2 == 0 else 1.0 - float(i) / 10.0) * PI * 1.2
+			zz.add(Vector3(cos(a), 0, sin(a)) * 1.5)
+	check("ROTATION: back-and-forth zigzags around him are fine (only the range counts)", not zz.out_of_turn and zz.length > 20.0, "sweep=%.0f deg" % rad_to_deg(zz.sweep()))
 	await _settle_slash()
+
+
+## The blade TIP traces the drawn line (near, mid, far), the body steps back for close lines and.
+## Lunges for far ones, and the planted feet do not slide.
+func _test_tip_trace() -> void:
+	var sl := _sl()
+	var sp := sl.pose()
+	check("HINGE has the full-body swing solve", sp != null and sp.ok)
+	if sp == null:
+		return
+	await _settle_slash()
+	sl.set_mode(0)
+	sl.set_style(0)
+	var r := sl.settings.ring_radius
+	var cases := [
+		["near", _seg(Vector3(-1.1, 0, -0.45), Vector3(1.1, 0, -0.45), 12)],
+		["mid", _arc(1.5, deg_to_rad(-160.0), deg_to_rad(-30.0), 14)],
+		["far", _arc(r * 0.88, deg_to_rad(-60.0), deg_to_rad(-140.0), 14)],
+		["zigzag", [Vector3(-1.6, 0, -1.0), Vector3(-0.6, 0, -2.0), Vector3(0.2, 0, -0.9), Vector3(1.2, 0, -1.9)]],
+	]
+	for c in cases:
+		var name: String = c[0]
+		var raw: Array = c[1]
+		var pts := []
+		if name == "zigzag":
+			for i in raw.size() - 1:
+				pts.append_array(_seg(raw[i], raw[i + 1], 5).slice(0 if i == 0 else 1))
+		else:
+			pts = raw
+		player.teleport(Vector3(-4.0, 0, 7.5))
+		player.facing = 0.0
+		rig.snap()
+		await steps(40)
+		await _draw_line(pts, false)
+		sp.reset_metrics()
+		_touch(Vector2.ZERO, false)
+		var worst := 0.0
+		var worst_line := 0.0
+		var frames := 0
+		var back := 0.0
+		var fwd := 0.0
+		var closest := sl.stroke.closest()
+		var cdir := Vector3(closest.x, 0, closest.z).normalized()
+		var stroke := sl.stroke
+		for i in 200:
+			await steps(1)
+			if sl.state == Slasher.SWING and sl.phase == Slasher.PATH and sp.w > 0.99:
+				frames += 1
+				worst = maxf(worst, sp.tip_error)
+				var h := player.global_position
+				worst_line = maxf(worst_line, stroke.distance_to(Vector3(sp.last_tip.x - h.x, 0, sp.last_tip.z - h.z)))
+			var off := sp.root_off * sp.w
+			back = minf(back, off.dot(cdir))
+			var tip_dir := Vector3(sl.tip_rel.x, 0, sl.tip_rel.z).normalized()
+			fwd = maxf(fwd, off.dot(tip_dir))
+			if sl.state != Slasher.SWING:
+				break
+		check("TIP TRACE (%s): the KAGE tip follows the drawn line within 15 cm" % name, frames >= 3 and worst < 0.15 and worst_line < 0.15, "frames=%d max tip-target=%.3f m max tip-line=%.3f m" % [frames, worst, worst_line])
+		if name == "near":
+			check("BODY: a line close to him makes him step BACK first", back < -0.2, "step back %.2f m" % -back)
+		if name == "far":
+			check("BODY: a line out near the ring makes him lunge forward", fwd > 0.3, "lunge %.2f m" % fwd)
+		check("FEET (%s): planted feet do not slide (< 3 cm), he steps instead" % name, sp.foot_slide < 0.03, "max slide=%.3f m steps=%d" % [sp.foot_slide, sp.steps_taken])
+		await _wait_idle()
+		for i in 40:
+			await steps(1)
+	check("BODY: the step / lunge settles back after the swing", sp.root_off.length() < 0.05 and sp.w < 0.05, "offset=%.3f w=%.2f" % [sp.root_off.length(), sp.w])
+	await _settle_slash()
+
+
+## LIVE style: the blade follows the finger in real time (before the lift); then the default again.
+func _test_live_style() -> void:
+	var sl := _sl()
+	var panel: DebugPanel = main.get("panel")
+	await _settle_slash()
+	panel.set_style(1)
+	player.teleport(Vector3(-4.0, 0, 7.5))
+	rig.snap()
+	await steps(20)
+	var sp := sl.pose()
+	var pts := _arc(1.6, deg_to_rad(-160.0), deg_to_rad(-20.0), 16)
+	var max_w := await _draw_line(pts, false)
+	await steps(6)
+	check("LIVE: the blade follows the finger while it moves (swings before the lift)", sl.state == Slasher.SWING and sl.live and max_w > 0.5 and sl.trail.samples.size() > 2, "state=%d w=%.2f trail=%d" % [sl.state, max_w, sl.trail.samples.size()])
+	var last: Vector3 = pts[pts.size() - 1]
+	var h := player.global_position
+	var gap := Vector2(sp.last_tip.x - h.x - last.x, sp.last_tip.z - h.z - last.z).length()
+	check("LIVE: the tip sits under the finger", gap < 0.2, "gap=%.3f m" % gap)
+	_touch(Vector2.ZERO, false)
+	for i in 30:
+		await steps(1)
+	check("LIVE: lifting ends the swing (recovery)", sl.state == Slasher.RECOVER or sl.state == Slasher.IDLE, "state=%d" % sl.state)
+	panel.set_style(0)
+	check("default draw style is DRAW THEN RELEASE", sl.settings.draw_style == 0 and (load("res://settings/slash.tres") as SlashSettings).draw_style == 0)
+	await _settle_slash()
+	await _wait_idle()
 
 
 func _test_swing_pose() -> void:
@@ -802,29 +988,48 @@ func _test_swing_pose() -> void:
 	var sk := sp.get_skeleton()
 	var hood := sk.find_bone("HoodTip")
 	player.teleport(Vector3(-4.0, 0, 7.5))
+	player.facing = 0.0
 	await steps(30)
 	var runs0 := sp.runs
-	var vp := (main.get("stick") as FloatStick).size
-	var p0 := Vector2(vp.x * 0.8, vp.y * 0.45)
-	_touch(p0, true)
+	var facing0 := player.facing
+	await _draw_line(_arc(1.6, deg_to_rad(-200.0), deg_to_rad(-20.0), 16), false)
+	_touch(Vector2.ZERO, false)
 	var max_twist := 0.0
 	var max_cloth := 0.0
-	for i in 14:
-		_drag(p0 + Vector2(-50.0 * (i + 1), 25.0 * (i + 1)))
+	var max_w := 0.0
+	var max_look := 0.0
+	for i in 40:
 		await get_tree().process_frame
 		await steps(1)
 		max_twist = maxf(max_twist, absf(rad_to_deg(sp.last_twist)))
-		max_cloth = maxf(max_cloth, absf(float(hero.get("cloth"))))
-	var w: float = hero.get("swing_w")
-	check("FULL-BODY SWING: the pose changes on top of the animation (chest twists, cloth lags)", sp.runs > runs0 and w > 0.5 and max_twist > 8.0 and max_cloth > 0.01 and hood >= 0, "runs=%d w=%.2f chest twist=%.1f deg cloth=%.3f" % [sp.runs - runs0, w, max_twist, max_cloth])
-	var by: float = hero.get("swing_body_yaw")
-	var turn := absf(wrapf(by - (sl.blade + float(hero.get("BODY_OFF"))), -PI, PI))
-	check("FULL-BODY SWING: the whole body turns toward the blade", turn < 1.2, "body vs blade %.2f rad" % turn)
-	_touch(p0, false)
-	for i in 50:
+		max_cloth = maxf(max_cloth, absf(sp.cloth))
+		max_w = maxf(max_w, sp.w)
+		max_look = maxf(max_look, absf(sp.last_look))
+	check("FULL-BODY SWING: the pose changes on top of the animation (waist twists, head looks, cloth lags)", sp.runs > runs0 and max_w > 0.9 and max_twist > 8.0 and max_cloth > 0.01 and max_look > 0.05 and hood >= 0, "runs=%d w=%.2f twist=%.1f deg cloth=%.3f look=%.2f" % [sp.runs - runs0, max_w, max_twist, max_cloth, max_look])
+	for i in 60:
 		await steps(1)
-	check("FULL-BODY SWING: it settles back to the animation after the swing", float(hero.get("swing_w")) < 0.05, "w=%.2f" % float(hero.get("swing_w")))
+	check("FULL-BODY SWING: it settles back to the animation after the swing", sp.w < 0.05, "w=%.2f" % sp.w)
+	check("FULL-BODY SWING: he keeps facing where the cut ended (no snap back)", absf(wrapf(player.facing - facing0, -PI, PI)) > 0.2 and absf(wrapf(pivot.rotation.y - player.facing, -PI, PI)) < 0.01, "facing %.2f -> %.2f" % [facing0, player.facing])
 	await _settle_slash()
+
+
+## Impact strength follows the blade speed at contact; the render QUALITY levels.
+func _test_impact_and_quality() -> void:
+	var sl := _sl()
+	check("IMPACT: a faster blade hits harder (hit-stop, shake, goo, fling scale with it)", sl.impact_for(4.0) < sl.impact_for(14.0) and sl.impact_for(14.0) < sl.impact_for(30.0) and absf(sl.impact_for(sl.settings.impact_ref_speed) - 1.0) < 0.001, "4 m/s=%.2f 14=%.2f 30=%.2f" % [sl.impact_for(4.0), sl.impact_for(14.0), sl.impact_for(30.0)])
+	var q: Quality = main.get("quality")
+	check("QUALITY node exists and starts on AUTO", q != null and Quality.auto, "label=%s" % Quality.label())
+	if q == null:
+		return
+	q.choose(Quality.LOW)
+	var vp := get_viewport()
+	var low_ok := vp.scaling_3d_scale <= 0.61 and Quality.max_debris <= 8 and Quality.max_splats <= 14 and Quality.goo_scale < 0.9 and vp.msaa_3d == Viewport.MSAA_DISABLED
+	q.choose(Quality.HIGH)
+	var high_ok := Quality.max_debris > 8 and Quality.goo_scale >= 1.0
+	q.choose(Quality.MED, true)
+	check("QUALITY LOW / MED / HIGH change render scale, MSAA, shadows, goo and debris caps", low_ok and high_ok and Quality.auto and Quality.tier == Quality.MED, "now %s x%.2f" % [Quality.label(), Quality.scale])
+	var panel: DebugPanel = main.get("panel")
+	check("SLASH panel has QUALITY (AUTO / LOW / MED / HIGH) and DRAW / LIVE buttons", panel.quality_buttons.size() == 4 and panel.style_buttons.size() == 2 and sl.settings.copy_text().contains("quality="))
 
 
 func _test_part_detach() -> void:
@@ -872,17 +1077,20 @@ func _test_kill_and_respawn() -> void:
 	var stops0 := sl.juice.hitstops
 	var respawns0 := sp.respawns
 	# A real stroke through the body (STICK and DRAW), like the ?demo=slash screenshot.
-	player.teleport(d.global_position + Vector3(0.3, 0, 2.0))
+	player.teleport(d.global_position + Vector3(0.0, 0, 1.6))
 	rig.snap()
 	await steps(5)
 	var cam := rig.cam
-	var a := cam.unproject_position(d.global_position + Vector3(2.6, 0, 0.8))
-	var b := cam.unproject_position(d.global_position + Vector3(-2.6, 0, 0.2))
+	var a := cam.unproject_position(d.global_position + Vector3(1.6, 0, 0.3))
+	var b := cam.unproject_position(d.global_position + Vector3(-1.6, 0, 0.0))
 	_touch(a, true)
 	var min_scale := 1.0
 	var shook := false
-	for i in 25:
-		_drag(a.lerp(b, float(i + 1) / 25.0))
+	for i in 12:
+		_drag(a.lerp(b, float(i + 1) / 12.0))
+		await steps(1)
+	_touch(b, false)   # DRAW THEN RELEASE: the swing (and the cut) comes on the lift.
+	for i in 60:
 		await steps(1)
 		min_scale = minf(min_scale, Engine.time_scale)
 		shook = shook or rig.shake_offset.length() > 0.001
@@ -891,9 +1099,10 @@ func _test_kill_and_respawn() -> void:
 				await get_tree().process_frame
 				min_scale = minf(min_scale, Engine.time_scale)
 				shook = shook or rig.shake_offset.length() > 0.001
-	_touch(b, false)
+			break
 	check("a stroke through the body kills the dummy (parts fly)", sl.kills > kills0 and (not is_instance_valid(d) or not d.alive), "kills=%d" % (sl.kills - kills0))
 	check("JUICE: hit-stop, camera shake and kill slow-mo fire", sl.juice.hitstops > stops0 and shook and min_scale < 0.95, "hitstops=%d shake=%s min time scale=%.2f" % [sl.juice.hitstops - stops0, shook, min_scale])
+	check("IMPACT: the hit's strength came from the blade speed at contact", sl.last_hit_speed > 1.0 and absf(sl.last_impact - sl.impact_for(sl.last_hit_speed)) < 0.001, "speed=%.1f m/s impact=%.2f" % [sl.last_hit_speed, sl.last_impact])
 	# Respawn 1.5 s (game time) after it is destroyed.
 	var t := 0.0
 	sl.juice.reset()

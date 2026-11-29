@@ -14,6 +14,7 @@ var stick: FloatStick
 var panel: DebugPanel
 var vignette: TextureRect
 var slash_input: SlashInput
+var quality: Quality
 var load_log: Array = []   ## [step, progress] pairs as they really happened (tests).
 var boot_done := false     ## True once the loading screen starts to fade (everything built and warmed).
 
@@ -25,6 +26,9 @@ var boot_done := false     ## True once the loading screen starts to fade (every
 ## 0.68 - 0.74 the dummy (built and placed) and the UI.
 ## 0.74 - 1.00 shader warm-up: each material drawn once, a few per frame (ShaderWarm).
 func _ready() -> void:
+	quality = Quality.new()
+	quality.name = "Quality"
+	add_child(quality)
 	loading = LoadingScreen.new()
 	add_child(loading)
 	player.process_mode = Node.PROCESS_MODE_DISABLED
@@ -122,6 +126,7 @@ func _build_ui() -> void:
 	hud.move_child(slash_input, 0)
 	slash_input.slasher = slasher
 	slash_input.stick = stick
+	panel.quality = quality
 	panel.setup_slash(slasher, spawner, stick)
 	stick.blockers = panel.blockers()
 	slash_input.blockers = panel.blockers()
@@ -160,7 +165,7 @@ func _process(delta: float) -> void:
 		_stats_t += delta
 		if _stats_on == 1 and _stats_t > 2.0:
 			_stats_t = 0.0
-			print("STATS draw_calls=%d triangles=%d fps=%d" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second()])
+			print("STATS draw_calls=%d triangles=%d fps=%d quality=%s scale=%.2f" % [RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME), RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME), Engine.get_frames_per_second(), Quality.label(), Quality.scale])
 
 
 ## ?demo=slash: a scripted stroke through the dummy, frozen a few frames after the first cut so the.
@@ -169,13 +174,13 @@ func _demo_slash() -> void:
 	var d := spawner.dummy
 	if d == null:
 		return
-	player.teleport(d.global_position + Vector3(0.3, 0, 2.0))
+	player.teleport(d.global_position + Vector3(0.0, 0, 1.6))
 	rig.snap()
 	for i in 20:
 		await get_tree().physics_frame
 	var cam := rig.cam
-	var a := cam.unproject_position(d.global_position + Vector3(2.6, 0, 0.8))
-	var b := cam.unproject_position(d.global_position + Vector3(-2.6, 0, 0.2))
+	var a := cam.unproject_position(d.global_position + Vector3(1.6, 0, 0.3))
+	var b := cam.unproject_position(d.global_position + Vector3(-1.6, 0, 0.0))
 	# Dev switches to isolate effects: &nogoo=1 &notrail=1 &noimpact=1.
 	if _query().contains("nogoo=1"):
 		slasher.settings.goo_amount = 0.0
@@ -192,9 +197,12 @@ func _demo_slash() -> void:
 	slasher.cut.connect(func(_d: CyborgDummy, _r: String) -> void: hit[0] += 1)
 	slasher.press(a)
 	var n := 24
-	var after := 0
 	for i in n + 1:
 		slasher.drag(a.lerp(b, float(i) / n))
+		await get_tree().physics_frame
+	slasher.release(b)   # DRAW THEN RELEASE: the swing starts on the lift.
+	var after := 0
+	for i in 120:
 		await get_tree().physics_frame
 		if hit[0] > 0:
 			after += 1

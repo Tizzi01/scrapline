@@ -1,66 +1,502 @@
 class_name SwingPose
 extends SkeletonModifier3D
-## PROCEDURAL FULL-BODY SWING on top of Idle / Run (until hand-made swing clips exist).
-## Runs after the animation each frame and bends the pose toward the blade:
-##   - hips, waist (Spine) and Chest twist toward the stroke, the chest LEADS the blade,
-##   - the right arm and the sword follow through (their own spring, so they lag, then overshoot),
-##   - the left arm counter-swings for balance, the head looks along the slash,
-##   - HoodTip, Flap and SashTail trail behind with a lag spring (follow-through),
-##   - everything overshoots and settles (springs in hinge_model.gd).
-## All the numbers that matter are in settings/slash.tres (body_twist, settle, body_speed, cloth_lag).
-## Hinge_model.gd owns the springs and feeds this node; this node only writes bone rotations.
+## PROCEDURAL FULL-BODY SWING SOLVE on top of Idle / Run (until hand-made swing clips exist).
+## Runs after the animation every frame. The Slasher feeds a blade TIP TARGET (world) moving along.
+## The drawn line, its direction, where the body should stand (a step back / lunge), how far to drop.
+## The hips and a hop. This node makes HINGE's KAGE blade tip land on that target:
+## 1. ROOT (the Root bone): the whole body steps toward the planned offset, yaws to face the cut.
+## (right side toward it), drops for low cuts / deep lunges, hops on big sweeps. Springs with.
+## Follow_lag and settle (overshoot), so it moves like a body, not a camera.
+## 2. WAIST: hips, spine and chest twist the rest of the way toward the tip, the chest LEADS along.
+## The cut; the spine leans forward to reach far and bends down for low cuts.
+## 3. HEAD looks at the tip; the LEFT ARM counter-swings for balance.
+## 4. SWORD ARM: an analytic two-bone IK (upper arm, forearm) puts the HAND where the blade must.
+## Start, and the wrist is turned so the blade points from the shoulder out to the tip (tilted.
+## Along the line by blade_lean) with the glowing edge facing the way it moves. The tip lands on.
+## The target exactly whenever it is in reach (the step / lunge makes sure it is).
+## 5. FEET: each foot is PINNED to the ground where it stands (two-bone leg IK, the knee bends) and.
+## STEPS (lift, short arc) only when the body has moved or turned too far from it, so the feet.
+## Never slide while he twists, steps back or lunges.
+## 6. HoodTip, Flap and SashTail trail behind the turn (follow-through), then everything settles.
+## Godot 4.7 has TwoBoneIK3D, but the target here is the BLADE TIP (not the wrist) and the feet need.
+## Planting / stepping, so the solve is one analytic pass in this node (deterministic, tested).
+## Hinge_model.gd forwards drive_swing() here. All tuning is in settings/slash.tres.
 
-var hinge: Node   ## Hinge_model.gd (reads swing_w, chest_yaw, arm_yaw, head_yaw, cloth, lean).
+var hinge: Node   ## Hinge_model.gd (blade_len, tip_clearance, move_amount).
 var ok := false
 var runs := 0     ## How many frames it changed the pose (tests).
-var last_twist := 0.0   ## Chest twist applied last frame (rad). The skeleton restores the animated pose.
-                        ## After drawing, so outside code reads the result here (tests, debug).
-var last_look := 0.0    ## Head turn applied last frame (rad).
-var tip_lift := 0.0     ## Current hand lift that keeps a long blade's tip off the ground (rad).
-var min_tip_y := 99.0   ## Lowest tip height seen (m, tests).
 var sword_axis_socket := Vector3.UP
+var edge_axis_socket := Vector3.LEFT   ## Where the glowing edge faces, in WeaponSocket.R space.
 var bones := {}
-var axes := {}    ## Bone to local axis that points along the limb (or the sword).
-const ARM_PITCH := 0.2      ## Blade a little below horizontal (rad).
+
+# ---- inputs (drive())
+var active := false
+var hold := false                 ## Mode A: the body's facing is held during the swing, handed over after.
+var tip_target := Vector3.ZERO    ## World.
+var tip_tan := Vector3.ZERO       ## World, flat (direction the tip moves).
+var root_target := Vector3.ZERO   ## World flat offset of the body (step back / lunge).
+var drop_target := 0.0            ## Hips drop (m).
+var hop := 0.0                    ## Hop height now (m).
+var tune: SlashSettings
+
+# ---- state
+var w := 0.0                      ## 0 = pure animation .. 1 = full solve.
+var root_off := Vector3.ZERO      ## Applied (spring) body offset, world flat.
+var _root_off_v := Vector3.ZERO
+var drop := 0.0
+var _drop_v := 0.0
+var root_yaw := 0.0               ## Whole-body turn on top of ModelPivot (rad).
+var _root_yaw_v := 0.0
+var twist := 0.0                  ## Waist twist on top of the root turn (rad).
+var _twist_v := 0.0
+var _total := 0.0                 ## Unwrapped yaw the chest wants (relative to the pivot).
+var _total_prev := 0.0
+var _have_total := false
+var cloth := 0.0
+var _cloth_v := 0.0
+var lean := 0.0
+var _hold_was := false
+
+# ---- outputs (tests, Slasher)
+var last_tip := Vector3.ZERO      ## The KAGE tip as posed this frame (world).
+var last_hand := Vector3.ZERO     ## The sword hand (world).
+var has_tip := false
+var tip_error := 0.0              ## Flat distance tip to target this frame (m, while solving).
+var last_twist := 0.0             ## Chest twist applied last frame (rad).
+var last_look := 0.0              ## Head turn applied last frame (rad).
+var tip_lift := 0.0               ## Hand lift that keeps a long blade's tip off the ground (running).
+var min_tip_y := 99.0             ## Lowest tip height seen (m, tests).
+var steps_taken := 0
+var foot_slide := 0.0             ## Largest slide of a PLANTED foot since the last reset (m, tests).
+var feet := [{}, {}]              ## Per foot: plant, planted, t, from, to.
+
+const BODY_OFF := 0.6             ## The body faces this far (rad) left of the blade: a right-hand cut.
+const STEP_DIST := 0.2            ## A planted foot steps when its natural spot is this far away (m).
+const STEP_TIME := 0.11           ## One step (s).
+const STEP_LIFT := 0.07           ## Foot lift during a step (m).
+const STANCE_DROP := 0.06         ## A fighting stance: the hips sit this much lower during a swing (knees soft).
 
 
-func setup(sk: Skeleton3D, sword_axis_socket: Vector3) -> void:
-	for n in ["Hips", "Spine", "Chest", "Neck", "Head", "HoodTip", "Flap", "SashTail", "Shoulder.R",
-			"UpperArm.R", "LowerArm.R", "Hand.R", "WeaponSocket.R", "UpperArm.L", "LowerArm.L"]:
+func setup(sk: Skeleton3D, sword_axis: Vector3, edge_axis := Vector3.LEFT) -> void:
+	for n in ["Root", "Hips", "Spine", "Chest", "Neck", "Head", "HoodTip", "Flap", "SashTail", "Shoulder.R",
+			"UpperArm.R", "LowerArm.R", "Hand.R", "WeaponSocket.R", "UpperArm.L", "LowerArm.L",
+			"UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"]:
 		bones[n] = sk.find_bone(n)
-	ok = bones["Chest"] >= 0 and bones["UpperArm.R"] >= 0 and bones["Hand.R"] >= 0
-	if not ok:
-		return
-	axes["UpperArm.R"] = _limb_axis(sk, "UpperArm.R", "LowerArm.R")
-	axes["LowerArm.R"] = _limb_axis(sk, "LowerArm.R", "Hand.R")
-	axes["UpperArm.L"] = _limb_axis(sk, "UpperArm.L", "LowerArm.L")
-	# The sword axis in Hand.R space (the sword rides on WeaponSocket.R, a child of the hand).
-	var hand_rest := sk.get_bone_global_rest(bones["Hand.R"])
-	var sock_rest := sk.get_bone_global_rest(bones["WeaponSocket.R"]) if bones["WeaponSocket.R"] >= 0 else hand_rest
-	var world_axis := sock_rest.basis * sword_axis_socket
-	axes["Hand.R"] = (hand_rest.basis.inverse() * world_axis).normalized()
-	sword_axis_socket = sword_axis_socket.normalized() if sword_axis_socket.length() > 0.0 else Vector3.UP
+	ok = bones["Chest"] >= 0 and bones["UpperArm.R"] >= 0 and bones["Hand.R"] >= 0 and bones["WeaponSocket.R"] >= 0
+	sword_axis_socket = sword_axis.normalized() if sword_axis.length() > 0.0 else Vector3.UP
+	var e := edge_axis - sword_axis_socket * edge_axis.dot(sword_axis_socket)
+	edge_axis_socket = e.normalized() if e.length() > 1e-3 else sword_axis_socket.cross(Vector3.FORWARD).normalized()
+	for f in feet:
+		f["planted"] = false
 
 
-func _limb_axis(sk: Skeleton3D, bone: String, child: String) -> Vector3:
-	var b := sk.get_bone_global_rest(bones[bone])
-	var c := sk.get_bone_global_rest(sk.find_bone(child))
-	return (b.basis.inverse() * (c.origin - b.origin)).normalized()
+## The Slasher's per-frame order (through hinge_model.drive_swing).
+func drive(on: bool, tip_w: Vector3, tan: Vector3, off: Vector3, drop_m: float, hop_m: float, hold_body: bool, t: SlashSettings) -> void:
+	active = on
+	tune = t
+	if on:
+		tip_target = tip_w
+		tip_tan = Vector3(tan.x, 0.0, tan.z)
+		root_target = Vector3(off.x, 0.0, off.z)
+		drop_target = drop_m
+		hop = hop_m
+		hold = hold_body
+	else:
+		root_target = Vector3.ZERO
+		drop_target = 0.0
+		hop = 0.0
+
+
+func reset_metrics() -> void:
+	foot_slide = 0.0
+	steps_taken = 0
+	tip_error = 0.0
 
 
 func _process_modification_with_delta(delta: float) -> void:
-	_modify()
-	_clear_tip(delta)
-
-
-## Long blades: if the (animated or swung) pose puts the tip below hinge.tip_clearance, raise the sword.
-## Hand about the axis that lifts the tip straight up. Smoothed, so it never pops.
-func _clear_tip(delta: float) -> void:
-	if not ok or hinge == null or bones.get("WeaponSocket.R", -1) < 0:
+	if not ok or hinge == null:
 		return
 	var sk := get_skeleton()
 	if sk == null:
 		return
+	var t := tune if tune != null else SlashSettings.new()
+	var rate := 14.0 if active else maxf(1.5, t.body_speed / 6.0)
+	w = move_toward(w, 1.0 if active else 0.0, delta * rate)
+	hinge.set("swing_w", w)
+	hinge.set("swing_active", active)
+	hinge.set("swing_hold", hold and (active or w > 0.0))
+	if w > 0.002:
+		_solve(sk, minf(delta, 1.0 / 20.0), t)
+	else:
+		_rest()
+	if w < 0.05:
+		_clear_tip(sk, delta)
+	_measure(sk)
+
+
+func _rest() -> void:
+	root_off = Vector3.ZERO
+	_root_off_v = Vector3.ZERO
+	drop = 0.0
+	_drop_v = 0.0
+	root_yaw = 0.0
+	_root_yaw_v = 0.0
+	twist = 0.0
+	_twist_v = 0.0
+	_have_total = false
+	cloth = 0.0
+	_cloth_v = 0.0
+	hold = false
+	_hold_was = false
+	for f in feet:
+		f["planted"] = false
+	hinge.set("swing_hold", false)
+
+
+static func _spring(x: float, v: float, target: float, om: float, z: float, dt: float) -> Vector2:
+	v += (om * om * (target - x) - 2.0 * z * om * v) * dt
+	return Vector2(x + v * dt, v)
+
+
+func _yaw(v: Vector3) -> float:
+	return atan2(-v.x, -v.z)
+
+
+static func _dir(yaw: float) -> Vector3:
+	return Vector3(-sin(yaw), 0.0, -cos(yaw))
+
+
+# ------------------------------------------------------------------ the solve
+
+func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
+	runs += 1
+	var pv := hinge.get_parent() as Node3D   # ModelPivot.
+	var player := pv.get_parent() as Node3D if pv != null else null
+	# Hand the held facing over to the pivot when the swing let us go (the feet stay where they are).
+	if _hold_was and not active and pv != null and player is Player:
+		pv.rotation.y = wrapf(pv.rotation.y + root_yaw * w, -PI, PI)
+		(player as Player).facing = pv.rotation.y
+		_total -= root_yaw
+		_total_prev = _total
+		root_yaw = 0.0
+		_root_yaw_v = 0.0
+		hold = false
+	_hold_was = hold and active
+	var B := sk.global_transform
+	var Bo := B.basis.orthonormalized()
+	var Bi := Bo.inverse()
+	var up_s := (Bi * Vector3.UP).normalized()
+	var pivot_yaw := _yaw(Bo * Vector3.FORWARD)
+	var origin := Vector3(B.origin.x, 0.0, B.origin.z)
+	var ground := player.global_position.y if player != null else 0.0
+	var lag := maxf(t.follow_lag, 0.012)
+	var z := t.settle
+	var om := 2.0 * maxf(z, 0.3) / lag
+	# ---- natural feet (the animation, before the body moves)
+	var nat_pre: Array[Vector3] = [_wp(sk, B, "Foot.L"), _wp(sk, B, "Foot.R")]
+	# ---- 1. ROOT: offset, drop, hop, yaw
+	var ro := _vspring(root_off, _root_off_v, root_target, om * 0.9, z, dt)
+	root_off = ro[0]
+	_root_off_v = ro[1]
+	var dr := _spring(drop, _drop_v, (drop_target + STANCE_DROP) if active else 0.0, om, 0.8, dt)
+	drop = dr.x
+	_drop_v = dr.y
+	var body_c := origin + root_off * w
+	var to_tip := Vector3(tip_target.x - body_c.x, 0.0, tip_target.z - body_c.z)
+	if active and to_tip.length() > 0.08:
+		var want := wrapf(_yaw(to_tip) + BODY_OFF - pivot_yaw, -PI, PI)
+		if not _have_total:
+			_total = want
+			_total_prev = want
+			_have_total = true
+		_total = _total_prev + wrapf(want - _total_prev, -PI, PI)
+	var yaw_vel := (_total - _total_prev) / maxf(dt, 1e-4)
+	_total_prev = _total
+	var ry := _spring(root_yaw, _root_yaw_v, _total if active else root_yaw, om * 0.45, z, dt)
+	root_yaw = ry.x
+	_root_yaw_v = ry.y
+	var lead := clampf(yaw_vel * 0.05, -0.5, 0.5) * t.body_twist if active else 0.0
+	var tw_t := clampf(_total - root_yaw + lead, -1.4, 1.4) * t.body_twist if active else 0.0
+	var tw := _spring(twist, _twist_v, tw_t, om * 1.6, z, dt)
+	twist = tw.x
+	_twist_v = tw.y
+	var ri := bones.get("Root", -1) as int
+	if ri >= 0:
+		var rg := sk.get_bone_global_pose(ri)
+		var q := Quaternion(up_s, root_yaw * w)
+		sk.set_bone_pose_rotation(ri, (q * rg.basis.get_rotation_quaternion()).normalized())
+		var lift := hop * w - drop * w
+		sk.set_bone_pose_position(ri, rg.origin + Bi * (root_off * w) + up_s * lift / maxf(B.basis.get_scale().y, 1e-3))
+	# ---- 2. WAIST: twist (chest leads), lean
+	var tw_now := twist * w
+	last_twist = tw_now
+	_rot(sk, "Hips", Quaternion(up_s, tw_now * 0.22))
+	_rot(sk, "Spine", Quaternion(up_s, tw_now * 0.33))
+	_rot(sk, "Chest", Quaternion(up_s, tw_now * 0.45))
+	var chest_yaw := pivot_yaw + root_yaw * w + tw_now
+	var fwd := _dir(chest_yaw)
+	var right := fwd.cross(Vector3.UP).normalized()
+	var reach := Vector3(tip_target.x - body_c.x, 0, tip_target.z - body_c.z).length()
+	var lean_t := (0.28 * smoothstep(1.15, 1.75, reach) + 0.35 * clampf(drop_target / maxf(t.crouch, 0.01), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.2, reach))) if active else 0.0
+	lean = lerpf(lean, lean_t, 1.0 - exp(-dt * om))
+	_rot(sk, "Spine", Quaternion((Bi * right).normalized(), -lean * 0.6 * w))
+	_rot(sk, "Chest", Quaternion((Bi * right).normalized(), -lean * 0.4 * w))
+	# ---- 3. HEAD looks at the tip, LEFT ARM counter-swings
+	if bones.get("Head", -1) >= 0:
+		var hg := sk.get_bone_global_pose(bones["Head"])
+		var cur_head := _yaw(Bo * (hg.basis * Vector3.FORWARD))
+		var head_want := _yaw(Vector3(tip_target.x - B.origin.x, 0, tip_target.z - B.origin.z))
+		var look := clampf(wrapf(head_want - cur_head, -PI, PI), -1.0, 1.0) * w * (1.0 if active else 0.5)
+		last_look = look
+		_rot(sk, "Neck", Quaternion(up_s, look * 0.4))
+		_rot(sk, "Head", Quaternion(up_s, look * 0.6))
+	_rot(sk, "UpperArm.L", Quaternion(up_s, -clampf(tw_now, -1.0, 1.0) * 0.5))
+	# ---- 4. FEET: pinned, stepping
+	_legs(sk, B, Bo, nat_pre, fwd, dt)
+	# ---- 5. SWORD ARM: blade tip on the target
+	_arm(sk, B, Bo, Bi, right, t)
+	# ---- 6. CLOTH follow-through
+	var c := _spring(cloth, _cloth_v, clampf(-yaw_vel * 0.09, -0.9, 0.9) * t.cloth_lag, 11.0, 0.25, dt)
+	cloth = c.x
+	_cloth_v = c.y
+	var right_s := (Bi * right).normalized()
+	for b in [["HoodTip", 1.0], ["Flap", 0.8], ["SashTail", 1.2]]:
+		var k: float = b[1]
+		_rot(sk, b[0], Quaternion(up_s, cloth * k * w))
+		_rot(sk, b[0], Quaternion(right_s, -absf(cloth) * 0.6 * k * w))
+
+
+func _vspring(x: Vector3, v: Vector3, target: Vector3, om: float, z: float, dt: float) -> Array:
+	v += (om * om * (target - x) - 2.0 * z * om * v) * dt
+	return [x + v * dt, v]
+
+
+# ------------------------------------------------------------------ sword arm
+
+func _arm(sk: Skeleton3D, B: Transform3D, Bo: Basis, Bi: Basis, right: Vector3, t: SlashSettings) -> void:
+	var iu: int = bones["UpperArm.R"]
+	var il: int = bones["LowerArm.R"]
+	var ih: int = bones["Hand.R"]
+	var isk: int = bones["WeaponSocket.R"]
+	var q_u := sk.get_bone_pose_rotation(iu)
+	var q_l := sk.get_bone_pose_rotation(il)
+	var q_h := sk.get_bone_pose_rotation(ih)
+	var S := B * sk.get_bone_global_pose(iu).origin
+	var E := B * sk.get_bone_global_pose(il).origin
+	var Hc := B * sk.get_bone_global_pose(ih).origin
+	var l1 := S.distance_to(E)
+	var l2 := E.distance_to(Hc)
+	var sc := B.basis.get_scale().x
+	var T := tip_target
+	var blade: float = hinge.get("blade_len")
+	var sock := sk.get_bone_pose(isk)
+	var a_h := (sock.basis * sword_axis_socket).normalized()
+	var e_h := (sock.basis * edge_axis_socket)
+	e_h = (e_h - a_h * e_h.dot(a_h)).normalized()
+	var tip_local := sock.origin + a_h * blade   # The tip in hand space.
+	var tan := tip_tan.normalized() if tip_tan.length() > 1e-3 else right
+	var r := T - S
+	var out := r.normalized() if r.length() > 1e-3 else _dir(0.0)
+	var b := (out + tan * t.blade_lean).normalized()
+	var M := Basis()
+	var H := Vector3.ZERO
+	var lmax := (l1 + l2) * 0.995
+	# Lean the blade toward the straight shoulder to tip line until the hand is in reach.
+	for i in 5:
+		var bi := b.slerp(out, float(i) / 4.0) if i > 0 else b
+		M = _hand_basis(bi, tan, a_h, e_h)
+		H = T - M * tip_local * sc
+		if S.distance_to(H) <= lmax:
+			break
+	if S.distance_to(H) > lmax:
+		H = S + (H - S).normalized() * lmax
+	var lmin := absf(l1 - l2) + 0.02
+	if S.distance_to(H) < lmin:
+		H = S + ((H - S).normalized() if (H - S).length() > 1e-4 else Vector3.DOWN) * lmin
+	# Two-bone IK: the elbow sits down and out to the right.
+	var pole := S + (Vector3.DOWN * 0.7 + right * 0.5 - _flat(r).normalized() * 0.1).normalized()
+	var E2 := _knee(S, H, l1, l2, pole)
+	_aim_world(sk, Bo, iu, E - S, E2 - S)
+	var Hn := B * sk.get_bone_global_pose(ih).origin
+	var En := B * sk.get_bone_global_pose(il).origin
+	_aim_world(sk, Bo, il, Hn - En, H - En)
+	# The wrist: the blade along b, the glowing edge facing the cut.
+	var pi := sk.get_bone_parent(ih)
+	var pg := sk.get_bone_global_pose(pi).basis.orthonormalized()
+	var g := (Bi * M).orthonormalized()
+	sk.set_bone_pose_rotation(ih, (pg.inverse() * g).get_rotation_quaternion())
+	# IK stiffness / swing weight: blend with the animated arm.
+	var k := clampf(t.ik_stiffness * w, 0.0, 1.0)
+	if k < 0.999:
+		sk.set_bone_pose_rotation(iu, q_u.slerp(sk.get_bone_pose_rotation(iu), k))
+		sk.set_bone_pose_rotation(il, q_l.slerp(sk.get_bone_pose_rotation(il), k))
+		sk.set_bone_pose_rotation(ih, q_h.slerp(sk.get_bone_pose_rotation(ih), k))
+
+
+## World basis of the sword hand so that the blade (hand-space a_h) points along b and the edge.
+## (hand-space e_h) faces the way the tip moves.
+func _hand_basis(b: Vector3, tan: Vector3, a_h: Vector3, e_h: Vector3) -> Basis:
+	var e := tan - b * tan.dot(b)
+	if e.length() < 1e-3:
+		e = Vector3.DOWN - b * b.y
+		if e.length() < 1e-3:
+			e = b.cross(Vector3.RIGHT)
+	e = e.normalized()
+	var fw := Basis(b, e, b.cross(e))
+	var fh := Basis(a_h, e_h, a_h.cross(e_h))
+	return fw * fh.transposed()
+
+
+## Two-bone IK: the middle joint for a chain from A (lengths l1, l2) reaching T, bending toward pole.
+static func _knee(A: Vector3, T: Vector3, l1: float, l2: float, pole: Vector3) -> Vector3:
+	var at := T - A
+	var d := clampf(at.length(), absf(l1 - l2) + 1e-4, l1 + l2 - 1e-4)
+	var n := at.normalized() if at.length() > 1e-5 else Vector3.DOWN
+	var cos_a := clampf((l1 * l1 + d * d - l2 * l2) / (2.0 * l1 * d), -1.0, 1.0)
+	var p := pole - A
+	var u := p - n * p.dot(n)
+	if u.length() < 1e-4:
+		u = n.cross(Vector3.RIGHT)
+		if u.length() < 1e-4:
+			u = n.cross(Vector3.FORWARD)
+	u = u.normalized()
+	return A + n * (l1 * cos_a) + u * (l1 * sqrt(maxf(0.0, 1.0 - cos_a * cos_a)))
+
+
+# ------------------------------------------------------------------ feet
+
+func _legs(sk: Skeleton3D, B: Transform3D, Bo: Basis, nat_pre: Array[Vector3], fwd: Vector3, dt: float) -> void:
+	var move: float = hinge.call("move_amount") if hinge.has_method("move_amount") else 0.0
+	var pin := w * (1.0 - clampf(move * 3.0, 0.0, 1.0))
+	var names := [["UpperLeg.L", "LowerLeg.L", "Foot.L"], ["UpperLeg.R", "LowerLeg.R", "Foot.R"]]
+	var other_stepping := [false, false]
+	for i in 2:
+		other_stepping[i] = feet[1 - i].get("t", 1.0) < 1.0
+	for i in 2:
+		var nm: Array = names[i]
+		var iu: int = bones[nm[0]]
+		var il: int = bones[nm[1]]
+		var iff: int = bones[nm[2]]
+		if iu < 0 or il < 0 or iff < 0:
+			continue
+		var f: Dictionary = feet[i]
+		var hip := B * sk.get_bone_global_pose(iu).origin
+		var K := B * sk.get_bone_global_pose(il).origin
+		var N := B * sk.get_bone_global_pose(iff).origin     # Natural spot after the body moved.
+		var foot_basis := sk.get_bone_global_pose(iff).basis
+		var l1 := hip.distance_to(K)
+		var l2 := K.distance_to(N)
+		var nflat := Vector3(N.x, 0.0, N.z)
+		if pin < 0.5 or not f.get("planted", false):
+			f["plant"] = nflat
+			f["planted"] = true
+			f["t"] = 1.0
+			f["slide0"] = nflat
+		var plant: Vector3 = f["plant"]
+		var st: float = f.get("t", 1.0)
+		var y := nat_pre[i].y
+		var lift := 0.0
+		if st < 1.0:
+			st = minf(1.0, st + dt / STEP_TIME)
+			f["t"] = st
+			var e := st * st * (3.0 - 2.0 * st)
+			var to: Vector3 = nflat   # Land where the body now wants the foot.
+			plant = (f["from"] as Vector3).lerp(to, e)
+			lift = STEP_LIFT * sin(PI * st)
+			if st >= 1.0:
+				plant = to
+				f["slide0"] = to
+			f["plant"] = plant
+		else:
+			var need := plant.distance_to(nflat) > STEP_DIST or Vector3(plant.x, y, plant.z).distance_to(hip) > (l1 + l2) * 0.995
+			if need and pin > 0.5 and (not other_stepping[i] or plant.distance_to(nflat) > STEP_DIST * 2.0):
+				f["from"] = plant
+				f["t"] = 0.0
+				other_stepping[1 - i] = true
+				steps_taken += 1
+		var target := Vector3(plant.x, y + lift + hop * w * 0.7, plant.z)
+		target = N.lerp(target, pin)
+		var pole := K + fwd * 0.5
+		var K2 := _knee(hip, target, l1, l2, pole)
+		_aim_world(sk, Bo, iu, K - hip, K2 - hip)
+		var Nn := B * sk.get_bone_global_pose(iff).origin
+		var Kn := B * sk.get_bone_global_pose(il).origin
+		_aim_world(sk, Bo, il, Nn - Kn, target - Kn)
+		# Keep the foot's own orientation (flat on the ground).
+		var pg := sk.get_bone_global_pose(sk.get_bone_parent(iff)).basis.orthonormalized()
+		sk.set_bone_pose_rotation(iff, (pg.inverse() * foot_basis.orthonormalized()).get_rotation_quaternion())
+		# Slide check: a planted foot must stay where it was put down.
+		if pin > 0.99 and f.get("t", 1.0) >= 1.0 and hop < 0.01:
+			var actual := B * sk.get_bone_global_pose(iff).origin
+			var s0: Vector3 = f.get("slide0", plant)
+			foot_slide = maxf(foot_slide, Vector2(actual.x - s0.x, actual.z - s0.z).length())
+
+
+# ------------------------------------------------------------------ helpers
+
+func _flat(v: Vector3) -> Vector3:
+	return Vector3(v.x, 0.0, v.z)
+
+
+func _wp(sk: Skeleton3D, B: Transform3D, bone: String) -> Vector3:
+	var i: int = bones.get(bone, -1)
+	return B * sk.get_bone_global_pose(i).origin if i >= 0 else B.origin
+
+
+## Turn bone i (in world terms) so that world direction `from` points along `to`.
+func _aim_world(sk: Skeleton3D, Bo: Basis, i: int, from: Vector3, to: Vector3) -> void:
+	if from.length() < 1e-5 or to.length() < 1e-5:
+		return
+	var Bi := Bo.inverse()
+	var a := (Bi * from).normalized()
+	var b := (Bi * to).normalized()
+	var d := a.dot(b)
+	if d > 0.999999:
+		return
+	var q: Quaternion
+	if d < -0.9999:
+		var axis := a.cross(Vector3.RIGHT)
+		if axis.length() < 1e-3:
+			axis = a.cross(Vector3.FORWARD)
+		q = Quaternion(axis.normalized(), PI)
+	else:
+		q = Quaternion(a, b)
+	var g := sk.get_bone_global_pose(i)
+	var p := sk.get_bone_parent(i)
+	var pg := sk.get_bone_global_pose(p).basis.orthonormalized() if p >= 0 else Basis()
+	var nb := Basis(q) * g.basis.orthonormalized()
+	sk.set_bone_pose_rotation(i, (pg.inverse() * nb).orthonormalized().get_rotation_quaternion())
+
+
+func _rot(sk: Skeleton3D, bone: String, q: Quaternion) -> void:
+	var i: int = bones.get(bone, -1)
+	if i < 0:
+		return
+	var g := sk.get_bone_global_pose(i)
+	var p := sk.get_bone_parent(i)
+	var pg := sk.get_bone_global_pose(p) if p >= 0 else Transform3D()
+	var nb := Basis(q) * g.basis.orthonormalized()
+	var local := (pg.basis.orthonormalized().inverse() * nb).orthonormalized()
+	sk.set_bone_pose_rotation(i, local.get_rotation_quaternion())
+
+
+## The tip and hand as posed (world), and the tip error against the target.
+func _measure(sk: Skeleton3D) -> void:
+	var B := sk.global_transform
+	var blade: float = hinge.get("blade_len")
+	var sock := sk.get_bone_global_pose(bones["WeaponSocket.R"])
+	last_tip = B * (sock * (sword_axis_socket * blade))
+	last_hand = B * sk.get_bone_global_pose(bones["Hand.R"]).origin
+	has_tip = true
+	if active and w > 0.99:
+		tip_error = Vector2(last_tip.x - tip_target.x, last_tip.z - tip_target.z).length()
+
+
+# ------------------------------------------------------------------ running: keep the tip off the ground
+
+## Long blades: if the (animated) pose puts the tip below hinge.tip_clearance, raise the sword hand.
+## About the axis that lifts the tip straight up. Smoothed, so it never pops.
+func _clear_tip(sk: Skeleton3D, delta: float) -> void:
 	var blade: float = hinge.get("blade_len")
 	var clear: float = hinge.get("tip_clearance")
 	var B := sk.global_transform
@@ -71,7 +507,6 @@ func _clear_tip(delta: float) -> void:
 		p = p.get_parent()
 	if p != null:
 		ground = (p as Node3D).global_position.y
-	# Lift the hand in small solved steps until the tip clears (a steep blade needs more than one).
 	var total := 0.0
 	for i in 4:
 		var low := _tip_y(sk, B, blade) - ground - clear
@@ -80,7 +515,6 @@ func _clear_tip(delta: float) -> void:
 		var step := clampf(asin(clampf(-low / maxf(blade, 0.1), 0.0, 1.0)) + 0.015, 0.0, 0.6)
 		_lift_hand(sk, B, Bi, step)
 		total += step
-	# Let go smoothly when the clip no longer needs it (no pop).
 	if total >= tip_lift:
 		tip_lift = total
 	else:
@@ -96,7 +530,6 @@ func _tip_y(sk: Skeleton3D, B: Transform3D, blade: float) -> float:
 	return (B * (sock * (sword_axis_socket * blade))).y
 
 
-## Turn the sword hand about the horizontal axis that raises the blade tip.
 func _lift_hand(sk: Skeleton3D, B: Transform3D, Bi: Basis, angle: float) -> void:
 	var sock := sk.get_bone_global_pose(bones["WeaponSocket.R"])
 	var d := B.basis * (sock.basis * sword_axis_socket)
@@ -104,86 +537,3 @@ func _lift_hand(sk: Skeleton3D, B: Transform3D, Bi: Basis, angle: float) -> void
 	if side.length() < 0.001:
 		return
 	_rot(sk, "Hand.R", Quaternion((Bi * side.normalized()).normalized(), angle))
-
-
-func _modify() -> void:
-	if not ok or hinge == null:
-		return
-	var w: float = hinge.get("swing_w")
-	if w < 0.002:
-		return
-	var sk := get_skeleton()
-	if sk == null:
-		return
-	runs += 1
-	var twist_k: float = hinge.get("twist_k")
-	var B := sk.global_transform.basis.orthonormalized()
-	var Bi := B.inverse()
-	var up := (Bi * Vector3.UP).normalized()
-	var body_yaw := _yaw_of(B * Vector3.FORWARD)
-	# 1. hips, waist, chest twist toward the stroke (the chest leads).
-	var chest_yaw: float = hinge.get("chest_yaw")
-	var twist := clampf(wrapf(chest_yaw - body_yaw, -PI, PI), -1.3, 1.3) * twist_k * w
-	last_twist = twist
-	_rot(sk, "Hips", Quaternion(up, twist * 0.22))
-	_rot(sk, "Spine", Quaternion(up, twist * 0.33))
-	_rot(sk, "Chest", Quaternion(up, twist * 0.45))
-	# Lean into the swing a little (forward, toward the blade).
-	var lean: float = hinge.get("lean")
-	var right_s := (Bi * B.x.normalized()).normalized()
-	_rot(sk, "Spine", Quaternion(right_s, -lean * 0.18 * w))
-	# 2. the sword arm: upper arm, forearm and sword point along the (lagging) arm yaw.
-	var arm_yaw: float = hinge.get("arm_yaw")
-	var fwd := Vector3(-sin(arm_yaw), 0.0, -cos(arm_yaw))
-	var d_world := (fwd * cos(ARM_PITCH) + Vector3.DOWN * sin(ARM_PITCH)).normalized()
-	var d := (Bi * d_world).normalized()
-	var side := (Bi * fwd.cross(Vector3.UP)).normalized()   # To the right of the blade.
-	_aim(sk, "UpperArm.R", (d * 0.8 + Bi * Vector3.DOWN * 0.45 - side * 0.15).normalized(), w)
-	_aim(sk, "LowerArm.R", (d + Bi * Vector3.DOWN * 0.08).normalized(), w)
-	_aim(sk, "Hand.R", (d + Bi * Vector3.DOWN * 0.05).normalized(), w)
-	# 3. the left arm swings the other way (balance).
-	var counter := -clampf(wrapf(arm_yaw - chest_yaw, -PI, PI), -1.0, 1.0) * 0.5 * w
-	_rot(sk, "UpperArm.L", Quaternion(up, counter))
-	# 4. the head looks along the slash.
-	var head_yaw: float = hinge.get("head_yaw")
-	var cur_head := _yaw_of(sk.get_bone_global_pose(bones["Head"]).basis * Vector3.FORWARD, B) if bones["Head"] >= 0 else head_yaw
-	var look := clampf(wrapf(head_yaw - cur_head, -PI, PI), -1.0, 1.0) * w
-	last_look = look
-	_rot(sk, "Neck", Quaternion(up, look * 0.4))
-	_rot(sk, "Head", Quaternion(up, look * 0.6))
-	# 5. cloth follow-through (hood tip, back flap, sash) trails behind the turn.
-	var cloth: float = hinge.get("cloth")
-	for b in [["HoodTip", 1.0], ["Flap", 0.8], ["SashTail", 1.2]]:
-		var k: float = b[1]
-		_rot(sk, b[0], Quaternion(up, cloth * k * w))
-		_rot(sk, b[0], Quaternion(right_s, -absf(cloth) * 0.6 * k * w))
-
-
-## World (or skeleton-space when B is given) yaw of a direction, same convention as Player.facing.
-func _yaw_of(v: Vector3, B := Basis()) -> float:
-	var wv := B * v
-	return atan2(-wv.x, -wv.z)
-
-
-func _rot(sk: Skeleton3D, bone: String, q: Quaternion) -> void:
-	var i: int = bones.get(bone, -1)
-	if i < 0:
-		return
-	var g := sk.get_bone_global_pose(i)
-	var p := sk.get_bone_parent(i)
-	var pg := sk.get_bone_global_pose(p) if p >= 0 else Transform3D()
-	var nb := Basis(q) * g.basis.orthonormalized()
-	var local := (pg.basis.orthonormalized().inverse() * nb).orthonormalized()
-	sk.set_bone_pose_rotation(i, local.get_rotation_quaternion())
-
-
-func _aim(sk: Skeleton3D, bone: String, target: Vector3, w: float) -> void:
-	var i: int = bones.get(bone, -1)
-	if i < 0 or not axes.has(bone):
-		return
-	var g := sk.get_bone_global_pose(i)
-	var cur := (g.basis.orthonormalized() * (axes[bone] as Vector3)).normalized()
-	if cur.dot(target) > 0.99999:
-		return
-	var q := Quaternion(cur, target.normalized())
-	_rot(sk, bone, Quaternion.IDENTITY.slerp(q, w))
