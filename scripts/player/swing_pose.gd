@@ -30,7 +30,7 @@ var edge_axis_socket := Vector3.LEFT   ## where the glowing edge faces, in Weapo
 var bones := {}
 
 # ---- inputs (drive())
-var active := false
+var swinging := false
 var hold := false                 ## mode A: the body's facing is held during the swing, handed over after
 var tip_target := Vector3.ZERO    ## world
 var tip_tan := Vector3.ZERO       ## world, flat (direction the tip moves)
@@ -92,7 +92,7 @@ func setup(sk: Skeleton3D, sword_axis: Vector3, edge_axis := Vector3.LEFT) -> vo
 
 ## The Slasher's per-frame order (through hinge_model.drive_swing).
 func drive(on: bool, tip_w: Vector3, tan: Vector3, off: Vector3, drop_m: float, hop_m: float, hold_body: bool, t: SlashSettings) -> void:
-	active = on
+	swinging = on
 	tune = t
 	if on:
 		tip_target = tip_w
@@ -120,11 +120,11 @@ func _process_modification_with_delta(delta: float) -> void:
 	if sk == null:
 		return
 	var t := tune if tune != null else SlashSettings.new()
-	var rate := 14.0 if active else maxf(1.5, t.body_speed / 6.0)
-	w = move_toward(w, 1.0 if active else 0.0, delta * rate)
+	var rate := 14.0 if swinging else maxf(1.5, t.body_speed / 6.0)
+	w = move_toward(w, 1.0 if swinging else 0.0, delta * rate)
 	hinge.set("swing_w", w)
-	hinge.set("swing_active", active)
-	hinge.set("swing_hold", hold and (active or w > 0.0))
+	hinge.set("swing_active", swinging)
+	hinge.set("swing_hold", hold and (swinging or w > 0.0))
 	if w > 0.002:
 		_solve(sk, minf(delta, 1.0 / 20.0), t)
 	else:
@@ -173,7 +173,7 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	var pv := hinge.get_parent() as Node3D   # ModelPivot
 	var player := pv.get_parent() as Node3D if pv != null else null
 	# hand the held facing over to the pivot when the swing lets go (the feet stay where they are)
-	if _hold_was and not active and pv != null and player is Player:
+	if _hold_was and not swinging and pv != null and player is Player:
 		pv.rotation.y = wrapf(pv.rotation.y + root_yaw * w, -PI, PI)
 		(player as Player).facing = pv.rotation.y
 		_total -= root_yaw
@@ -181,7 +181,7 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 		root_yaw = 0.0
 		_root_yaw_v = 0.0
 		hold = false
-	_hold_was = hold and active
+	_hold_was = hold and swinging
 	var B := sk.global_transform
 	var Bo := B.basis.orthonormalized()
 	var Bi := Bo.inverse()
@@ -198,12 +198,12 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	var ro := _vspring(root_off, _root_off_v, root_target, om * 0.9, z, dt)
 	root_off = ro[0]
 	_root_off_v = ro[1]
-	var dr := _spring(drop, _drop_v, (drop_target + STANCE_DROP) if active else 0.0, om, 0.8, dt)
+	var dr := _spring(drop, _drop_v, (drop_target + STANCE_DROP) if swinging else 0.0, om, 0.8, dt)
 	drop = dr.x
 	_drop_v = dr.y
 	var body_c := origin + root_off * w
 	var to_tip := Vector3(tip_target.x - body_c.x, 0.0, tip_target.z - body_c.z)
-	if active and to_tip.length() > 0.08:
+	if swinging and to_tip.length() > 0.08:
 		var want := wrapf(_yaw(to_tip) + BODY_OFF - pivot_yaw, -PI, PI)
 		if not _have_total:
 			_total = want
@@ -212,11 +212,11 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 		_total = _total_prev + wrapf(want - _total_prev, -PI, PI)
 	var yaw_vel := (_total - _total_prev) / maxf(dt, 1e-4)
 	_total_prev = _total
-	var ry := _spring(root_yaw, _root_yaw_v, _total if active else root_yaw, om * 0.45, z, dt)
+	var ry := _spring(root_yaw, _root_yaw_v, _total if swinging else root_yaw, om * 0.45, z, dt)
 	root_yaw = ry.x
 	_root_yaw_v = ry.y
-	var lead := clampf(yaw_vel * 0.05, -0.5, 0.5) * t.body_twist if active else 0.0
-	var tw_t := clampf(_total - root_yaw + lead, -1.4, 1.4) * t.body_twist if active else 0.0
+	var lead := clampf(yaw_vel * 0.05, -0.5, 0.5) * t.body_twist if swinging else 0.0
+	var tw_t := clampf(_total - root_yaw + lead, -1.4, 1.4) * t.body_twist if swinging else 0.0
 	var tw := _spring(twist, _twist_v, tw_t, om * 1.6, z, dt)
 	twist = tw.x
 	_twist_v = tw.y
@@ -237,7 +237,7 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	var fwd := _dir(chest_yaw)
 	var right := fwd.cross(Vector3.UP).normalized()
 	var reach := Vector3(tip_target.x - body_c.x, 0, tip_target.z - body_c.z).length()
-	var lean_t := (0.28 * smoothstep(1.15, 1.75, reach) + 0.35 * clampf(drop_target / maxf(t.crouch, 0.01), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.2, reach))) if active else 0.0
+	var lean_t := (0.28 * smoothstep(1.15, 1.75, reach) + 0.35 * clampf(drop_target / maxf(t.crouch, 0.01), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.2, reach))) if swinging else 0.0
 	lean = lerpf(lean, lean_t, 1.0 - exp(-dt * om))
 	_rot(sk, "Spine", Quaternion((Bi * right).normalized(), -lean * 0.6 * w))
 	_rot(sk, "Chest", Quaternion((Bi * right).normalized(), -lean * 0.4 * w))
@@ -246,7 +246,7 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 		var hg := sk.get_bone_global_pose(bones["Head"])
 		var cur_head := _yaw(Bo * (hg.basis * Vector3.FORWARD))
 		var head_want := _yaw(Vector3(tip_target.x - B.origin.x, 0, tip_target.z - B.origin.z))
-		var look := clampf(wrapf(head_want - cur_head, -PI, PI), -1.0, 1.0) * w * (1.0 if active else 0.5)
+		var look := clampf(wrapf(head_want - cur_head, -PI, PI), -1.0, 1.0) * w * (1.0 if swinging else 0.5)
 		last_look = look
 		_rot(sk, "Neck", Quaternion(up_s, look * 0.4))
 		_rot(sk, "Head", Quaternion(up_s, look * 0.6))
@@ -488,7 +488,7 @@ func _measure(sk: Skeleton3D) -> void:
 	last_tip = B * (sock * (sword_axis_socket * blade))
 	last_hand = B * sk.get_bone_global_pose(bones["Hand.R"]).origin
 	has_tip = true
-	if active and w > 0.99:
+	if swinging and w > 0.99:
 		tip_error = Vector2(last_tip.x - tip_target.x, last_tip.z - tip_target.z).length()
 
 
