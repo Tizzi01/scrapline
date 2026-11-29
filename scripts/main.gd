@@ -15,6 +15,7 @@ var panel: DebugPanel
 var vignette: TextureRect
 var slash_input: SlashInput
 var quality: Quality
+var batched := 0           ## Props merged by StaticBatch.
 var load_log: Array = []   ## [step, progress] pairs as they really happened (tests).
 var boot_done := false     ## True once the loading screen starts to fade (everything built and warmed).
 
@@ -37,6 +38,8 @@ func _ready() -> void:
 	rig.snap()
 	await get_tree().process_frame
 	await chapter.build(func(v: float) -> void: _progress(v * 0.68), _step)
+	# Fewer draw calls: the solid props' meshes merged into a few chunks (originals hidden).
+	batched = StaticBatch.merge(chapter.layout_root, chapter)
 	_step("WAKING THE DUMMY")
 	spawner.start()
 	_build_ui()

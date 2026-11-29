@@ -1028,6 +1028,11 @@ func _test_impact_and_quality() -> void:
 	var high_ok := Quality.max_debris > 8 and Quality.goo_scale >= 1.0
 	q.choose(Quality.MED, true)
 	check("QUALITY LOW / MED / HIGH change render scale, MSAA, shadows, goo and debris caps", low_ok and high_ok and Quality.auto and Quality.tier == Quality.MED, "now %s x%.2f" % [Quality.label(), Quality.scale])
+	var chunks := chapter.find_children("Batch_*", "MeshInstance3D", false, false)
+	var chunk_ok := not chunks.is_empty()
+	for c in chunks:
+		chunk_ok = chunk_ok and (c as MeshInstance3D).material_override == Looks.solid() and (c as MeshInstance3D).mesh.get_surface_count() == 1
+	check("DRAW CALLS: solid props are merged into a few chunks (same shared material, originals hidden)", int(main.get("batched")) > 30 and chunk_ok and chunks.size() < 20, "props merged=%d chunks=%d" % [int(main.get("batched")), chunks.size()])
 	var panel: DebugPanel = main.get("panel")
 	check("SLASH panel has QUALITY (AUTO / LOW / MED / HIGH) and DRAW / LIVE buttons", panel.quality_buttons.size() == 4 and panel.style_buttons.size() == 2 and sl.settings.copy_text().contains("quality="))
 

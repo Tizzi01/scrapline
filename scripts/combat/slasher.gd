@@ -319,6 +319,19 @@ func root_offset_for(rel: Vector3) -> Vector3:
 	return off
 
 
+## The strongest body offset needed along the line between s0 and s1 (m): the body anticipates a.
+## Close or far part of the line before the tip gets there.
+func _window_offset(s0: float, s1: float) -> Vector3:
+	var best := root_offset_for(stroke.at(s0))
+	var s := s0 + 0.15
+	while s < s1 and s < stroke.length + 0.15:
+		var o := root_offset_for(stroke.at(s))
+		if o.length() > best.length():
+			best = o
+		s += 0.15
+	return best
+
+
 func _ease(u: float) -> float:
 	u = clampf(u, 0.0, 1.0)
 	var smoother := u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
@@ -397,6 +410,7 @@ func _step_path(dt: float) -> void:
 	var tan := Vector3.ZERO
 	var height := settings.tip_height
 	var off_rel := Vector3.ZERO
+	var off := Vector3.INF
 	var hop_y := 0.0
 	var cutting := false
 	match phase:
@@ -407,6 +421,8 @@ func _step_path(dt: float) -> void:
 			tan = stroke.tangent(0.0)
 			height = lerpf(_wind_h, tip_height_for(stroke.pts[0]), e)
 			off_rel = stroke.pts[0]
+			# Step first: the body already goes where the first part of the line needs it.
+			off = _window_offset(0.0, settings.swing_speed * 0.15)
 			if u >= 1.0:
 				phase = PATH
 				_t = 0.0
@@ -424,7 +440,7 @@ func _step_path(dt: float) -> void:
 				swing_s = stroke.length * _ease(u)
 				rel = stroke.at(swing_s)
 				tan = stroke.tangent(swing_s)
-				off_rel = stroke.at(swing_s + settings.swing_speed * settings.follow_lag)
+				off = _window_offset(swing_s, swing_s + settings.swing_speed * maxf(settings.follow_lag * 2.0, 0.08))
 				if _hop:
 					hop_y = settings.hop_height * sin(PI * clampf((u - 0.2) / 0.6, 0.0, 1.0))
 				line.set_cut(swing_s)
@@ -445,7 +461,7 @@ func _step_path(dt: float) -> void:
 	tip_rel = rel
 	tip_tan = tan
 	tip = h + rel + Vector3.UP * (ground_y + height)
-	root_off = root_offset_for(off_rel)
+	root_off = off if off != Vector3.INF else root_offset_for(off_rel)
 	var new_blade := yaw_of(rel) if Vector2(rel.x, rel.z).length() > 0.05 else blade
 	omega = wrapf(new_blade - blade, -PI, PI) / maxf(dt, 1e-4)
 	blade = new_blade
