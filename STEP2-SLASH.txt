@@ -2,7 +2,7 @@ SCRAPLINE 3D - STEP 2: THE SLASH (draw to cut a cyborg dummy)
 ==============================================================
 
 HOW TO OPEN IT
-  Same as step 1: http://127.0.0.1:8796/phone.html  (server: python "D:\The app\scrapline3d\tools\serve.py")
+  Same as step 1: http://127.0.0.1:8796/phone.html  (server: python "D:\The app\Scrapline\game\tools\serve.py")
   Extra web debug switches:  index.html?mode=b    starts in ONE FINGER
                              index.html?demo=slash plays one scripted swing through the dummy and
                                                    freezes mid-slash (for screenshots). Extras:

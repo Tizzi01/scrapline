@@ -1,23 +1,18 @@
 class_name StaticBatch
 extends RefCounted
-## Draw-call saver for the web: after the chapter is built, the meshes of every SOLID (not pushable).
-## Prop that uses the shared prop material are copied into a few big meshes, one per area of the.
-## Yard (so off-screen areas are still culled), and the originals are hidden (they stay in the tree.
-## With their collision, so nothing else changes). Each prop costs 3 draw calls (colour, outline.
-## Pass, shadow); a merged chunk costs the same 3 for all the props in it.
-## Vertex colours (palette, rust, outline width in alpha) and the outline's smoothed normals.
-## (TANGENT) are carried over, so the look is identical. OUTLINE ON / OFF still works: the chunks use.
-## Looks.solid() like the props did.
+# Draw-call saver for web: merges solid props into a few big meshes, one per yard chunk.
+# Originals get hidden but stay in the tree with their collision, look stays identical.
 
-const CELL := 9.0   ## Metres per chunk side.
+const CELL := 9.0   # Metres per chunk side.
 
 
-## Returns the number of props merged.
-static func merge(root: Node3D, host: Node3D) -> int:
+# Returns how many props got merged.
+static func merge(props: Array, host: Node3D) -> int:
 	var buckets := {}   # Vector2i to [ [arrays...] ].
 	var hidden: Array[MeshInstance3D] = []
-	var shadow_off := {}  # Cell to true if any member does not cast (kept separate).
-	for jp in root.get_children():
+
+	# Sort every solid shared-material prop into a chunk bucket.
+	for jp in props:
 		if not (jp is JunkProp):
 			continue
 		var p := jp as JunkProp
@@ -36,6 +31,8 @@ static func merge(root: Node3D, host: Node3D) -> int:
 		for si in mi.mesh.get_surface_count():
 			(buckets[k]["parts"] as Array).append([mi.mesh.surface_get_arrays(si), xf])
 		hidden.append(mi)
+
+	# One merged mesh per bucket.
 	var made := 0
 	for k in buckets:
 		var b: Dictionary = buckets[k]
@@ -50,6 +47,8 @@ static func merge(root: Node3D, host: Node3D) -> int:
 			out.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		host.add_child(out)
 		made += 1
+
+	# Hide the originals.
 	for mi in hidden:
 		mi.visible = false
 		mi.set_meta("batched", true)
@@ -64,10 +63,13 @@ static func _combine(parts: Array) -> ArrayMesh:
 	var I := PackedInt32Array()
 	var has_t := true
 	var has_c := true
+
 	for part in parts:
 		var a: Array = part[0]
 		var xf: Transform3D = part[1]
 		var nb := xf.basis.inverse().transposed()
+
+		# Verts and normals into world space.
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var base := V.size()
 		for p in v:
@@ -79,11 +81,13 @@ static func _combine(parts: Array) -> ArrayMesh:
 		else:
 			for i in v.size():
 				N.append(Vector3.UP)
+
+		# Tangents (outline normals).
 		var t = a[Mesh.ARRAY_TANGENT]
 		if t != null and (t as PackedFloat32Array).size() == v.size() * 4:
 			var tt := t as PackedFloat32Array
 			for i in v.size():
-				# The outline pushes along TANGENT in model space: keep its length (scale) and turn it.
+				# Outline pushes along TANGENT in model space: turn it but keep its length (scale).
 				var d := xf.basis * Vector3(tt[i * 4], tt[i * 4 + 1], tt[i * 4 + 2])
 				T.append(d.x)
 				T.append(d.y)
@@ -91,11 +95,15 @@ static func _combine(parts: Array) -> ArrayMesh:
 				T.append(tt[i * 4 + 3])
 		else:
 			has_t = false
+
+		# Colours.
 		var c = a[Mesh.ARRAY_COLOR]
 		if c != null and (c as PackedColorArray).size() == v.size():
 			C.append_array(c)
 		else:
 			has_c = false
+
+		# Indices, offset by where this part starts.
 		var idx = a[Mesh.ARRAY_INDEX]
 		if idx != null and (idx as PackedInt32Array).size() > 0:
 			for k in (idx as PackedInt32Array):
@@ -103,8 +111,11 @@ static func _combine(parts: Array) -> ArrayMesh:
 		else:
 			for k in v.size():
 				I.append(base + k)
+
 	if V.is_empty():
 		return null
+
+	# Build the surface.
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V

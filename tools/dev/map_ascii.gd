@@ -1,7 +1,6 @@
 extends SceneTree
-## Prints the yard as text: '#' blocked for the player's centre, '.' open, 'o' pocket (wedge spot),.
-## 'S' spawn, plus the open share. Dev helper for layout work:
-## Godot --headless --path . --fixed-fps 60 -s res://tools/dev/map_ascii.gd.
+# Dev: prints the yard as text, '#' blocked, '.' open, 'o' pocket, 'S' spawn, plus the open share.
+# Godot --headless --path . --fixed-fps 60 -s res://tools/dev/map_ascii.gd.
 const R := 0.38
 const STEP := 0.5
 var main: Node
@@ -20,6 +19,8 @@ func _process(_d: float) -> bool:
 	frames += 1
 	if frames < 10:
 		return false
+
+	# Player-sized cylinder query.
 	var player: Node3D = main.get_node("Player")
 	var space := (player as CollisionObject3D).get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -28,6 +29,8 @@ func _process(_d: float) -> bool:
 	s.height = 1.4
 	q.shape = s
 	q.exclude = [(player as CollisionObject3D).get_rid()]
+
+	# Which centre spots are free (rigid props, walls and enemies don't count).
 	var hx := ch.arena_size.x * 0.5 - R
 	var hz := ch.arena_size.y * 0.5 - R
 	var nx := int(hx * 2.0 / STEP)
@@ -39,9 +42,14 @@ func _process(_d: float) -> bool:
 			var blocked := false
 			for h in space.intersect_shape(q, 4):
 				var c: Object = h["collider"]
-				if not (c is RigidBody3D) and (c as Node).name != "Walls" and not (c as Node).is_in_group("enemy"):
+				if (
+					not (c is RigidBody3D) and (c as Node).name != "Walls"
+					and not (c as Node).is_in_group("enemy")
+				):
 					blocked = true
 			free[Vector2i(i, j)] = not blocked
+
+	# Draw it, 'o' = free but boxed in on 3+ sides.
 	var n_free := 0
 	var lines := []
 	for j in nz + 1:
@@ -66,15 +74,17 @@ func _process(_d: float) -> bool:
 				ch_s = "S"
 			line += ch_s
 		lines.append("%6.1f %s" % [-hz + j * STEP, line])
+
 	print("\n".join(lines))
 	print("narrow lane cells (fine grid): ", narrow_cells(space, q, hx, hz))
 	print("open=%.1f%%" % (100.0 * n_free / free.size()))
 	return true
 
 
-## Free spots (0.25 m grid) that are not inside any 2 m x 2 m all-free square of centre positions.
-## (= a lane narrower than about 2.8 m between surfaces).
-func narrow_cells(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, hx: float, hz: float) -> String:
+# Free spots (0.25 m grid) not inside any 2 x 2 m all-free square = a lane under ~2.8 m wide.
+func narrow_cells(
+	space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, hx: float, hz: float
+) -> String:
 	var st := 0.25
 	var nx := int(hx * 2.0 / st) + 1
 	var nz := int(hz * 2.0 / st) + 1
@@ -86,9 +96,13 @@ func narrow_cells(space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParamete
 			var ok := 1
 			for h in space.intersect_shape(q, 4):
 				var c: Object = h["collider"]
-				if not (c is RigidBody3D) and (c as Node).name != "Walls" and not (c as Node).is_in_group("enemy"):
+				if (
+					not (c is RigidBody3D) and (c as Node).name != "Walls"
+					and not (c as Node).is_in_group("enemy")
+				):
 					ok = 0
 			f[j * nx + i] = ok
+
 	var bad := LaneCheck.narrow(f, nx, nz, 9)
 	var out := ""
 	for k in bad:

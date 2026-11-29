@@ -1,0 +1,147 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/combat/slash_input.gd" id="1_si"]
+[ext_resource type="Script" path="res://scripts/ui/float_stick.gd" id="2_st"]
+[ext_resource type="Resource" path="res://settings/stick.tres" id="3_ss"]
+[ext_resource type="Script" path="res://scripts/ui/debug_panel.gd" id="4_dp"]
+
+[sub_resource type="Gradient" id="Grad_vignette"]
+offsets = PackedFloat32Array(0, 0.42, 0.72, 1)
+colors = PackedColorArray(0.09, 0.05, 0.04, 0, 0.09, 0.05, 0.04, 0, 0.09, 0.05, 0.04, 0.21, 0.09, 0.05, 0.04, 0.475)
+
+[sub_resource type="GradientTexture2D" id="Tex_vignette"]
+gradient = SubResource("Grad_vignette")
+width = 128
+height = 256
+fill = 1
+fill_from = Vector2(0.5, 0.45)
+fill_to = Vector2(1, 0.95)
+
+[sub_resource type="Gradient" id="Grad_bottom"]
+offsets = PackedFloat32Array(0, 0.72, 1)
+colors = PackedColorArray(0.09, 0.05, 0.04, 0, 0.09, 0.05, 0.04, 0, 0.09, 0.05, 0.04, 0.19)
+
+[sub_resource type="GradientTexture2D" id="Tex_bottom"]
+gradient = SubResource("Grad_bottom")
+width = 4
+height = 128
+fill_from = Vector2(0.5, 0)
+fill_to = Vector2(0.5, 1)
+
+[node name="HUD" type="Node"]
+
+[node name="Fx" type="CanvasLayer" parent="."]
+
+[node name="Vignette" type="TextureRect" parent="Fx"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("Tex_vignette")
+expand_mode = 1
+
+[node name="Bottom" type="TextureRect" parent="Fx"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = SubResource("Tex_bottom")
+expand_mode = 1
+
+[node name="Controls" type="CanvasLayer" parent="."]
+layer = 5
+
+[node name="SlashInput" type="Control" parent="Controls"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_si")
+
+[node name="Stick" type="Control" parent="Controls"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_st")
+settings = ExtResource("3_ss")
+
+[node name="DebugPanel" type="Control" parent="Controls"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("4_dp")
+
+[node name="Combat" type="CanvasLayer" parent="."]
+layer = 4
+
+[node name="Hearts" type="HBoxContainer" parent="Combat"]
+offset_left = 16.0
+offset_top = 56.0
+offset_right = 176.0
+offset_bottom = 80.0
+mouse_filter = 2
+theme_override_constants/separation = 6
+
+[node name="Heart1" type="ColorRect" parent="Combat/Hearts"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.93, 0.27, 0.22, 1)
+
+[node name="Heart2" type="ColorRect" parent="Combat/Hearts"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.93, 0.27, 0.22, 1)
+
+[node name="Heart3" type="ColorRect" parent="Combat/Hearts"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.93, 0.27, 0.22, 1)
+
+[node name="Heart4" type="ColorRect" parent="Combat/Hearts"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.93, 0.27, 0.22, 1)
+
+[node name="Heart5" type="ColorRect" parent="Combat/Hearts"]
+custom_minimum_size = Vector2(24, 24)
+layout_mode = 2
+mouse_filter = 2
+color = Color(0.93, 0.27, 0.22, 1)
+
+[node name="WaveBanner" type="Label" parent="Combat"]
+modulate = Color(1, 1, 1, 0)
+anchors_preset = 5
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -220.0
+offset_top = 130.0
+offset_right = 220.0
+offset_bottom = 210.0
+grow_horizontal = 2
+mouse_filter = 2
+theme_override_colors/font_color = Color(1, 0.93, 0.8, 1)
+theme_override_colors/font_outline_color = Color(0.1, 0.07, 0.05, 1)
+theme_override_constants/outline_size = 14
+theme_override_font_sizes/font_size = 58
+text = "WAVE 1"
+horizontal_alignment = 1
+vertical_alignment = 1

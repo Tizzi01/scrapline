@@ -1,8 +1,7 @@
 @tool
 extends Node3D
-## A flat ground decal (modelled in res://art/props/ground_decals.glb): an oil-soaked stain, a drip.
-## Trail, or a stretch of tyre tracks. Ground material (matte, never outlined), no collision, no shadow.
-## One draw call each.
+# Flat ground decal from ground_decals.glb: oily stain, drip trail or tyre tracks.
+# Ground material (matte, no outline), no collision, no shadow, one draw call.
 
 @export_enum("stain_a", "stain_b", "tracks") var kind := "stain_a":
 	set(v):
@@ -38,16 +37,24 @@ func _rebuild() -> void:
 			c.queue_free()
 	var th := palette if palette != null else JunkTheme.get_default()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = variation if variation != 0 else hash(Vector2i(roundi(position.x * 10.0), roundi(position.z * 10.0)))
+	rng.seed = (
+		variation if variation != 0
+		else hash(Vector2i(roundi(position.x * 10.0), roundi(position.z * 10.0)))
+	)
+
+	# Dirt colour between ground and dark dirt.
 	var cols := PropArt.palette(th, th.dirt_dark, th.dirt_dark)
 	cols[PropArt.DIRT] = th.ground_b.lerp(th.dirt_dark, strength)
 	var kit := MeshKit.new(rng)
 	kit.ao_h = 0.0
 	kit.face_jitter = 0.0
+
+	# Stains get a random turn, tracks keep the node's direction.
 	var b := Basis.from_scale(Vector3.ONE * size)
 	if kind != "tracks":
 		b = Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * b
 	PropArt.add(kit, "ground_decals", kind, Transform3D(b, Vector3.ZERO), cols, 0.0, th)
+
 	mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "Decal"
 	mesh_instance.mesh = kit.commit()

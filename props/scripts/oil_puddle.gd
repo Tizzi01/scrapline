@@ -1,9 +1,7 @@
 @tool
 extends Node3D
-## A flat oil puddle on the ground: one clean blob of glossy dark oil with a thin rainbow sheen at the.
-## Edge, a stylised glint sliver and a thin wet rim, plus a couple of drops beside it.
-## The look is art/shaders/oil.gdshader (colours in themes/junkyard.tres, group "Oil puddles").
-## No collision, you walk through it. One draw call.
+# Flat oil puddle: one glossy blob with sheen, glint and wet rim, plus a couple of drops.
+# Look is art/shaders/oil.gdshader (theme group "Oil puddles"), no collision, one draw call.
 
 @export var radius := 1.0:
 	set(v):
@@ -47,23 +45,38 @@ func _rebuild() -> void:
 			c.queue_free()
 	var th := palette if palette != null else JunkTheme.get_default()
 	var rng := RandomNumberGenerator.new()
-	rng.seed = variation if variation != 0 else hash(Vector2i(roundi(position.x * 10.0), roundi(position.z * 10.0)))
+	rng.seed = (
+		variation if variation != 0
+		else hash(Vector2i(roundi(position.x * 10.0), roundi(position.z * 10.0)))
+	)
 	MeshKit.new()  # Makes sure the front-face winding is measured.
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+
+	# Stretch it but keep the average size at radius.
 	var k := sqrt((stretch * stretch + 1.0) * 0.5)
 	var sx := radius * stretch / k
 	var sz := radius / k
+
+	# Wobbly edge = 3 sines with random phases.
 	var ph := [rng.randf_range(0.0, TAU), rng.randf_range(0.0, TAU), rng.randf_range(0.0, TAU)]
 	var shape := func(a: float) -> float:
-		return 1.0 + wobble * (0.8 * sin(2.0 * a + ph[0]) + 0.55 * sin(3.0 * a + ph[1]) + 0.25 * sin(5.0 * a + ph[2]))
+		return 1.0 + wobble * (
+			0.8 * sin(2.0 * a + ph[0]) + 0.55 * sin(3.0 * a + ph[1]) + 0.25 * sin(5.0 * a + ph[2])
+		)
 	_blob(st, Vector2.ZERO, Vector2(sx, sz), shape, th.oil_rim_width, true)
+
+	# Drops just outside the rim.
 	for i in drops:
 		var a := rng.randf_range(0.0, TAU)
 		var dr := radius * rng.randf_range(0.07, 0.13)
-		var e: float = shape.call(a) * (1.0 + th.oil_rim_width) + dr / radius * 1.6 + rng.randf_range(0.05, 0.25)
+		var e: float = (
+			shape.call(a) * (1.0 + th.oil_rim_width) + dr / radius * 1.6 + rng.randf_range(0.05, 0.25)
+		)
 		var at := Vector2(cos(a) * sx * e, sin(a) * sz * e)
-		_blob(st, at, Vector2(dr, dr * rng.randf_range(0.75, 1.0)), func(_a: float) -> float: return 1.0, th.oil_rim_width * 1.6, false)
+		var dsize := Vector2(dr, dr * rng.randf_range(0.75, 1.0))
+		_blob(st, at, dsize, func(_a: float) -> float: return 1.0, th.oil_rim_width * 1.6, false)
+
 	mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "Oil"
 	mesh_instance.mesh = st.commit()
@@ -73,11 +86,13 @@ func _rebuild() -> void:
 	add_child(mesh_instance)
 
 
-## One blob: rings of vertices from the centre out to the oil edge (UV.x = 1) and the wet rim.
+# One blob: rings of verts from the centre to the oil edge (UV.x = 1), then the wet rim.
 func _blob(st: SurfaceTool, at: Vector2, size: Vector2, shape: Callable, rim_w: float, main: bool) -> void:
 	var rings: Array = RINGS.duplicate()
 	rings.append(1.0 + rim_w)
 	var col := Color(1, 1 if main else 0, 0, 1)
+
+	# Points per ring.
 	var pts := []   # [ring][seg] to [pos, uv, uv2].
 	for t in rings:
 		var row := []
@@ -86,9 +101,14 @@ func _blob(st: SurfaceTool, at: Vector2, size: Vector2, shape: Callable, rim_w: 
 			var f: float = shape.call(a) * float(t)
 			var q := Vector2(cos(a) * f, sin(a) * f)
 			var p := Vector3(at.x + q.x * size.x, LIFT, at.y + q.y * size.y)
-			var uv2 := (Vector2(p.x, p.z) - at) / maxf(0.001, radius) if main else q * size / maxf(0.001, radius)
+			var uv2 := (
+				(Vector2(p.x, p.z) - at) / maxf(0.001, radius) if main
+				else q * size / maxf(0.001, radius)
+			)
 			row.append([p, Vector2(float(t), float(i) / SEGS), uv2])
 		pts.append(row)
+
+	# Stitch rings into tris, the centre ring is one fan.
 	for r in rings.size() - 1:
 		for i in SEGS:
 			var a: Array = pts[r][i]
@@ -105,7 +125,8 @@ func _tri(st: SurfaceTool, a: Array, b: Array, c: Array, col: Color) -> void:
 	var pb: Vector3 = b[0]
 	var pc: Vector3 = c[0]
 	if (pb - pa).cross(pc - pa).length_squared() < 1e-12:
-		return
+		return  # Skip degenerate.
+
 	# Face up whatever Godot's front-face winding is (MeshKit measures it).
 	var up := (pb - pa).cross(pc - pa).dot(Vector3.UP) > 0.0
 	var order := [a, b, c] if (up == (MeshKit._wind > 0)) else [a, c, b]

@@ -1,74 +1,136 @@
+@tool
 class_name JunkyardChapter
 extends Node3D
-## Chapter 1, JUNKYARD. This node owns the elements that are not props: the ground, the sun and sky,.
-## And the invisible safety walls. The props themselves are placed in `layout` (a separate scene,.
-## Res://scenes/chapters/junkyard_layout.tscn) so they can be moved or swapped freely.
-## Colours, sun and fog come from `palette` (res://themes/junkyard.tres).
+
+# Chapter 1, the junkyard. every part is a real node in junkyard.tscn,.
+# This script only wires it up at load (ARCHITECTURE.txt, "How to tinker in Godot").
 
 signal built
 
-@export var palette: JunkTheme
-@export var layout: PackedScene
-@export var arena_size := Vector2(22, 26)          ## Walkable floor, metres (x by z), centred on 0.
-@export var spawn := Vector3(0, 0, 4.5)
-@export var ground_margin := 16.0                  ## Ground drawn beyond the fence.
-@export var ground_cell := 0.5                     ## Ground grid size (smaller = finer dirt shapes).
-@export var pad_rect := Rect2(-9.6, -12.9, 8.2, 5.4)  ## Cracked concrete pad (x, z, with, d).
-## Tyre tracks: centre line from the gate into the yard (x, z points).
-@export var tracks := PackedVector2Array([Vector2(0, 16), Vector2(0.3, 12), Vector2(1.2, 8), Vector2(2.8, 4.5), Vector2(4.8, 1.8), Vector2(6.0, 0.0)])
-@export var track_gauge := 1.6
+@export var palette: JunkTheme  ## Colours, sun, fog. empty = themes/junkyard.tres.
+
+@export var arena_size := Vector2(22, 26):  ## Walkable floor (m, x by z), safety walls on its edge.
+	set(v):
+		arena_size = v
+		if is_inside_tree():
+			_fit_walls()
+
+@export var lighting_from_theme := true  ## On = Sun / Sky copy the theme at load, off = keep yours.
+
+@export_group("Editor buttons")
+
+@export var refresh_now := false:  ## Tick: re-apply theme, refit walls, rebuild ground and props.
+	set(v):
+		if v and Engine.is_editor_hint() and is_inside_tree():
+			refresh()
+
+@export var regenerate_layout := false:  ## Tick: re-roll Props (fences, ground, spawns stay).
+	set(v):
+		if v and Engine.is_editor_hint() and is_inside_tree():
+			JunkLayoutGen.regenerate(self, layout_seed)
+
+@export var layout_seed := 0  ## 0 = new random layout each time, else always the same one.
 
 var sun: DirectionalLight3D
 var world_env: WorldEnvironment
-var layout_root: Node3D
+var layout_root: Node3D  # The Props node (tests drop extra props in here).
+var ground: JunkGround
 var is_built := false
 var build_ms := {}
+
+# Where Hinge starts (Spawns/PlayerSpawn).
+var spawn: Vector3:
+	get:
+		return marker_pos("PlayerSpawn", Vector3(0, 0, 4.5))
+
+
+func _ready() -> void:
+	_grab_nodes()
+
+	# Editor: show the theme's sun right away.
+	if Engine.is_editor_hint():
+		if lighting_from_theme:
+			_lighting(theme_res())
+		return
+
+	# Ran on its own (F6 on this scene): build it and look at it from above.
+	if get_parent() == get_tree().root:
+		_solo_camera()
+		build()
+
+
+func _grab_nodes() -> void:
+	sun = get_node_or_null("Lighting/Sun") as DirectionalLight3D
+	world_env = get_node_or_null("Lighting/Sky") as WorldEnvironment
+	layout_root = get_node_or_null("Props") as Node3D
+	ground = get_node_or_null("Ground") as JunkGround
 
 
 func theme_res() -> JunkTheme:
 	return palette if palette != null else JunkTheme.get_default()
 
 
-## Builds the chapter over several frames. progress(0..1) is called after each real step, and.
-## Step(name) when a new kind of work starts (the loading screen shows it).
+# A spawn marker's spot (Spawns/<name>), or the fallback.
+func marker_pos(marker: String, fallback: Vector3) -> Vector3:
+	var m := get_node_or_null("Spawns/" + marker) as Node3D
+	if m == null:
+		return fallback
+	return m.global_position if m.is_inside_tree() else m.position
+
+
+# Every JunkProp in the chapter (fences, props), in tree order.
+func junk_props() -> Array[JunkProp]:
+	var out: Array[JunkProp] = []
+	for n in find_children("*", "Node3D", true, false):
+		if n is JunkProp:
+			out.append(n as JunkProp)
+	return out
+
+
+# A prop by name anywhere in the chapter (Crate_A, FenceNorth ...).
+func prop(prop_name: String) -> Node3D:
+	return find_child(prop_name, true, false) as Node3D
+
+
+# ---- build at load
+
+# Builds over a few frames. progress(0..1) after each real step, step(name) when new work starts.
 func build(progress: Callable = Callable(), step: Callable = Callable()) -> void:
+	_grab_nodes()
 	var th := theme_res()
-	if step.is_valid():
-		step.call("LIGHTING THE YARD")
+
+	# Lighting and walls.
+	_say(step, "LIGHTING THE YARD")
 	Looks.reset_from_theme()
-	_lighting(th)
-	_walls()
+	if lighting_from_theme:
+		_lighting(th)
+	_fit_walls()
 	_report(progress, 0.08)
 	await get_tree().process_frame
-	# Props: instance the layout, then add its children back a few per frame.
-	var props: Array[Node] = []
-	if layout != null:
-		layout_root = layout.instantiate() as Node3D
-		for c in layout_root.get_children():
-			props.append(c)
-			c.owner = null
-			layout_root.remove_child(c)
-		add_child(layout_root)
-	if step.is_valid():
-		step.call("LAYING THE GROUND")
+
+	# Ground (dirt, stains under props, tyre tracks, concrete pad).
+	_say(step, "LAYING THE GROUND")
 	var t0 := Time.get_ticks_msec()
-	var stains := _stains(props)
-	_ground(th, stains)
+	if ground != null:
+		ground.build(junk_props())
 	build_ms["ground"] = Time.get_ticks_msec() - t0
 	_report(progress, 0.25)
 	await get_tree().process_frame
-	# Add props in time slices (~40 ms of work per frame) so the bar moves but frames are few.
-	if step.is_valid():
-		step.call("PILING THE JUNK")
+
+	# Props, in time slices (~40 ms of work per frame) so the bar moves.
+	_say(step, "PILING THE JUNK")
 	t0 = Time.get_ticks_msec()
+	var props := junk_props()
 	var slice := Time.get_ticks_msec()
 	for i in props.size():
-		layout_root.add_child(props[i])
-		if Time.get_ticks_msec() - slice > 40 and i < props.size() - 1:
+		props[i].rebuild()
+		var slow := Time.get_ticks_msec() - slice > 40
+		if slow and i < props.size() - 1:
 			_report(progress, 0.25 + 0.7 * float(i + 1) / props.size())
 			await get_tree().process_frame
 			slice = Time.get_ticks_msec()
 	build_ms["props"] = Time.get_ticks_msec() - t0
+
 	_report(progress, 0.96)
 	print("JUNKYARD build ms: ", build_ms)
 	is_built = true
@@ -80,19 +142,40 @@ func _report(progress: Callable, v: float) -> void:
 		progress.call(v)
 
 
+func _say(step: Callable, what: String) -> void:
+	if step.is_valid():
+		step.call(what)
+
+
+# Editor button: everything back in sync with the theme and the node positions.
+func refresh() -> void:
+	_grab_nodes()
+	Looks.reset_from_theme()
+	if lighting_from_theme:
+		_lighting(theme_res())
+	_fit_walls()
+	if ground != null:
+		ground.build(junk_props())
+	for p in junk_props():
+		p.rebuild()
+
+
+# The debug panel calls this when the look changes (outline on / off, sliders).
 func apply_theme() -> void:
 	_lighting(theme_res())
 
 
+# ---- sun + sky
+
 func _lighting(th: JunkTheme) -> void:
-	if world_env == null:
-		world_env = WorldEnvironment.new()
-		world_env.name = "Sky"
-		add_child(world_env)
-		sun = DirectionalLight3D.new()
-		sun.name = "Sun"
-		add_child(sun)
-	var env := Environment.new()
+	if sun == null or world_env == null:
+		return
+
+	# Sky / ambient.
+	var env := world_env.environment
+	if env == null:
+		env = Environment.new()
+		world_env.environment = env
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = th.background
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
@@ -105,11 +188,14 @@ func _lighting(th: JunkTheme) -> void:
 	env.fog_enabled = th.fog_enabled
 	env.fog_light_color = th.fog_color
 	env.fog_density = th.fog_density
-	world_env.environment = env
+
+	# Sun direction from elevation and azimuth.
 	var el := deg_to_rad(th.sun_elevation)
 	var az := deg_to_rad(th.sun_azimuth)
 	var to_sun := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
 	sun.transform = Transform3D(Basis.looking_at(-to_sun, Vector3.UP), Vector3(0, 20, 0))
+
+	# Sun light and shadows.
 	sun.light_color = th.sun_color
 	sun.light_energy = th.sun_energy_toon if Looks.outline_on else th.sun_energy
 	sun.shadow_enabled = true
@@ -118,188 +204,53 @@ func _lighting(th: JunkTheme) -> void:
 	sun.shadow_bias = 0.1
 	sun.shadow_normal_bias = 2.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	# Shadows must look the same wherever the player walks: a FIXED range that covers every camera.
-	# Preset, and no distance fade (a fade makes shadows lighter toward the top of the screen and.
-	# Darker as you walk toward them).
+
+	# Fixed shadow range, no fade, so shadows look the same wherever you walk.
 	sun.directional_shadow_max_distance = th.shadow_distance
 	sun.directional_shadow_fade_start = 1.0
 	sun.light_angular_distance = 1.0
 
 
-func _walls() -> void:
+# ---- safety walls
+
+# The 4 invisible boxes on the arena edge and the floor for rolling props.
+func _fit_walls() -> void:
+	var walls := get_node_or_null("Walls") as StaticBody3D
+	if walls == null:
+		return
+	walls.add_to_group("solid")
+
 	var hx := arena_size.x * 0.5
 	var hz := arena_size.y * 0.5
-	var sb := StaticBody3D.new()
-	sb.name = "Walls"
-	sb.add_to_group("solid")
-	add_child(sb)
-	var t := 3.0
-	var h := 6.0
-	var defs := [
-		[Vector3(hx * 2.0 + t * 2.0, h, t), Vector3(0, h * 0.5, -hz - t * 0.5)],
-		[Vector3(hx * 2.0 + t * 2.0, h, t), Vector3(0, h * 0.5, hz + t * 0.5)],
-		[Vector3(t, h, hz * 2.0 + t * 2.0), Vector3(-hx - t * 0.5, h * 0.5, 0)],
-		[Vector3(t, h, hz * 2.0 + t * 2.0), Vector3(hx + t * 0.5, h * 0.5, 0)]]
-	for d in defs:
-		var cs := CollisionShape3D.new()
-		var bs := BoxShape3D.new()
-		bs.size = d[0]
-		cs.shape = bs
-		cs.position = d[1]
-		sb.add_child(cs)
-	# Floor for rigid props (the player floats and never touches it).
-	var fl := CollisionShape3D.new()
-	fl.shape = WorldBoundaryShape3D.new()
-	sb.add_child(fl)
+	var t := 3.0  # Wall thickness.
+	var h := 6.0  # Wall height.
+
+	var long_x := Vector3(hx * 2.0 + t * 2.0, h, t)
+	var long_z := Vector3(t, h, hz * 2.0 + t * 2.0)
+	_fit_box(walls, "North", long_x, Vector3(0, h * 0.5, -hz - t * 0.5))
+	_fit_box(walls, "South", long_x, Vector3(0, h * 0.5, hz + t * 0.5))
+	_fit_box(walls, "West", long_z, Vector3(-hx - t * 0.5, h * 0.5, 0))
+	_fit_box(walls, "East", long_z, Vector3(hx + t * 0.5, h * 0.5, 0))
 
 
-func _stains(props: Array[Node]) -> Array:
-	var out := []
-	for p in props:
-		if p is JunkProp:
-			var jp := p as JunkProp
-			var r := jp.footprint() * jp.ground_stain
-			if r > 0.05:
-				out.append(Vector3(jp.position.x, jp.position.z, r))
-	return out
+func _fit_box(walls: Node, wall_name: String, size: Vector3, at: Vector3) -> void:
+	var cs := walls.get_node_or_null(wall_name) as CollisionShape3D
+	if cs == null:
+		return
+	var box := cs.shape as BoxShape3D
+	if box == null:
+		box = BoxShape3D.new()
+		cs.shape = box
+	box.size = size
+	cs.position = at
 
 
-func _ground(th: JunkTheme, stains: Array) -> void:
-	var hx := arena_size.x * 0.5 + ground_margin
-	var hz := arena_size.y * 0.5 + ground_margin
-	var nx := int(hx * 2.0 / ground_cell)
-	var nz := int(hz * 2.0 / ground_cell)
-	# One flat calm colour: the soft sweep, the patches and the few pebbles are painted by the ground.
-	# Shader (art/shaders/ground.gdshaderinc), all scaled by the theme's ground_variation.
-	var verts := PackedVector3Array()
-	var cols := PackedColorArray()
-	var norms := PackedVector3Array()
-	var ax := arena_size.x * 0.5
-	var az := arena_size.y * 0.5
-	for j in nz + 1:
-		for i in nx + 1:
-			var x := -hx + i * ground_cell
-			var z := -hz + j * ground_cell
-			var c := th.ground_a
-			if absf(x) < ax + 3.0 and absf(z) < az + 4.0:
-				# Tyre tracks.
-				var td := _track_dist(Vector2(x, z))
-				if td < 0.35:
-					c = c.lerp(th.dirt_dark, (1.0 - td / 0.35) * 0.3)
-				# Stains under props (elements that sat here a long time): a firm core, short falloff.
-				for s in stains:
-					var sv: Vector3 = s
-					var rr := sv.z * 1.3
-					if absf(x - sv.x) > rr or absf(z - sv.y) > rr:
-						continue
-					var dd := Vector2(x - sv.x, z - sv.y).length()
-					if dd < rr:
-						c = c.lerp(th.dirt_dark, smoothstep(rr, rr * 0.4, dd) * 0.35)
-			# Outside the fence: darker frame.
-			var ox := maxf(absf(x) - ax, 0.0)
-			var oz := maxf(absf(z) - az, 0.0)
-			var od := Vector2(ox, oz).length()
-			c = c.lerp(th.outside, smoothstep(0.0, 3.5, od) * 0.85)
-			cols.append(Color(c.r, c.g, c.b))
-			verts.append(Vector3(x, 0, z))
-			norms.append(Vector3.UP)
-	var idx := PackedInt32Array()
-	for j in nz:
-		for i in nx:
-			var a := j * (nx + 1) + i
-			var b := a + 1
-			var c2 := a + nx + 1
-			var d2 := c2 + 1
-			idx.append_array([a, b, c2, b, d2, c2])
-	var arr := []
-	arr.resize(Mesh.ARRAY_MAX)
-	arr[Mesh.ARRAY_VERTEX] = verts
-	arr[Mesh.ARRAY_NORMAL] = norms
-	arr[Mesh.ARRAY_COLOR] = cols
-	arr[Mesh.ARRAY_INDEX] = _fix_winding(idx, verts)
-	var m := ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
-	var mi := MeshInstance3D.new()
-	mi.name = "Ground"
-	mi.mesh = m
-	mi.material_override = Looks.ground()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	# Far plane under everything.
-	var far := PlaneMesh.new()
-	far.size = Vector2(400, 400)
-	var fm := MeshInstance3D.new()
-	fm.name = "FarGround"
-	fm.mesh = far
-	fm.position.y = -0.02
-	var fmat := StandardMaterial3D.new()
-	fmat.albedo_color = th.outside
-	fmat.roughness = 1.0
-	fm.material_override = fmat
-	fm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(fm)
-	_pad(th)
-
-
-## Make the ground triangles face up whatever Godot's winding convention is.
-func _fix_winding(idx: PackedInt32Array, v: PackedVector3Array) -> PackedInt32Array:
-	var a := v[idx[0]]
-	var b := v[idx[1]]
-	var c := v[idx[2]]
-	MeshKit.new()  # Makes sure the winding is calibrated.
-	var s := (b - a).cross(c - a).dot(Vector3.UP)
-	var want := MeshKit._wind
-	if (s > 0.0 and want > 0) or (s < 0.0 and want < 0):
-		return idx
-	for t in range(0, idx.size(), 3):
-		var tmp := idx[t + 1]
-		idx[t + 1] = idx[t + 2]
-		idx[t + 2] = tmp
-	return idx
-
-
-## Cracked concrete slabs with dark gaps (one of the big value shapes of the map).
-func _pad(th: JunkTheme) -> void:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 77
-	var kit := MeshKit.new(rng, th)
-	kit.ao_h = 0.0
-	kit.face_jitter = 0.0
-	var cell := 1.9
-	var nx := int(pad_rect.size.x / cell)
-	var nz := int(pad_rect.size.y / cell)
-	for j in nz:
-		for i in nx:
-			if rng.randf() < 0.12:
-				continue
-			var cx := pad_rect.position.x + (i + 0.5) * pad_rect.size.x / nx
-			var cz := pad_rect.position.y + (j + 0.5) * pad_rect.size.y / nz
-			var hw := pad_rect.size.x / nx * 0.5 - 0.05
-			var hd := pad_rect.size.y / nz * 0.5 - 0.05
-			var c := JunkTheme.vary(th.concrete, rng, 0.04)
-			var yaw := rng.randf_range(-1.5, 1.5)
-			var b := Basis(Vector3.UP, deg_to_rad(yaw))
-			var y := 0.008 + rng.randf_range(0.0, 0.01)
-			var p := Vector3(cx, y, cz)
-			kit.quad(p + b * Vector3(-hw, 0, -hd), p + b * Vector3(hw, 0, -hd), p + b * Vector3(hw, 0, hd), p + b * Vector3(-hw, 0, hd), c, Vector3.UP)
-	var mi := MeshInstance3D.new()
-	mi.name = "Pad"
-	mi.mesh = kit.commit()
-	mi.material_override = Looks.ground()
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-
-
-func _track_dist(p: Vector2) -> float:
-	var best := 999.0
-	if tracks.size() < 2:
-		return best
-	for k in [-0.5, 0.5]:
-		for i in tracks.size() - 1:
-			var a := tracks[i]
-			var b := tracks[i + 1]
-			var dir := (b - a).normalized()
-			var side := Vector2(-dir.y, dir.x) * track_gauge * float(k)
-			var d := Geometry2D.get_closest_point_to_segment(p, a + side, b + side).distance_to(p)
-			best = minf(best, d)
-	return best
+# F6 on the chapter alone: a plain camera looking down at the spawn.
+func _solo_camera() -> void:
+	var cam := Camera3D.new()
+	cam.name = "SoloCamera"
+	cam.fov = 42.0
+	cam.far = 220.0
+	add_child(cam)
+	cam.look_at_from_position(spawn + Vector3(0, 16, 11), spawn)
+	cam.current = true

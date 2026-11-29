@@ -1,27 +1,14 @@
 extends Node3D
-## Hinge, the hero (res://art/hero/hinge.glb: 24 bones, clips Idle and Run, faces -Z, 1.73 m).
-## Instanced by Player > ModelPivot (Player.model_scene = res://scenes/models/hinge.tscn).
-## - set_move_amount(ratio) blends Idle -> Run by speed (PlayerVisual calls it every frame).
-## - Materials: the GLB's colours go into ONE toon vertex-colour surface per mesh (same toon shading
-## As the props, few draw calls). Glowing parts (eyes, blade) keep their emissive GLB materials.
-## - Outline: art/hero/hinge_outline.gdshader (screen-space px) as next_pass. Its width follows the
-## Theme outline width (and the LINE WIDTH slider): world width * outline_mult, turned into pixels.
-## For the current camera, so it stays consistent with the props. OUTLINE OFF hides it.
-## - THE SWORD is swappable: `sword` (a GLB authored in WeaponSocket.R bone space: origin = grip,
-## +Y = blade) hangs under a BoneAttachment3D on WeaponSocket.R with an identity transform. The.
-## Rig's own old Sword mesh is hidden. Default: KAGE (art/hero/katana_A.glb). Its plain surfaces get.
-## The toon look and the body outline; its glowing edge and white-hot line keep their emission.
-## Leave `sword` empty to show the rig's old sword again.
-## - Long blades: SwingPose lifts the hand a little whenever the animation would put the tip below
-## `tip_clearance` (the Run clip dips a 1 m blade into the ground), never shortening the blade.
+# Hinge the hero (hinge.glb, 24 bones, Idle and Run, faces -Z, 1.73 m), under Player > ModelPivot.
+# Toon vertex-colour body, screen-space outline, swappable sword on WeaponSocket.R.
 
 @export var model: PackedScene = preload("res://art/hero/hinge.glb")
-@export_range(0.0, 2.0, 0.05) var outline_mult := 0.4   ## X theme outline_width (0.4 = about 1.5 px on a 1920 px tall screen).
+@export_range(0.0, 2.0, 0.05) var outline_mult := 0.4   ## X theme outline_width (0.4 = ~1.5 px at 1920 tall).
 @export_range(0.0, 1.0) var blend_smooth := 0.08          ## Seconds to follow the speed.
 @export var run_speed_min := 0.75                         ## Run clip time scale at a slow jog.
 @export var run_speed_max := 1.15                         ## ... and at full speed.
-@export var sword: PackedScene = preload("res://art/hero/katana_A.glb")  ## THE SWORD (any GLB in WeaponSocket.R space). Empty = the rig's old sword.
-@export_range(0.0, 0.5, 0.01) var tip_clearance := 0.1    ## The blade tip never goes lower than this above the ground (m).
+@export var sword: PackedScene = preload("res://art/hero/katana_A.glb")  ## Sword GLB, empty = rig's old sword.
+@export_range(0.0, 0.5, 0.01) var tip_clearance := 0.1    ## Blade tip never goes lower than this (m).
 
 const OUTLINE_SHADER := preload("res://art/hero/hinge_outline.gdshader")
 
@@ -31,28 +18,39 @@ var tree: AnimationTree
 var body_mat: StandardMaterial3D
 var outline: ShaderMaterial
 var meshes: Array[MeshInstance3D] = []
-var glow_mats: Array[BaseMaterial3D] = []   ## Blade etc. (outlined too); the eyes are not.
+var glow_mats: Array[BaseMaterial3D] = []   # Blade etc. (outlined too), the eyes are not.
 var _target := 0.0
 var _amount := 0.0
 var _outline_state := -1
 
-# ---- procedural swing (SwingPose solves the body; Slasher feeds drive_swing every physics frame)
-const BODY_OFF := 0.6        ## The body faces this far (rad) to the left of the blade: a right-hand slash.
+# ---- procedural swing (SwingPose solves the body, slasher feeds drive_swing every physics frame)
+const BODY_OFF := 0.6        # Body faces this far (rad) left of the blade, right-hand slash.
 var swing_pose: SwingPose
-var swing_active := false    ## (written by SwingPose).
-var swing_w := 0.0           ## 0 = pure animation .. 1 = full swing solve (written by SwingPose).
-var swing_hold := false      ## The body's facing is held by the swing (PlayerVisual leaves the pivot alone).
-var edge_axis := Vector3.LEFT       ## Where the glowing edge faces, in WeaponSocket.R space (measured).
-var sword_axis := Vector3.FORWARD   ## The sword's direction in WeaponSocket.R space (measured from the mesh).
-var blade_len := 0.9                ## Grip to tip (m), measured from the mesh (Slasher sizes the trail with it).
-var sword_node: Node3D              ## The attached sword (null = the rig's old skinned one).
-var sword_mats: Array[BaseMaterial3D] = []  ## Its plain (outlined, toon) materials.
+var swing_active := false    # Written by SwingPose.
+var swing_w := 0.0           # 0 = pure animation .. 1 = full swing solve (written by SwingPose).
+var swing_hold := false      # Facing held by the swing (PlayerVisual leaves the pivot alone).
+var edge_axis := Vector3.LEFT       # Where the glowing edge faces, WeaponSocket.R space (measured).
+var sword_axis := Vector3.FORWARD   # Sword direction in WeaponSocket.R space (measured from the mesh).
+var blade_len := 0.9                # Grip to tip (m), measured (slasher sizes the trail with it).
+var sword_node: Node3D              # The attached sword (null = the rig's old skinned one).
+var sword_mats: Array[BaseMaterial3D] = []  # Its plain (outlined, toon) materials.
 
 
 func _ready() -> void:
-	rig = model.instantiate() as Node3D
-	rig.name = "Rig"
-	add_child(rig)
+	# The rig is saved in hinge.tscn (so you see him in the editor). only swap it if `model` changed.
+	rig = get_node_or_null("Rig") as Node3D
+	var swap := rig != null and model != null and rig.scene_file_path != model.resource_path
+	if swap:
+		remove_child(rig)
+		rig.queue_free()
+		rig = null
+	if rig == null:
+		rig = model.instantiate() as Node3D
+		rig.name = "Rig"
+		add_child(rig)
+		move_child(rig, 0)
+
+	# Materials, anim tree, sword, swing solver.
 	_make_materials()
 	for n in rig.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
@@ -68,28 +66,45 @@ func _ready() -> void:
 	_make_swing()
 
 
-## Hang `sword` on WeaponSocket.R (identity: the GLB is authored in that bone's space) and hide the.
-## Rig's own sword. Plain surfaces get a toon copy of their material (outlined like the body).
+# Hang `sword` on WeaponSocket.R (identity, the GLB is in that bone's space), hide the rig's own.
 func _attach_sword() -> void:
-	if sword == null:
-		return
 	var sks := rig.find_children("*", "Skeleton3D", true, false)
 	if sks.is_empty():
 		return
 	var sk := sks[0] as Skeleton3D
 	if sk.find_bone("WeaponSocket.R") < 0:
 		return
+
+	# Socket and sword are saved in hinge.tscn. keep them unless `sword` was changed.
+	var ba := sk.get_node_or_null("SwordSocket") as BoneAttachment3D
+	sword_node = ba.get_node_or_null("SwordModel") as Node3D if ba != null else null
+	var want := sword.resource_path if sword != null else ""
+	var have := sword_node.scene_file_path if sword_node != null else ""
+	if sword_node != null and have != want:
+		sword_node.get_parent().remove_child(sword_node)
+		sword_node.queue_free()
+		sword_node = null
+
+	# The rig's own old sword only shows when there's no `sword`.
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
 		if String(mi.name) == "Sword":
-			(mi as MeshInstance3D).visible = false
-	var ba := BoneAttachment3D.new()
-	ba.name = "SwordSocket"
-	ba.bone_name = "WeaponSocket.R"
-	sk.add_child(ba)
-	sword_node = sword.instantiate() as Node3D
-	sword_node.name = "SwordModel"
-	sword_node.transform = Transform3D.IDENTITY
-	ba.add_child(sword_node)
+			(mi as MeshInstance3D).visible = sword == null
+	if sword == null:
+		return
+
+	# Make the socket / sword if missing.
+	if ba == null:
+		ba = BoneAttachment3D.new()
+		ba.name = "SwordSocket"
+		ba.bone_name = "WeaponSocket.R"
+		sk.add_child(ba)
+	if sword_node == null:
+		sword_node = sword.instantiate() as Node3D
+		sword_node.name = "SwordModel"
+		sword_node.transform = Transform3D.IDENTITY
+		ba.add_child(sword_node)
+
+	# Plain surfaces get a toon copy of their material (outlined like the body).
 	for n in sword_node.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -111,26 +126,32 @@ func _make_swing() -> void:
 		return
 	var sk := sks[0] as Skeleton3D
 	sword_axis = _measure_sword(sk)
-	swing_pose = SwingPose.new()
-	swing_pose.name = "SwingPose"
+
+	# The SwingPose node is saved in hinge.tscn under the skeleton, make one if it's missing.
+	swing_pose = sk.get_node_or_null("SwingPose") as SwingPose
+	if swing_pose == null:
+		swing_pose = SwingPose.new()
+		swing_pose.name = "SwingPose"
+		sk.add_child(swing_pose)
 	swing_pose.hinge = self
 	swing_pose.sword_axis_socket = sword_axis
-	sk.add_child(swing_pose)
 	swing_pose.setup(sk, sword_axis, edge_axis)
 
 
-## The sword's long axis in WeaponSocket.R space: from the socket to the farthest sword vertex.
+# Sword's long axis in WeaponSocket.R space: socket to the farthest sword vertex.
 func _measure_sword(sk: Skeleton3D) -> Vector3:
 	var sock := sk.find_bone("WeaponSocket.R")
 	if sock < 0:
 		return Vector3.FORWARD
+
+	# Attached sword: its vertices are already in socket space, origin = grip.
 	if sword_node != null:
-		# The attached sword's vertices are already in socket space: origin = grip.
 		var far := Vector3.UP
 		var fd := -1.0
 		for n in sword_node.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
-			var xf := sword_node.global_transform.affine_inverse() * mi.global_transform if mi.is_inside_tree() else mi.transform
+			var xf := (sword_node.global_transform.affine_inverse() * mi.global_transform
+					if mi.is_inside_tree() else mi.transform)
 			for si in mi.mesh.get_surface_count():
 				for v in (mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
 					var w := xf * v
@@ -140,6 +161,8 @@ func _measure_sword(sk: Skeleton3D) -> Vector3:
 		blade_len = sqrt(maxf(fd, 0.0))
 		edge_axis = _measure_edge(far.normalized())
 		return far.normalized()
+
+	# The rig's old skinned sword, measured from the socket's rest pose.
 	var rest := sk.get_bone_global_rest(sock)
 	for mi in rig.find_children("*", "MeshInstance3D", true, false):
 		if String(mi.name) != "Sword":
@@ -159,11 +182,10 @@ func _measure_sword(sk: Skeleton3D) -> Vector3:
 	return Vector3.FORWARD
 
 
-## Slasher calls this every physics frame while a swing is on (and once with active = false after).
-## Tip = the blade tip target (world), tan = its direction of travel, off = where the body should.
-## Stand (world flat offset), drop = hips drop (m), hop = hop height now (m), hold = keep the body's.
-## Facing during the swing (mode A).
-func drive_swing(active: bool, tip: Vector3, tan: Vector3, off: Vector3, drop: float, hop: float, hold: bool, tune: SlashSettings) -> void:
+# Slasher calls this every physics frame of a swing (and once with active = false after).
+# Tip target (world), tan = its travel dir, off = body offset (world flat), drop/hop (m), hold = mode A.
+func drive_swing(active: bool, tip: Vector3, tan: Vector3, off: Vector3, drop: float, hop: float,
+		hold: bool, tune: SlashSettings) -> void:
 	if swing_pose != null:
 		swing_pose.drive(active, tip, tan, off, drop, hop, hold, tune)
 
@@ -179,7 +201,7 @@ func _make_materials() -> void:
 	outline.set_shader_parameter("outline_color", JunkTheme.get_default().outline_color)
 
 
-## All non-glowing surfaces of a mesh to one surface with the material colour in the vertex colour.
+# All non-glowing surfaces of a mesh to one surface, material colour in the vertex colour.
 func _merge_surfaces(mi: MeshInstance3D) -> void:
 	var src := mi.mesh
 	var V := PackedVector3Array()
@@ -190,6 +212,8 @@ func _merge_surfaces(mi: MeshInstance3D) -> void:
 	var I := PackedInt32Array()
 	var glow := []
 	var flags := 0
+
+	# Gather: glowing surfaces kept aside, the rest appended into one set of arrays.
 	for s in src.get_surface_count():
 		var mat := mi.get_active_material(s)
 		var a := src.surface_get_arrays(s)
@@ -215,6 +239,8 @@ func _merge_surfaces(mi: MeshInstance3D) -> void:
 		var idx: PackedInt32Array = a[Mesh.ARRAY_INDEX]
 		for k in idx:
 			I.append(k + base)
+
+	# The merged body surface.
 	var out := ArrayMesh.new()
 	if not V.is_empty():
 		var arr := []
@@ -228,9 +254,15 @@ func _merge_surfaces(mi: MeshInstance3D) -> void:
 		arr[Mesh.ARRAY_INDEX] = I
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags)
 		out.surface_set_material(out.get_surface_count() - 1, body_mat)
+
+	# Glowing surfaces go back on as they were.
 	for g in glow:
 		var ga: Array = g[0]
-		var gf := Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS if ga[Mesh.ARRAY_BONES] != null and (ga[Mesh.ARRAY_BONES] as PackedInt32Array).size() == (ga[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 8 else 0
+		var gf := (Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS
+				if ga[Mesh.ARRAY_BONES] != null
+				and (ga[Mesh.ARRAY_BONES] as PackedInt32Array).size()
+				== (ga[Mesh.ARRAY_VERTEX] as PackedVector3Array).size() * 8
+				else 0)
 		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, ga, [], {}, gf)
 		out.surface_set_material(out.get_surface_count() - 1, g[1])
 	mi.mesh = out
@@ -239,6 +271,18 @@ func _merge_surfaces(mi: MeshInstance3D) -> void:
 
 
 func _make_tree() -> void:
+	# Saved in hinge.tscn (open it, select AnimationTree to see the blend). made here if missing.
+	tree = get_node_or_null("AnimationTree") as AnimationTree
+	if tree != null and tree.tree_root != null:
+		tree.anim_player = tree.get_path_to(anim)
+		tree.active = true
+		_apply_blend()
+		return
+	if tree != null:
+		remove_child(tree)
+		tree.queue_free()
+
+	# Idle / run blend, run gets a time scale.
 	var bt := AnimationNodeBlendTree.new()
 	var idle := AnimationNodeAnimation.new()
 	idle.animation = &"Idle"
@@ -252,6 +296,7 @@ func _make_tree() -> void:
 	bt.connect_node(&"blend", 0, &"idle")
 	bt.connect_node(&"blend", 1, &"speed")
 	bt.connect_node(&"output", 0, &"blend")
+
 	tree = AnimationTree.new()
 	tree.name = "AnimationTree"
 	tree.tree_root = bt
@@ -261,7 +306,7 @@ func _make_tree() -> void:
 	_apply_blend()
 
 
-## 0 = idle, 1 = full run (called by PlayerVisual).
+# 0 = idle, 1 = full run (PlayerVisual calls it).
 func set_move_amount(ratio: float) -> void:
 	_target = clampf(ratio, 0.0, 1.0)
 
@@ -285,8 +330,7 @@ func _process(delta: float) -> void:
 	_sync_outline(false)
 
 
-## The cutting edge's side of the blade in WeaponSocket.R space: from the plain steel's centre to the.
-## Glowing edge's centre (KAGE: the cobalt edge), at right angles to the blade.
+# Edge side in WeaponSocket.R space: plain steel centre to glowing edge centre, square to the blade.
 func _measure_edge(axis: Vector3) -> Vector3:
 	var glow := Vector3.ZERO
 	var gn := 0
@@ -294,7 +338,8 @@ func _measure_edge(axis: Vector3) -> Vector3:
 	var sn := 0
 	for n in sword_node.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D
-		var xf := sword_node.global_transform.affine_inverse() * mi.global_transform if mi.is_inside_tree() else mi.transform
+		var xf := (sword_node.global_transform.affine_inverse() * mi.global_transform
+				if mi.is_inside_tree() else mi.transform)
 		for si in mi.mesh.get_surface_count():
 			var m := mi.get_active_material(si) as BaseMaterial3D
 			for v in (mi.mesh.surface_get_arrays(si)[Mesh.ARRAY_VERTEX] as PackedVector3Array):
@@ -307,6 +352,8 @@ func _measure_edge(axis: Vector3) -> Vector3:
 				else:
 					steel += p
 					sn += 1
+
+	# No glow or no steel: just pick a side.
 	if gn == 0 or sn == 0:
 		return axis.cross(Vector3.FORWARD).normalized()
 	var e := glow / gn - steel / sn
@@ -314,7 +361,7 @@ func _measure_edge(axis: Vector3) -> Vector3:
 	return e.normalized() if e.length() > 1e-4 else axis.cross(Vector3.FORWARD).normalized()
 
 
-## Outline width in screen pixels from the theme / slider world width, for the current camera.
+# Outline width in screen px from the theme / slider world width, for the current camera.
 func outline_px() -> float:
 	var w := Looks.outline_width() * outline_mult
 	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
@@ -330,6 +377,8 @@ func _sync_outline(force: bool) -> void:
 	var on := 1 if Looks.outline_on else 0
 	if force or on != _outline_state:
 		_outline_state = on
+
+		# Body: toon and outline, or soft without.
 		if Looks.outline_on:
 			body_mat.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
 			body_mat.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
@@ -341,6 +390,8 @@ func _sync_outline(force: bool) -> void:
 		body_mat.next_pass = outline if Looks.outline_on else null
 		for g in glow_mats:
 			g.next_pass = outline if Looks.outline_on else null
+
+		# Sword: same switch, back to its own roughness.
 		for m in sword_mats:
 			if Looks.outline_on:
 				m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON

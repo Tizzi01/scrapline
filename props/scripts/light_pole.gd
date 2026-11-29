@@ -1,7 +1,7 @@
 @tool
 extends JunkProp
-## A yard light pole. Tall and thin, so the low sun draws a long shadow line across the ground.
-## The arm points along +X (rotate the node to aim it).
+# Yard light pole, tall and thin so the sun draws a long shadow line.
+# Arm points along +X, rotate the node to aim it.
 
 @export_range(2.0, 10.0) var height := 6.2:
 	set(v):
@@ -24,12 +24,16 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 	kit.ao_h = 1.2
 	kit.auto_outline = false   # Tall but thin: keep the base outline width.
 	kit.outline_mult = outline_scale * 0.8
+
+	# Base, stretched shaft, head on top.
 	art(kit, "light_pole", "base", Transform3D(), cols)
-	art(kit, "light_pole", "shaft", Transform3D(Basis.from_scale(Vector3(1, height, 1)), Vector3(0, 0.3, 0)), cols)
+	var shaft := Transform3D(Basis.from_scale(Vector3(1, height, 1)), Vector3(0, 0.3, 0))
+	art(kit, "light_pole", "shaft", shaft, cols)
 	art(kit, "light_pole", "head", Transform3D(Basis(), Vector3(0, 0.3 + height, 0)), cols)
 	shapes.append(cyl_shape(0.34, 2.5, Vector3(0, 1.25, 0)))
 
 
+# Lamp glass, own material so it can glow.
 func _extra_meshes(parent: Node3D, rng: RandomNumberGenerator, th: JunkTheme) -> void:
 	var kit := MeshKit.new(rng, th)
 	kit.face_jitter = 0.0
@@ -37,6 +41,7 @@ func _extra_meshes(parent: Node3D, rng: RandomNumberGenerator, th: JunkTheme) ->
 	var cols := PropArt.palette(th, th.lamp, th.lamp)
 	cols[PropArt.SHEEN] = th.lamp if lamp_on else th.glass_dark
 	PropArt.add(kit, "light_pole", "glass", Transform3D(Basis(), Vector3(0, 0.3 + height, 0)), cols, 0.0, th)
+
 	var mi := MeshInstance3D.new()
 	mi.name = "Lamp"
 	mi.mesh = kit.commit()
