@@ -1279,6 +1279,9 @@ func _test_tip_trace() -> void:
 
 		var back := 0.0
 		var fwd := 0.0
+		var pull := 0.0
+		var bend := 9.0
+		var lean_back := 0.0
 		var closest := sl.stroke.closest()
 		var cdir := Vector3(closest.x, 0, closest.z).normalized()
 		var stroke := sl.stroke
@@ -1303,6 +1306,12 @@ func _test_tip_trace() -> void:
 						sp.last_tip.y])
 			var off := sp.root_off * sp.w
 			back = minf(back, off.dot(cdir))
+
+			# Close cut elements: arm pulled in, elbow bent, waist leaning back.
+			if sl.state == Slasher.SWING and sl.phase == Slasher.PATH:
+				pull = maxf(pull, sp.arm_pull)
+				bend = minf(bend, sp.elbow_bend)
+				lean_back = maxf(lean_back, -sp.lean)
 			var tip_dir := Vector3(sl.tip_rel.x, 0, sl.tip_rel.z).normalized()
 			fwd = maxf(fwd, off.dot(tip_dir))
 			if sl.state != Slasher.SWING:
@@ -1313,8 +1322,12 @@ func _test_tip_trace() -> void:
 			"frames=%d max tip-target=%.3f m max tip-line on screen=%.3f m" % [
 				frames, worst, worst_line])
 		if name == "near":
-			check("BODY: a line close to him makes him step BACK first", back < -0.2,
-				"step back %.2f m" % -back)
+			check("CLOSE CUT: feet stay planted, no stepping back", sp.steps_taken == 0 and back > -0.1,
+				"steps %d, body moved back %.2f m" % [sp.steps_taken, -back])
+			check("CLOSE CUT: he pulls the sword arm in (elbow bent) and leans back from the waist",
+				pull > 0.8 and bend < 0.85 and lean_back > deg_to_rad(6.0),
+				"pull-in %.2f, hand at %.0f %% of the arm, lean back %.0f deg" % [
+					pull, bend * 100.0, rad_to_deg(lean_back)])
 		if name == "far":
 			# (the raised tip sits toward the camera, a little closer).
 			check("BODY: a line out near the ring makes him lunge forward", fwd > 0.2,
@@ -1343,12 +1356,13 @@ func _test_swing_style() -> void:
 	# Sliders.
 	var missing := []
 	for k in ["max_stride", "lunge_depth", "blade_arc", "windup", "follow_through", "blade_snap",
-		"wrist_roll", "two_hand", "screen_lock"]:
+		"wrist_roll", "two_hand", "screen_lock", "arm_pull_in", "waist_lean_back"]:
 		if not panel.slash_sliders.has(k) or not sl.settings.copy_text().contains(k + "="):
 			missing.append(k)
 	check("SWING STYLE sliders (ADVANCED) with plain hints, in COPY VALUES and RESET",
 		missing.is_empty() and panel.slash_rows["blade_arc"].get_parent() != null
-		and absf(sl.defaults.blade_arc - 0.45) < 0.001, "missing=%s" % [missing])
+		and absf(sl.defaults.blade_arc - 0.6) < 0.001 and sl.defaults.step_back == 0.0,
+		"missing=%s" % [missing])
 
 	# A wide sweep.
 	await _settle_slash()

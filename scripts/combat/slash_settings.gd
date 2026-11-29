@@ -21,7 +21,9 @@ extends Resource
 
 @export_group("Body solve")
 @export_range(0.3, 1.4, 0.02) var tip_height := 0.8  ## Tip height for mid-range cuts (m), close cuts go lower.
-@export_range(0.0, 1.2, 0.05) var step_back := 0.75  ## How far he steps back for a line close to him (m).
+@export_range(0.0, 1.2, 0.05) var step_back := 0.0  ## Last resort step back for close lines (m), 0 = feet stay planted.
+@export_range(0.0, 1.0, 0.05) var arm_pull_in := 1.0  ## Close cuts: pull the sword arm in (bent elbow, hands at the chest).
+@export_range(0.0, 40.0, 1.0) var waist_lean_back := 18.0  ## Close cuts: how far he arches back from the waist (deg).
 @export_range(0.0, 1.6, 0.05) var lunge := 1.0  ## How far he lunges toward a line near the ring (m).
 @export_range(0.0, 0.4, 0.01) var crouch := 0.16  ## Hip drop for low close cuts and deep lunges (m).
 @export_range(90.0, 300.0, 5.0) var hop_threshold := 200.0  ## Sweeps past this (deg) hop, 300 = never.
@@ -33,7 +35,7 @@ extends Resource
 @export_group("Swing style (step 2F)")
 @export_range(0.4, 1.8, 0.05) var max_stride := 1.0  ## Longest lunge, foot to foot (m), past it he walks.
 @export_range(0.1, 0.6, 0.01) var lunge_depth := 0.32  ## How low the hips may drop in a long lunge (m).
-@export_range(0.0, 1.0, 0.05) var blade_arc := 0.45  ## Starts high, dips mid cut, rises at the end (m).
+@export_range(0.0, 1.0, 0.05) var blade_arc := 0.6  ## Starts high, dips mid cut, rises at the end (m).
 @export_range(0.0, 2.0, 0.05) var windup := 1.0  ## How far the blade is raised and pulled back first (x).
 @export_range(0.0, 2.0, 0.05) var follow_through := 1.0  ## How far the blade carries on past the line end (x).
 @export_range(0.0, 1.0, 0.05) var blade_snap := 0.35  ## Blade trails the hand early, snaps ahead late.
@@ -103,7 +105,11 @@ const SLIDERS := [
 	["swing_ease", "SMOOTH SWING", 0.0, 1.0, 0.05, "%.2f",
 		"0 = the blade moves at one speed, 1 = it speeds up and slows down", false],
 	["step_back", "STEP BACK", 0.0, 1.2, 0.05, "%.2f m",
-		"how far he steps back when you cut close to him", false],
+		"last resort: steps back for close cuts (0 = his feet stay planted)", false],
+	["arm_pull_in", "ARM PULL-IN", 0.0, 1.0, 0.05, "%.2f",
+		"close cuts: he pulls the sword arm in, elbow bent, hands near his chest", false],
+	["waist_lean_back", "WAIST LEAN BACK", 0.0, 40.0, 1.0, "%d deg",
+		"close cuts: how far he leans back from the waist to make room", false],
 	["lunge", "LUNGE", 0.0, 1.6, 0.05, "%.2f m",
 		"how far he steps forward when you cut far from him", false],
 	["crouch", "CROUCH", 0.0, 0.4, 0.01, "%.2f m",

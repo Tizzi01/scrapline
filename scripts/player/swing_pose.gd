@@ -40,6 +40,9 @@ var _have_total := false
 var cloth := 0.0
 var _cloth_v := 0.0
 var lean := 0.0
+var close_k := 0.0                # 0..1 how close the cut is, drives arm pull-in and lean back.
+var arm_pull := 0.0               # Pull-in used on the sword arm this frame (tests).
+var elbow_bend := 0.0             # Shoulder to hand / arm length, small = elbow bent (tests).
 var _hold_was := false
 var stagger := 0.0                # 0..1 clang stun wobble (slasher sets it).
 var _stagger_t := 0.0
@@ -305,7 +308,12 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	var crouch_k := clampf(drop_target / maxf(t.crouch, 0.01), 0.0, 1.0)
 	var low_cut_lean := 0.35 * crouch_k * (1.0 - smoothstep(0.6, 1.2, reach))
 	var low_tip_lean := 0.22 * (1.0 - smoothstep(0.35, 0.9, tip_h))
-	var lean_t := (far_lean + low_cut_lean + low_tip_lean) if swinging else 0.0
+
+	# Close cut: no bending over it, he arches back from the waist to make room instead.
+	close_k = (1.0 - smoothstep(0.7, 1.3, reach)) * t.arm_pull_in if swinging else 0.0
+	var bend := (low_cut_lean + low_tip_lean) * (1.0 - close_k)
+	var lean_back := deg_to_rad(t.waist_lean_back) * close_k
+	var lean_t := (far_lean + bend - lean_back) if swinging else 0.0
 	lean = lerpf(lean, lean_t, 1.0 - exp(-dt * om))
 	_rot(sk, "Spine", Quaternion((Bi * right).normalized(), -lean * 0.6 * w))
 	_rot(sk, "Chest", Quaternion((Bi * right).normalized(), -lean * 0.4 * w))
@@ -398,6 +406,19 @@ func _arm(sk: Skeleton3D, B: Transform3D, Bo: Basis, Bi: Basis, right: Vector3, 
 	var H := Vector3.ZERO
 	var lmax := (l1 + l2) * 0.995
 
+	# Close cut: pull the arm in. pick a hand spot down at the chest / hip and point the blade.
+	# From there to the tip, so the tip still lands on the line without stepping back.
+	var grip_len := (tip_local * sc).length()
+	var near_k := 1.0 - smoothstep(grip_len * 0.95, grip_len * 1.3, S.distance_to(T))
+	arm_pull = clampf(t.arm_pull_in * near_k, 0.0, 1.0) if swinging else 0.0
+	var fwd_flat := _flat(T - S).normalized() if _flat(T - S).length() > 1e-3 else _dir(0.0)
+	if arm_pull > 0.01:
+		var hand_pref := S + Vector3.DOWN * 0.3 + fwd_flat * 0.12 - right * 0.04
+		var hand_in := _hand_on_sphere(S, lmax, T, grip_len, hand_pref)
+		var b_in := (T - hand_in).normalized()
+		b = b.slerp(b_in, arm_pull)
+		out = out.slerp(b_in, arm_pull)
+
 	# Lean the blade toward the straight shoulder to tip line until the hand is in reach.
 	for i in 5:
 		var bi := b.slerp(out, float(i) / 4.0) if i > 0 else b
@@ -415,6 +436,11 @@ func _arm(sk: Skeleton3D, B: Transform3D, Bo: Basis, Bi: Basis, right: Vector3, 
 
 	# Two-bone ik, the elbow sits down and out to the right.
 	var pole := S + (Vector3.DOWN * 0.7 + right * 0.5 - _flat(r).normalized() * 0.1).normalized()
+
+	# Pulled in, the elbow tucks out and back instead.
+	var pole_in := S + (Vector3.DOWN * 0.5 + right * 0.7 - fwd_flat * 0.4).normalized()
+	pole = pole.lerp(pole_in, arm_pull)
+	elbow_bend = S.distance_to(H) / maxf(l1 + l2, 0.01)
 	var E2 := _knee(S, H, l1, l2, pole)
 	_aim_world(sk, Bo, iu, E - S, E2 - S)
 	var Hn := B * sk.get_bone_global_pose(ih).origin
@@ -433,6 +459,34 @@ func _arm(sk: Skeleton3D, B: Transform3D, Bo: Basis, Bi: Basis, right: Vector3, 
 		sk.set_bone_pose_rotation(iu, q_u.slerp(sk.get_bone_pose_rotation(iu), k))
 		sk.set_bone_pose_rotation(il, q_l.slerp(sk.get_bone_pose_rotation(il), k))
 		sk.set_bone_pose_rotation(ih, q_h.slerp(sk.get_bone_pose_rotation(ih), k))
+
+
+# Hand spot for a pulled-in arm: on the sphere |H - T| = blade (so the tip lands on T),.
+# Inside the arm's reach from the shoulder, as close as it gets to `pref`.
+func _hand_on_sphere(S: Vector3, reach: float, T: Vector3, blade: float, pref: Vector3) -> Vector3:
+	var to_pref := pref - T
+	if to_pref.length() < 1e-4:
+		to_pref = S - T
+	var h0 := T + to_pref.normalized() * blade
+	if h0.distance_to(S) <= reach:
+		return h0
+
+	# Where the blade sphere and the arm sphere meet (a circle), take its point nearest pref.
+	var d := S.distance_to(T)
+	if d < 1e-4:
+		return h0
+	var n := (S - T) / d
+	if d > blade + reach or d < absf(blade - reach):
+		return T + n * blade   # Can't meet, get as close to the shoulder as the blade allows.
+
+	var a := (blade * blade - reach * reach + d * d) / (2.0 * d)
+	var rc := sqrt(maxf(0.0, blade * blade - a * a))
+	var c := T + n * a
+	var u := pref - c
+	u -= n * u.dot(n)
+	if u.length() < 1e-4:
+		u = n.cross(Vector3.UP)
+	return c + u.normalized() * rc
 
 
 # World basis of the sword hand: blade (a_h) along b, edge (e_h) facing the way the tip moves.
