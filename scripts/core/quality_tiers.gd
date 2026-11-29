@@ -3,8 +3,12 @@ extends Resource
 ## The three render QUALITY levels (res://settings/quality.tres). Each array holds [LOW, MED, HIGH].
 ## Quality (scripts/core/quality.gd) applies a level; AUTO picks one from the measured FPS.
 
-@export var render_scale := PackedFloat32Array([0.6, 0.72, 1.0])   ## 3D resolution share (the UI stays sharp).
-@export var max_mpix := PackedFloat32Array([0.5, 0.85, 2.4])       ## Cap on 3D pixels (millions): a DPR 2 laptop screen is 5 Mpix.
+## 3D resolution share. Keep 1.0: measured in the owner's Chrome (Intel UHD), a 3D scale below 1 in.
+## The Compatibility renderer COSTS frames (an extra render target and blit): LOW at 0.6 ran 28 fps,.
+## LOW at 1.0 ran 46-76 fps. The resolution is lowered with max_dpr instead.
+@export var render_scale := PackedFloat32Array([1.0, 1.0, 1.0])
+@export var max_mpix := PackedFloat32Array([99.0, 99.0, 99.0])     ## Cap on 3D pixels (millions), only used with render_scale < 1.
+@export var max_dpr := PackedFloat32Array([1.0, 1.0, 1.5])         ## Web: cap on the canvas pixel ratio (a DPR 2 laptop draws 4x the pixels at 2; below 1 misbehaves).
 @export var msaa := PackedInt32Array([0, 1, 1])                     ## 0 = off, 1 = 2x.
 @export var shadow_size := PackedInt32Array([1024, 2048, 4096])     ## Sun shadow map (px).
 @export var shadow_filter := PackedInt32Array([0, 1, 3])            ## 0 hard .. 5 ultra soft (RenderingServer.ShadowQuality).
