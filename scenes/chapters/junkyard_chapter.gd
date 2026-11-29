@@ -169,11 +169,8 @@ func _ground(th: JunkTheme, stains: Array) -> void:
 	var hz := arena_size.y * 0.5 + ground_margin
 	var nx := int(hx * 2.0 / ground_cell)
 	var nz := int(hz * 2.0 / ground_cell)
-	# one slow light / dark sweep only: the crisp patches and the gravel are painted by the ground
-	# shader (art/shaders/ground.gdshaderinc), so there is no per-vertex grain or blurry blotches
-	var n1 := FastNoiseLite.new()
-	n1.seed = 11
-	n1.frequency = 1.0 / maxf(5.0, th.ground_variation_scale)
+	# one flat calm colour: the soft sweep, the patches and the few pebbles are painted by the ground
+	# shader (art/shaders/ground.gdshaderinc), all scaled by the theme's ground_variation
 	var verts := PackedVector3Array()
 	var cols := PackedColorArray()
 	var norms := PackedVector3Array()
@@ -183,12 +180,12 @@ func _ground(th: JunkTheme, stains: Array) -> void:
 		for i in nx + 1:
 			var x := -hx + i * ground_cell
 			var z := -hz + j * ground_cell
-			var c := th.ground_a.lerp(th.ground_b, smoothstep(-0.45, 0.45, n1.get_noise_2d(x, z)))
+			var c := th.ground_a
 			if absf(x) < ax + 3.0 and absf(z) < az + 4.0:
 				# tyre tracks
 				var td := _track_dist(Vector2(x, z))
 				if td < 0.35:
-					c = c.lerp(th.dirt_dark, (1.0 - td / 0.35) * 0.45)
+					c = c.lerp(th.dirt_dark, (1.0 - td / 0.35) * 0.3)
 				# stains under props (things that sat here a long time): a firm core, short falloff
 				for s in stains:
 					var sv: Vector3 = s
@@ -197,7 +194,7 @@ func _ground(th: JunkTheme, stains: Array) -> void:
 						continue
 					var dd := Vector2(x - sv.x, z - sv.y).length()
 					if dd < rr:
-						c = c.lerp(th.dirt_dark, smoothstep(rr, rr * 0.6, dd) * 0.42)
+						c = c.lerp(th.dirt_dark, smoothstep(rr, rr * 0.4, dd) * 0.35)
 			# outside the fence: darker frame
 			var ox := maxf(absf(x) - ax, 0.0)
 			var oz := maxf(absf(z) - az, 0.0)

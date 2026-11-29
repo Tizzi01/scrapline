@@ -14,6 +14,9 @@ var _shake_len := 1
 var _shake_amp := 0.0
 var _shake_dir := Vector3.ZERO
 var hitstops := 0               ## counters (tests, stats)
+## A hit-stop slows time to this, not to 0: Godot still runs physics steps while time_scale is 0,
+## just with a zero delta, and resting rigid bodies (cut parts) can blow up to NaN on that.
+const STOP_SCALE := 0.02
 
 
 func _ready() -> void:
@@ -61,7 +64,7 @@ func _apply() -> void:
 	if t < _slow_until:
 		s = minf(s, _slow_scale)
 	if t < _stop_until:
-		s = 0.0
+		s = STOP_SCALE
 	Engine.time_scale = s
 
 

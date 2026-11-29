@@ -18,7 +18,7 @@ CONTROLS
              Drag to walk. Small moves near the centre do nothing (dead zone), full speed at 3/4 of
              the ring, and the ring follows your thumb if you drag past it.
   Walk into a loose barrel or a single tyre to push it. Everything else is solid.
-  No attacks yet.
+  (Since step 2 the joystick is FIXED in the bottom-left corner and there are attacks: see STEP2-SLASH.txt.)
 
 THE CAMERA PANEL (tap CAMERA, top right; tap CLOSE to hide it)
   PITCH       how steep the camera looks down. 90 = straight down, 45 = low and angled.
@@ -29,12 +29,12 @@ THE CAMERA PANEL (tap CAMERA, top right; tap CLOSE to hide it)
   SMOOTHING   how much the camera lags behind the robot. 0 = locked on. 0.12 s = soft follow.
               Higher = floatier.
   Presets     TOP 90      pitch 90, distance 24, FOV 36 (nearly the viral reference)
-              STEEP 70    pitch 70, distance 22, FOV 38 (the default)
-              ARCHERO 55  pitch 55, distance 19, FOV 42
+              STEEP 70    pitch 70, distance 22, FOV 38
+              ARCHERO 55  pitch 55, distance 19, FOV 42 (the default since the step 1 polish)
   OUTLINE ON / OFF   switches the whole map between the two looks:
               ON  = anime-style black outline + flat "toon" shading (default)
               OFF = plain 3D shading, no outline
-  COPY VALUES puts a line like "cam pitch=70 dist=22.0 fov=38 smooth=0.12 outline=on" on the
+  COPY VALUES puts a line like "cam pitch=55 dist=19.0 fov=42 smooth=0.12 outline=on" on the
               clipboard (and in the box under it). Send us that line with your favourite numbers.
   The grey line at the top shows FPS, draw calls and triangles.
   LINE WIDTH  how thick the black outline is (metres in the world). 0.030 is the default. Small props
@@ -42,7 +42,7 @@ THE CAMERA PANEL (tap CAMERA, top right; tap CLOSE to hide it)
               width=0.030 shadow=2.6 sun=64.
   SHADOW SOFT how soft the shadow edges are (2.6 default).
   SUN HEIGHT  how high the sun is (64 deg default; lower = longer shadows).
-  Note: the panel does not save. A reload goes back to STEEP 70.
+  Note: the panel does not save. A reload goes back to ARCHERO 55.
 
 WHAT'S IN THE MAP
   A 22 x 26 m yard (about 4 phone screens at the default camera) closed by corrugated junk fences

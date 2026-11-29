@@ -64,6 +64,7 @@ var path_len := 0.0
 var dash_s := 0.0
 var _drawing := false
 var _dash_prev := Vector3.ZERO
+var _dash_over := 0.0           ## time spent at the end of the line (a prop may block the last bit)
 var _cut_this_stroke := {}      ## dummy id -> parts already cut in this stroke
 
 
@@ -200,6 +201,15 @@ static func ring_angle(v: Vector3) -> float:   ## the ring shader's angle conven
 	return atan2(v.z, v.x)
 
 
+## Grip-to-tip length of HINGE's sword (measured from the attached katana), so the trail matches it.
+func blade_len() -> float:
+	if player != null:
+		var pv := player.get_node_or_null("ModelPivot") as PlayerVisual
+		if pv != null and pv.model != null and "blade_len" in pv.model:
+			return float(pv.model.get("blade_len"))
+	return 1.0
+
+
 func hero_pos() -> Vector3:
 	return Vector3(player.global_position.x, 0.0, player.global_position.z) if player != null else Vector3.ZERO
 
@@ -210,13 +220,20 @@ func _begin_swing() -> void:
 	var move := _now_world - _start_world
 	move.y = 0.0
 	var d := move.normalized() if move.length() > 0.001 else Vector3.RIGHT
-	# anchor behind the stroke and a little to the front side, so a straight line sweeps an arc in front
-	var face := dir_of(player.facing) if player != null else Vector3.FORWARD
+	# anchor behind the stroke and out to the front side, so a straight line sweeps a wide arc in front
+	# (about 110 degrees, the tip near the ring); the whole blade from hilt to tip cuts
+	# the arc bulges toward the side of HINGE where the finger is (draw above him on screen = cut in
+	# front, below him = cut behind); right on his line, toward where he faces
 	var side := Vector3(-d.z, 0, d.x)
-	if side.dot(face) < 0.0:
+	var rel := _start_world - hero_pos()
+	rel.y = 0.0
+	var pick := side.dot(rel)
+	if absf(pick) < 0.3:
+		pick = side.dot(dir_of(player.facing) if player != null else Vector3.FORWARD)
+	if pick < 0.0:
 		side = -side
 	var r := settings.ring_radius
-	_anchor = -d * r * 0.72 + side * r * 0.34 - move
+	_anchor = -d * r * 0.8 + side * r * 0.55 - move
 	var start := _anchor + move
 	blade = yaw_of(start)
 	reach = clampf(start.length(), settings.min_reach * r, r)
@@ -274,7 +291,9 @@ func _step_swing(dt: float) -> void:
 		var cut_dir := (new_tip - _tip_prev)
 		cut_dir.y = 0.0
 		_cut_poly(poly, cut_dir)
-	trail.add_sample(new_hilt + Vector3.UP * blade_height, new_tip + Vector3.UP * blade_height)
+	# the trail is as long as the steel (the katana measured at load), out at the tip
+	var trail_in := h + dir_of(blade) * maxf(hilt, reach - blade_len())
+	trail.add_sample(trail_in + Vector3.UP * blade_height, new_tip + Vector3.UP * blade_height)
 	_tip_prev = new_tip
 	_hilt_prev = new_hilt
 	tip = new_tip
@@ -305,6 +324,7 @@ func _begin_dash() -> void:
 	stroke_len = 0.0
 	_drawing = true
 	_dash_prev = hero_pos()
+	_dash_over = 0.0
 	_cut_this_stroke.clear()
 	trail.clear()
 	trail.life = settings.trail_time * 1.6
@@ -359,7 +379,7 @@ func _step_dash(dt: float) -> void:
 		blade = wrapf(blade + turn * (1.0 - exp(-20.0 * dt)), -PI, PI)
 		omega = turn / maxf(dt, 1e-5) * 0.3
 		var h := pos + dir_of(blade) * 0.4
-		var t := pos + dir_of(blade) * (0.4 + settings.dash_cut_width)
+		var t := pos + dir_of(blade) * (0.4 + blade_len())
 		trail.add_sample(h + Vector3.UP * blade_height, t + Vector3.UP * blade_height)
 		tip = t
 	_dash_prev = pos
@@ -370,9 +390,12 @@ func _step_dash(dt: float) -> void:
 	_visual(true, 1.2)
 	ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, _meter_dir, settings.stroke_turns * TAU)
 	_draw_path()
-	if not _drawing and dash_s >= path_len - 0.001 and pos.distance_to(target) < 0.35:
-		path_im.clear_surfaces()
-		_end_swing()
+	if not _drawing and dash_s >= path_len - 0.001:
+		_dash_over += dt
+		# arrived, or a prop is in the way of the last bit: the dash is over
+		if pos.distance_to(target) < 0.35 or _dash_over > 0.2:
+			path_im.clear_surfaces()
+			_end_swing()
 
 
 func _draw_path() -> void:
@@ -380,7 +403,7 @@ func _draw_path() -> void:
 	if path.size() < 2:
 		return
 	var th := JunkTheme.get_default()
-	path_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	var verts := PackedVector3Array()
 	var acc := 0.0
 	var w := 0.07
 	for i in path.size() - 1:
@@ -398,10 +421,15 @@ func _draw_path() -> void:
 			continue
 		var side := Vector3(-d.z, 0, d.x).normalized() * w
 		var y := Vector3.UP * 0.03
-		var c := Color(th.slash_trail, 0.8)
 		for v in [a - side, a + side, b + side, a - side, b + side, b - side]:
-			path_im.surface_set_color(c)
-			path_im.surface_add_vertex(v + y)
+			verts.append(v + y)
+	if verts.is_empty():
+		return
+	var c := Color(th.slash_trail, 0.8)
+	path_im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for v in verts:
+		path_im.surface_set_color(c)
+		path_im.surface_add_vertex(v)
 	path_im.surface_end()
 
 

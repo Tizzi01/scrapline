@@ -84,6 +84,9 @@ static func ground() -> ShaderMaterial:
 ## The ground shader's crisp patches and gravel, from the theme (Ground group).
 static func apply_ground_theme(th: JunkTheme) -> void:
 	var m := ground()
+	m.set_shader_parameter("variation", th.ground_variation)
+	m.set_shader_parameter("sweep", th.sweep)
+	m.set_shader_parameter("sweep_scale", th.ground_variation_scale)
 	m.set_shader_parameter("damp_tint", Vector3(th.damp_tint.r, th.damp_tint.g, th.damp_tint.b))
 	m.set_shader_parameter("damp_amount", th.damp_amount)
 	m.set_shader_parameter("damp_scale", th.damp_scale)
@@ -174,3 +177,13 @@ static func reset_from_theme() -> void:
 	set_outline(outline_on)
 	apply_ground_theme(th)
 	apply_oil_theme(th)
+
+
+## GROUND VAR slider (CAMERA panel): the one ground variation knob, live.
+static func set_ground_variation(v: float) -> void:
+	JunkTheme.get_default().ground_variation = maxf(0.0, v)
+	ground().set_shader_parameter("variation", maxf(0.0, v))
+
+
+static func ground_variation() -> float:
+	return float(ground().get_shader_parameter("variation"))
