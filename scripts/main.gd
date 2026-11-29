@@ -277,42 +277,43 @@ func _query_num(key: String, def: float) -> float:
 
 
 ## ?demo=clang: a scripted DRAW THEN RELEASE swing into Crate_A. The blade bounces off (sparks,
-## flash, hit-stop, stun, dizzy stars). &target=car (Car1) or &target=barrel (BarrelPush4) swings into
-## that tall prop instead, from its side, so the blade starts in open air. &freeze=N freezes N physics
+## flash, hit-stop, stun, dizzy stars). &target=car (Car2, the island wreck) or &target=barrel
+## (BarrelPush4) swings into that tall prop instead, from a side where nothing else is in the way. &freeze=N freezes N physics
 ## frames after the clang (screenshots); &repeat=1 swings again every 2 s (to watch it live); without
 ## them the game goes on normally.
 func _demo_clang() -> void:
 	var q := _query()
 	var target := "Crate_A"
 	if q.contains("target=car"):
-		target = "Car1"
+		target = "Car2"
 	elif q.contains("target=barrel"):
 		target = "BarrelPush4"
 	var prop := chapter.layout_root.get_node_or_null(target) as JunkProp
 	if prop == null:
 		print("DEMO clang: no %s" % target)
 		return
-	# stand south-west of the prop so the line starts in the open and runs east into its west side
-	var box := _body_box(prop)
-	var h0 := Vector3(box.position.x - 0.5, 0.0, box.end.z + 1.3)
-	if target == "Crate_A":
-		h0 = prop.global_position + Vector3(0, 0, 1.9)
+	# the line: 1.6 m in front of HINGE, starting beside the prop in the open and sweeping into it
+	var plan := _demo_approach(prop, target == "Crate_A")
+	var h0: Vector3 = plan[0]
+	var fwd: Vector3 = plan[1]
+	var side: Vector3 = plan[2]
+	var reach: float = plan[3]
 	while true:
 		player.teleport(h0)
-		player.facing = 0.0
+		player.facing = Slasher.yaw_of(fwd)
 		rig.snap()
 		for i in 30:
 			await get_tree().physics_frame
 		var h := player.global_position
 		var cam := rig.cam
 		var b0 := slasher.bounces
-		var x0 := -1.6 if target == "Crate_A" else -1.9
-		var x1 := 1.6 if target == "Crate_A" else 1.6
-		slasher.press(cam.unproject_position(h + Vector3(x0, 0, -1.6)))
+		var a := h + fwd * 1.6 - side * reach
+		var b := h + fwd * 1.6 + side * 1.6
+		slasher.press(cam.unproject_position(a))
 		for i in 13:
-			slasher.drag(cam.unproject_position(h + Vector3(lerpf(x0, x1, i / 12.0), 0, -1.6)))
+			slasher.drag(cam.unproject_position(a.lerp(b, i / 12.0)))
 			await get_tree().physics_frame
-		slasher.release(cam.unproject_position(h + Vector3(x1, 0, -1.6)))
+		slasher.release(cam.unproject_position(b))
 		for i in 90:
 			await get_tree().physics_frame
 			if slasher.bounces > b0:
@@ -328,6 +329,49 @@ func _demo_clang() -> void:
 		if not q.contains("repeat=1"):
 			return
 		await get_tree().create_timer(2.0).timeout
+
+
+## Where HINGE stands for the clang demo: [hero spot, forward, side, how far to the side the line
+## starts]. Tries 8 directions around the prop and keeps one where his spot is clear and nothing but
+## the prop is between the start of the line and the prop.
+func _demo_approach(prop: JunkProp, simple: bool) -> Array:
+	var c := prop.global_position
+	c.y = 0.0
+	if simple:
+		return [c + Vector3(0, 0, 1.9), Vector3.FORWARD, Vector3.RIGHT, 1.6]
+	var box := _body_box(prop)
+	var half := maxf(box.size.x, box.size.z) * 0.5
+	var space := get_world_3d().direct_space_state
+	var ex: Array[RID] = [player.get_rid()]
+	var best := []
+	for k in 8:
+		var ang := TAU * k / 8.0
+		var u := Vector3(sin(ang), 0, cos(ang))          # from the prop toward HINGE
+		var fwd := -u
+		var side := Vector3(-fwd.z, 0, fwd.x)
+		var reach := clampf(half * 0.6 + 0.6, 1.2, 2.0)
+		var h := c + u * (half * 0.55 + 1.6)
+		var start := h + fwd * 1.6 - side * reach + Vector3.UP * 0.7
+		var q := PhysicsShapeQueryParameters3D.new()
+		var sph := SphereShape3D.new()
+		sph.radius = 0.6
+		q.shape = sph
+		q.transform = Transform3D(Basis(), h + Vector3.UP * 0.8)
+		q.exclude = ex
+		if not space.intersect_shape(q, 1).is_empty():
+			continue
+		q.transform = Transform3D(Basis(), start)
+		sph.radius = 0.3
+		if not space.intersect_shape(q, 1).is_empty():
+			continue
+		var r := space.intersect_ray(PhysicsRayQueryParameters3D.create(start, c + Vector3.UP * 0.7, 1, ex))
+		if r.is_empty() or Slasher.junk_of(r["collider"]) != prop:
+			continue
+		best = [h, fwd, side, reach]
+		break
+	if best.is_empty():
+		return [c + Vector3(0, 0, half + 1.6), Vector3.FORWARD, Vector3.RIGHT, 1.9]
+	return best
 
 
 ## The world box of a prop's collision shapes.

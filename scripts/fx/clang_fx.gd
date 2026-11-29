@@ -8,7 +8,7 @@ extends Node3D
 
 @export var sparks_per_burst := 24     ## at SPARKS 1
 @export var star_count := 3
-@export var star_radius := 0.3         ## orbit radius over the head (m)
+@export var star_radius := 0.36        ## orbit radius over the head (m)
 @export var star_height := 2.0         ## orbit height over HINGE's feet (m, he is 1.73 m tall)
 
 var bursts := 0                         ## counters (tests)
@@ -54,17 +54,17 @@ static func star_material() -> StandardMaterial3D:
 static func spark_mesh() -> BoxMesh:
 	if _spark_mesh == null:
 		_spark_mesh = BoxMesh.new()
-		_spark_mesh.size = Vector3(0.03, 0.26, 0.03)
+		_spark_mesh.size = Vector3(0.045, 0.38, 0.045)   # big enough to read from the game camera
 		_spark_mesh.material = spark_material()
 	return _spark_mesh
 
 
-## A flat five-point star (XY plane, billboarded by its material), about 0.16 m across.
+## A flat five-point star (XY plane, billboarded by its material), about 0.26 m across.
 static func star_mesh() -> ArrayMesh:
 	if _star_mesh == null:
 		var v := PackedVector3Array()
-		var outer := 0.085
-		var inner := 0.038
+		var outer := 0.13
+		var inner := 0.058
 		for i in 5:
 			var a0 := TAU * float(i) / 5.0
 			var a1 := a0 + TAU / 10.0
