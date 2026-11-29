@@ -20,7 +20,8 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": w, "height": h}, device_scale_factor=2.5)
     logs = []
     pg.on("console", lambda m: logs.append(m.text))
-    pg.goto("http://127.0.0.1:8796/index.html" + query)
+    # a query may start with a path, e.g. "/before/index.html?demo=slash" (an older build next to the new one)
+    pg.goto("http://127.0.0.1:8796" + (query if query.startswith("/") else "/index.html" + query))
     t0 = time.time()
     while time.time() - t0 < wait_s:
         if any("JUNKYARD READY" in l for l in logs):
