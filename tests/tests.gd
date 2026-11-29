@@ -1025,11 +1025,11 @@ func _test_impact_and_quality() -> void:
 		return
 	q.choose(Quality.LOW)
 	var vp := get_viewport()
-	var low_ok := vp.scaling_3d_scale <= 0.61 and Quality.max_debris <= 8 and Quality.max_splats <= 14 and Quality.goo_scale < 0.9 and vp.msaa_3d == Viewport.MSAA_DISABLED
+	var low_ok := Quality.settings().max_dpr[0] <= 1.0 and Quality.max_debris <= 8 and Quality.max_splats <= 14 and Quality.goo_scale < 0.9 and vp.msaa_3d == Viewport.MSAA_DISABLED
 	q.choose(Quality.HIGH)
 	var high_ok := Quality.max_debris > 8 and Quality.goo_scale >= 1.0
 	q.choose(Quality.MED, true)
-	check("QUALITY LOW / MED / HIGH change render scale, MSAA, shadows, goo and debris caps", low_ok and high_ok and Quality.auto and Quality.tier == Quality.MED, "now %s x%.2f" % [Quality.label(), Quality.scale])
+	check("QUALITY LOW / MED / HIGH change canvas resolution, MSAA, shadows, goo and debris caps", low_ok and high_ok and Quality.auto and Quality.tier == Quality.MED, "now %s x%.2f" % [Quality.label(), Quality.scale])
 	var chunks := chapter.find_children("Batch_*", "MeshInstance3D", false, false)
 	var chunk_ok := not chunks.is_empty()
 	for c in chunks:
