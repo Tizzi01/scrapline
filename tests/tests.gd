@@ -19,7 +19,7 @@ func _ready() -> void:
 	chapter = main.get_node("Junkyard")
 	player = main.get_node("Player")
 	rig = main.get_node("CamRig")
-	while not chapter.is_built or main.get("panel") == null:
+	while not chapter.is_built or main.get("panel") == null or not main.get("boot_done"):
 		await get_tree().process_frame
 	for i in 10:
 		await get_tree().physics_frame
@@ -210,8 +210,8 @@ func _test_camera_presets() -> void:
 	var s := panel.sliders["pitch"] as FSlider
 	s.set_from_ratio(1.0)
 	check("pitch slider at max = 90 deg", absf(rig.measured_pitch() - 90.0) < 0.5, "%.2f" % rig.measured_pitch())
-	(panel.preset_buttons["STEEP 70"] as Button).pressed.emit()
-	check("default preset restored", absf(rig.settings.pitch - 70.0) < 0.01)
+	(panel.preset_buttons["ARCHERO 55"] as Button).pressed.emit()
+	check("default preset restored", absf(rig.settings.pitch - 55.0) < 0.01)
 
 
 func _test_keyboard_moves() -> void:
@@ -239,7 +239,8 @@ func _test_joystick_moves() -> void:
 	player.teleport(chapter.spawn)
 	await steps(5)
 	var vp := stick.size
-	var start := Vector2(vp.x * 0.22, vp.y * 0.75)
+	var start := stick.base_center()
+	check("joystick base sits in the bottom-left corner", start.x < vp.x * 0.3 and start.y > vp.y * 0.75, "base=%s vp=%s" % [start, vp])
 	var t := InputEventScreenTouch.new()
 	t.index = 0
 	t.position = start
@@ -254,6 +255,10 @@ func _test_joystick_moves() -> void:
 	await steps(30)
 	var dz := player.position.z - z0
 	check("joystick moves the player up the screen", dz < -1.0, "dz=%.2f" % dz)
+	# Dragging far past the rim: the base stays put (fixed stick), the output stays full.
+	d.position = start + Vector2(0, -stick.radius_px() * 3.0)
+	stick.handle_event(d)
+	check("joystick base stays fixed (never follows the thumb)", stick.base.distance_to(start) < 0.5 and stick.output.y < -0.99, "base=%s start=%s" % [stick.base, start])
 	# Tiny drag inside the dead zone = no movement.
 	d.position = start + Vector2(stick.radius_px() * 0.08, 0)
 	stick.handle_event(d)
@@ -261,12 +266,16 @@ func _test_joystick_moves() -> void:
 	t.pressed = false
 	stick.handle_event(t)
 	check("joystick release", not stick.active() and stick.output == Vector2.ZERO)
-	# A touch on the right half is not the joystick.
+	# A touch on the right half (or far from the base) is not the joystick.
 	var t2 := InputEventScreenTouch.new()
 	t2.index = 1
 	t2.position = Vector2(vp.x * 0.8, vp.y * 0.75)
 	t2.pressed = true
-	check("right half does not grab the joystick", not stick.handle_event(t2) and not stick.active())
+	var t2b := InputEventScreenTouch.new()
+	t2b.index = 1
+	t2b.position = Vector2(vp.x * 0.25, vp.y * 0.35)
+	t2b.pressed = true
+	check("right half / far touches do not grab the joystick", not stick.handle_event(t2) and not stick.handle_event(t2b) and not stick.active())
 	# A touch on the CAMERA button is not the joystick.
 	var panel: DebugPanel = main.get("panel")
 	var t3 := InputEventScreenTouch.new()
@@ -282,7 +291,7 @@ func _test_joystick_moves() -> void:
 func _test_copy_text() -> void:
 	var panel: DebugPanel = main.get("panel")
 	var txt := panel.copy_values_text()
-	check("copy text", txt.begins_with("cam pitch=70 dist=22.0 fov=38 smooth=0.12"), txt)
+	check("copy text (ARCHERO 55 is the default camera)", txt.begins_with("cam pitch=55 dist=19.0 fov=42 smooth=0.12"), txt)
 	panel.set_outline(false)
 	check("outline toggle off", not Looks.outline_on and Looks.solid().next_pass == null)
 	panel.set_outline(true)
@@ -488,7 +497,7 @@ func _free_grid(step: float) -> Dictionary:
 			var blocked := false
 			for h in hits:
 				var c: Object = h["collider"]
-				if not (c is RigidBody3D) and not (c as Node).name == "Walls":
+				if not (c is RigidBody3D) and not (c as Node).name == "Walls" and not (c as Node).is_in_group("enemy"):
 					blocked = true
 			free[Vector2i(i, j)] = not blocked
 	return {"free": free, "nx": nx, "nz": nz, "hx": hx, "hz": hz}
@@ -514,7 +523,9 @@ func _test_open_layout() -> void:
 				c_free += 1
 	var open := float(n_free) / total
 	var centre := float(c_free) / maxf(1.0, c_tot)
-	check("yard is mostly open ground (combat space)", open > 0.65 and centre > 0.93, "open=%.0f%% centre=%.0f%%" % [open * 100.0, centre * 100.0])
+	# Step 1 polish: two islands and a few clusters set in from the fences break up the middle, so.
+	# The centre is no longer empty; the yard stays at least 65 % open.
+	check("yard is mostly open ground (combat space)", open > 0.65 and centre > 0.82, "open=%.0f%% centre=%.0f%%" % [open * 100.0, centre * 100.0])
 	# Every free spot is reachable from spawn (no sealed pockets).
 	var start := Vector2i(roundi((chapter.spawn.x + float(g["hx"])) / 0.5), roundi((chapter.spawn.z + float(g["hz"])) / 0.5))
 	var seen := {start: true}
@@ -545,6 +556,47 @@ func _test_open_layout() -> void:
 			if where.length() < 200:
 				where += " (%.1f, %.1f)" % [-float(g["hx"]) + (k as Vector2i).x * 0.5, -float(g["hz"]) + (k as Vector2i).y * 0.5]
 	check("no pockets narrower than 3 m to get wedged in", pockets == 0, "pockets=%d %s" % [pockets, where])
+	_test_lanes()
+
+
+## Every open spot away from the fence line sits in a lane at least about 3 m wide (LaneCheck: a 2 m.
+## Block of free centre positions = 2.76 m between surfaces). The fence line itself is covered by the.
+## Pocket test above.
+func _test_lanes() -> void:
+	var st := 0.25
+	var space := player.get_world_3d().direct_space_state
+	var q := PhysicsShapeQueryParameters3D.new()
+	var s := CylinderShape3D.new()
+	s.radius = R
+	s.height = 1.4
+	q.shape = s
+	q.exclude = [player.get_rid()]
+	var hx := chapter.arena_size.x * 0.5 - R
+	var hz := chapter.arena_size.y * 0.5 - R
+	var nx := int(hx * 2.0 / st) + 1
+	var nz := int(hz * 2.0 / st) + 1
+	var f := PackedByteArray()
+	f.resize(nx * nz)
+	for j in nz:
+		for i in nx:
+			q.transform = Transform3D(Basis(), Vector3(-hx + i * st, 0.8, -hz + j * st))
+			var ok := 1
+			for h in space.intersect_shape(q, 4):
+				var c: Object = h["collider"]
+				if not (c is RigidBody3D) and (c as Node).name != "Walls" and not (c as Node).is_in_group("enemy"):
+					ok = 0
+			f[j * nx + i] = ok
+	var bad := LaneCheck.narrow(f, nx, nz, 9)
+	var inner := 0
+	var where := ""
+	for k in bad:
+		var x := -hx + (k % nx) * st
+		var z := -hz + (k / nx) * st
+		if absf(x) < hx - 1.6 and absf(z) < hz - 1.6:
+			inner += 1
+			if where.length() < 160:
+				where += " (%.2f, %.2f)" % [x, z]
+	check("lanes between junk are at least about 3 m wide", inner == 0, "narrow spots=%d %s" % [inner, where])
 
 
 func _test_shadows_stable() -> void:

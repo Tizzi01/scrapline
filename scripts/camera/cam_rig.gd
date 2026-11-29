@@ -9,6 +9,7 @@ extends Node3D
 var target: Node3D
 var cam: Camera3D
 var focus := Vector3.ZERO
+var shake_offset := Vector3.ZERO   ## Camera shake (scripts/fx/juice.gd), added on top of the follow.
 
 
 func _ready() -> void:
@@ -43,6 +44,8 @@ func snap() -> void:
 
 
 func _process(delta: float) -> void:
+	# The follow uses real time, so slow-mo and hit-stop never make the camera stutter.
+	delta = delta / maxf(Engine.time_scale, 0.0001) if Engine.time_scale > 0.0 else 0.0
 	var g := _goal()
 	if settings.smoothing <= 0.001:
 		focus = g
@@ -55,7 +58,7 @@ func apply() -> void:
 	if cam == null:
 		return
 	var p := deg_to_rad(clampf(settings.pitch, 1.0, 90.0))
-	cam.position = focus + Vector3(0.0, sin(p), cos(p)) * settings.distance
+	cam.position = focus + Vector3(0.0, sin(p), cos(p)) * settings.distance + shake_offset
 	cam.rotation = Vector3(-p, 0.0, 0.0)
 	cam.fov = settings.fov
 

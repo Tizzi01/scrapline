@@ -11,6 +11,8 @@ extends Node3D
 @export var lean_deg := 7.0
 
 var model: Node3D
+var lunge := Vector3.ZERO      ## World offset toward the blade tip (Slasher, visual only).
+var _lunge := Vector3.ZERO
 var _t := 0.0
 var _lean := 0.0
 
@@ -28,6 +30,15 @@ func _process(delta: float) -> void:
 	if p == null or model == null:
 		return
 	rotation.y = p.facing
+	# A swing turns the whole body toward the blade (hinge_model.gd springs).
+	var sw: float = model.get("swing_w") if "swing_w" in model else 0.0
+	if sw > 0.0:
+		var by: float = model.get("swing_body_yaw")
+		rotation.y = lerp_angle(p.facing, by, clampf(sw, 0.0, 1.0))
+		if model.get("swing_active"):
+			p.facing = by
+	_lunge = _lunge.lerp(lunge, 1.0 - exp(-14.0 * delta))
+	position = Vector3(_lunge.x, 0.0, _lunge.z)
 	var r := p.speed_ratio()
 	_t += delta * bob_speed * clampf(r, 0.0, 1.0)
 	_lean = lerpf(_lean, r, 1.0 - exp(-10.0 * delta))

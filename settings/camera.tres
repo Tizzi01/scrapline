@@ -4,9 +4,9 @@
 
 [resource]
 script = ExtResource("1")
-pitch = 70.0
-distance = 22.0
-fov = 38.0
+pitch = 55.0
+distance = 19.0
+fov = 42.0
 smoothing = 0.12
 aim_height = 0.8
 presets = {

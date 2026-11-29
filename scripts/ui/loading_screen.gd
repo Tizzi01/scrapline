@@ -1,11 +1,16 @@
 class_name LoadingScreen
 extends CanvasLayer
-## Minimal loading screen: dark background, SCRAPLINE in Oswald Bold, a thin progress bar.
+## Minimal loading screen: dark background, SCRAPLINE in Oswald Bold, a thin progress bar and the.
+## Name of the step running. HONEST: main.gd moves the bar only when a real build step finishes.
+## (ground, each batch of props, the dummy, each batch of shaders warmed). The bar eases toward the.
+## Real value but never runs ahead of it.
 
 var bg: ColorRect
 var title: Label
 var bar_bg: ColorRect
 var bar: ColorRect
+var step_label: Label
+var steps_seen: Array[String] = []   ## Every step name shown (tests).
 var progress := 0.0
 var _shown := 0.0
 const BAR_W := 440.0
@@ -49,10 +54,28 @@ func _ready() -> void:
 	bar.position = Vector2.ZERO
 	bar.size = Vector2(0, 6)
 	bar_bg.add_child(bar)
+	step_label = Label.new()
+	step_label.add_theme_font_size_override("font_size", 30)
+	step_label.add_theme_color_override("font_color", UIStyle.MUTED)
+	step_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	step_label.anchor_left = 0.0
+	step_label.anchor_right = 1.0
+	step_label.anchor_top = 0.5
+	step_label.anchor_bottom = 0.5
+	step_label.offset_top = 134
+	step_label.offset_bottom = 180
+	bg.add_child(step_label)
 
 
 func set_progress(p: float) -> void:
 	progress = clampf(p, progress, 1.0)
+
+
+## The real build step running now (small text under the bar).
+func set_step(text: String) -> void:
+	steps_seen.append(text)
+	if step_label != null:
+		step_label.text = text
 
 
 func _process(delta: float) -> void:

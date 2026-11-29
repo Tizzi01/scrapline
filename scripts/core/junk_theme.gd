@@ -6,18 +6,34 @@ extends Resource
 ## Props read their colours from here when they build, so a change shows up the next time the scene loads.
 
 @export_group("Ground")
-@export var ground_a := Color(0.74, 0.64, 0.50)       ## Dusty ochre, lighter tone.
-@export var ground_b := Color(0.69, 0.58, 0.45)       ## Dusty ochre, darker tone.
-@export var dirt := Color(0.58, 0.47, 0.37)           ## Dirt patches.
-@export var dirt_dark := Color(0.42, 0.32, 0.25)      ## Stains under props, tyre tracks.
-@export var concrete := Color(0.60, 0.55, 0.48)       ## Cracked slab pad.
-@export var outside := Color(0.26, 0.19, 0.15)        ## Ground beyond the fence (darker frame).
+@export var ground_a := Color(0.56, 0.43, 0.30)       ## Dusty ochre-brown, lighter tone (the big slow variation).
+@export var ground_b := Color(0.50, 0.38, 0.27)       ## Dusty ochre-brown, darker tone.
+@export var dirt := Color(0.45, 0.34, 0.25)           ## Dirt patches (decals, puddle halos).
+@export var dirt_dark := Color(0.31, 0.22, 0.16)      ## Stains under props, tyre tracks.
+@export var concrete := Color(0.55, 0.50, 0.44)       ## Cracked slab pad.
+@export var outside := Color(0.24, 0.17, 0.13)        ## Ground beyond the fence (darker frame).
+@export_range(5.0, 60.0) var ground_variation_scale := 22.0  ## Metres across one light / dark sweep of ground_a / ground_b.
+## The ground SHADER (art/shaders/ground.gdshaderinc) paints crisp shapes on top, in world space,.
+## So the floor reads well even when the camera sees nothing else. Tints multiply the ground colour.
+@export var damp_tint := Color(0.80, 0.76, 0.74)      ## Darker damp patches (multiplies the ground).
+@export_range(0.0, 1.0) var damp_amount := 0.30       ## How much of the floor is damp (0 = none).
+@export_range(2.0, 30.0) var damp_scale := 7.5        ## Metres across one damp patch.
+@export var compact_tint := Color(1.09, 1.06, 1.02)   ## Compacted, trodden dirt: a touch lighter, fewer pebbles.
+@export_range(0.0, 1.0) var compact_amount := 0.26
+@export_range(2.0, 30.0) var compact_scale := 5.5
+@export_range(0.005, 0.2) var patch_edge := 0.025     ## Patch edge softness (small = crisp painted edge).
+@export var gravel_dark_tint := Color(0.60, 0.56, 0.54)   ## Dark pebbles (multiplies the ground).
+@export var gravel_light_tint := Color(1.30, 1.24, 1.16)  ## Light pebbles (with a small dark shadow under them).
+@export_range(0.0, 1.0) var gravel_density := 0.32    ## Share of gravel cells that hold a pebble.
+@export_range(0.1, 1.5) var gravel_cell := 0.34       ## Metres between pebbles.
+@export_range(0.01, 0.15) var gravel_size := 0.042    ## Pebble radius, metres.
+@export_range(0.0, 1.0) var gravel_light_share := 0.35 ## Share of pebbles that are light.
 
 @export_group("Junk")
 @export var rust_light := Color(0.74, 0.42, 0.22)
 @export var rust := Color(0.60, 0.29, 0.15)
 @export var rust_dark := Color(0.38, 0.18, 0.11)
-@export var oil := Color(0.15, 0.12, 0.10)           ## Oil black: puddles, tyres.
+@export var oil := Color(0.15, 0.12, 0.10)           ## Oil black: tyres, the oil slot on props.
 @export var rubber := Color(0.13, 0.115, 0.11)
 @export var wood := Color(0.66, 0.49, 0.30)
 @export var wood_dark := Color(0.46, 0.32, 0.19)
@@ -29,6 +45,27 @@ extends Resource
 	Color(0.70, 0.55, 0.27), Color(0.56, 0.27, 0.21), Color(0.62, 0.56, 0.45),
 	Color(0.47, 0.46, 0.32), Color(0.64, 0.45, 0.30)])
 @export var lamp := Color(1.0, 0.86, 0.58)            ## Light pole lamp glass.
+
+@export_group("Oil puddles")
+## Art/shaders/oil.gdshader: glossy dark oil, a thin rainbow sheen at the edge, one stylised glint.
+@export var oil_core := Color(0.045, 0.04, 0.05)      ## Puddle centre.
+@export var oil_edge := Color(0.10, 0.085, 0.09)      ## Puddle edge (just inside the sheen).
+@export var oil_rim := Color(0.22, 0.155, 0.11)       ## Thin wet-dirt ring around the oil.
+@export_range(0.0, 0.3) var oil_rim_width := 0.09     ## Rim width, share of the radius.
+@export_range(0.0, 1.0) var oil_sheen := 0.55         ## Rainbow sheen strength at the edge.
+@export_range(0.05, 0.6) var oil_sheen_width := 0.26  ## Sheen band width, share of the radius.
+@export var oil_glint := Color(0.86, 0.84, 0.80)      ## The highlight sliver (sky reflection).
+@export_range(0.0, 1.0) var oil_glint_strength := 0.85
+
+@export_group("Goo and slash")
+@export var goo := Color(0.42, 1.0, 0.24)             ## Glowing green goo (cartoony, never gore).
+@export var goo_dark := Color(0.10, 0.42, 0.08)       ## Goo splats on the ground, darker edge.
+@export_range(0.0, 6.0) var goo_glow := 1.6           ## Emission strength of the goo.
+@export var slash_trail := Color(0.20, 0.42, 1.0)     ## The blade trail: HINGE's cobalt accent.
+@export var slash_core := Color(0.80, 0.90, 1.0)      ## Bright inner edge of the trail.
+@export var dummy_body := Color(0.80, 0.78, 0.74)     ## The cyborg dummy: pale plating.
+@export var dummy_metal := Color(0.36, 0.38, 0.42)    ## Its joints and frame.
+@export var dummy_paint := Color(0.94, 0.55, 0.18)    ## Its stripe and bulb (training dummy orange).
 
 @export_group("Accent and player")
 @export var accent := Color(0.12, 0.86, 0.80)         ## The ONE stranger colour (player visor, UI).

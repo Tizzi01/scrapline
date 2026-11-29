@@ -5,8 +5,8 @@ extends RefCounted
 ## Mesh out along its smoothed normals and draws only its back faces). OUTLINE OFF = soft 3D shading.
 
 static var _solid: StandardMaterial3D      ## Every prop, the robot body.
-static var _oil: StandardMaterial3D        ## Puddles (glossy black).
-static var _ground: StandardMaterial3D     ## Ground and decals (never outlined).
+static var _oil: ShaderMaterial            ## Puddles: art/shaders/oil.gdshader (glossy dark oil, sheen, glint).
+static var _ground: ShaderMaterial         ## Ground, pad and decals: art/shaders/ground_*.gdshader (never outlined).
 static var _accent: StandardMaterial3D     ## The one stranger colour (visor, lamp glow).
 static var _lamp: StandardMaterial3D
 static var _outline: ShaderMaterial
@@ -51,25 +51,61 @@ static func solid() -> StandardMaterial3D:
 	return _solid
 
 
-static func oil() -> StandardMaterial3D:
+static func oil() -> ShaderMaterial:
 	if _oil == null:
-		_oil = StandardMaterial3D.new()
-		_oil.vertex_color_use_as_albedo = true
-		_oil.vertex_color_is_srgb = true
-		_oil.roughness = 0.14
-		_oil.metallic_specular = 0.9
+		_oil = ShaderMaterial.new()
+		_oil.shader = load("res://art/shaders/oil.gdshader")
+		apply_oil_theme(JunkTheme.get_default())
 	return _oil
 
 
-static func ground() -> StandardMaterial3D:
+static func apply_oil_theme(th: JunkTheme) -> void:
+	var m := oil()
+	m.set_shader_parameter("oil_core", th.oil_core)
+	m.set_shader_parameter("oil_edge", th.oil_edge)
+	m.set_shader_parameter("oil_rim", th.oil_rim)
+	m.set_shader_parameter("sheen", th.oil_sheen)
+	m.set_shader_parameter("sheen_width", th.oil_sheen_width)
+	m.set_shader_parameter("glint", th.oil_glint)
+	m.set_shader_parameter("glint_strength", th.oil_glint_strength)
+	# The glint sits on the sky side, toward the sun.
+	var az := deg_to_rad(th.sun_azimuth)
+	m.set_shader_parameter("glint_dir", Vector2(sin(az), -cos(az)))
+
+
+static func ground() -> ShaderMaterial:
 	if _ground == null:
-		_ground = StandardMaterial3D.new()
-		_ground.vertex_color_use_as_albedo = true
-		_ground.vertex_color_is_srgb = true
-		_ground.roughness = 1.0
-		_ground.metallic_specular = 0.1
-		_apply(_ground, false)
+		_ground = ShaderMaterial.new()
+		_apply_ground()
+		apply_ground_theme(JunkTheme.get_default())
 	return _ground
+
+
+## The ground shader's crisp patches and gravel, from the theme (Ground group).
+static func apply_ground_theme(th: JunkTheme) -> void:
+	var m := ground()
+	m.set_shader_parameter("damp_tint", Vector3(th.damp_tint.r, th.damp_tint.g, th.damp_tint.b))
+	m.set_shader_parameter("damp_amount", th.damp_amount)
+	m.set_shader_parameter("damp_scale", th.damp_scale)
+	m.set_shader_parameter("compact_tint", Vector3(th.compact_tint.r, th.compact_tint.g, th.compact_tint.b))
+	m.set_shader_parameter("compact_amount", th.compact_amount)
+	m.set_shader_parameter("compact_scale", th.compact_scale)
+	m.set_shader_parameter("patch_edge", th.patch_edge)
+	m.set_shader_parameter("gravel_dark_tint", Vector3(th.gravel_dark_tint.r, th.gravel_dark_tint.g, th.gravel_dark_tint.b))
+	m.set_shader_parameter("gravel_light_tint", Vector3(th.gravel_light_tint.r, th.gravel_light_tint.g, th.gravel_light_tint.b))
+	m.set_shader_parameter("gravel_density", th.gravel_density)
+	m.set_shader_parameter("gravel_cell", th.gravel_cell)
+	m.set_shader_parameter("gravel_size", th.gravel_size)
+	m.set_shader_parameter("gravel_light_share", th.gravel_light_share)
+	# Pebble shadows fall away from the sun.
+	var az := deg_to_rad(th.sun_azimuth)
+	var away := -Vector2(sin(az), -cos(az)) * 0.026 / tan(deg_to_rad(clampf(th.sun_elevation, 20.0, 89.0))) * 1.6
+	m.set_shader_parameter("shadow_offset", away)
+
+
+static func _apply_ground() -> void:
+	var path := "res://art/shaders/ground_toon.gdshader" if outline_on else "res://art/shaders/ground_soft.gdshader"
+	_ground.shader = load(path)
 
 
 static func accent() -> StandardMaterial3D:
@@ -127,7 +163,8 @@ static func set_outline(on: bool) -> void:
 	outline_on = on
 	_apply(solid(), true)
 	_apply(accent(), true)
-	_apply(ground(), false)
+	ground()
+	_apply_ground()
 
 
 static func reset_from_theme() -> void:
@@ -135,3 +172,5 @@ static func reset_from_theme() -> void:
 	outline_on = th.outline_enabled
 	set_outline_width(th.outline_width)
 	set_outline(outline_on)
+	apply_ground_theme(th)
+	apply_oil_theme(th)
