@@ -30,6 +30,17 @@ extends Resource
 @export_range(0.0, 0.3, 0.01) var follow_lag := 0.07          ## FOLLOW LAG: how far behind the blade the hips, waist and step follow (s).
 @export_range(-0.6, 1.0, 0.05) var blade_lean := 0.3          ## 0 = the blade points straight out from the shoulder, 1 = along the line's direction, below 0 = the tip trails.
 
+@export_group("Swing style (step 2F)")
+@export_range(0.4, 1.8, 0.05) var max_stride := 1.0         ## LUNGE STRIDE: the longest lunge, back foot planted to front foot (m; his legs also limit it). Past it he walks.
+@export_range(0.1, 0.6, 0.01) var lunge_depth := 0.32         ## LUNGE DEPTH: how low the hips may drop in a long lunge (m).
+@export_range(0.0, 1.0, 0.05) var blade_arc := 0.45          ## BLADE ARC: the blade starts high, dips through the middle and rises at the end (m at a full stroke).
+@export_range(0.0, 2.0, 0.05) var windup := 1.0              ## WIND-UP: how far the blade is raised and pulled back before the cut (x).
+@export_range(0.0, 2.0, 0.05) var follow_through := 1.0      ## FOLLOW-THROUGH: how far the blade carries on past the end of the line (x).
+@export_range(0.0, 1.0, 0.05) var blade_snap := 0.35         ## BLADE SNAP: the blade trails the hand early in the cut and snaps ahead late.
+@export_range(0.0, 150.0, 5.0) var wrist_roll := 70.0        ## WRIST ROLL: the wrist rolls the blade over at the end of the cut (degrees).
+@export_range(0.0, 1.0, 0.05) var two_hand := 1.0            ## TWO-HAND GRIP: the off hand joins the grip on wide cuts (0 = never).
+@export_range(0.0, 1.0, 0.05) var screen_lock := 1.0         ## TIP ON YOUR LINE: 1 = the raised blade tip sits exactly on the line as you see it on screen, 0 = straight above the ground point.
+
 @export_group("One finger")
 @export_range(4.0, 60.0, 0.5) var dash_speed := 22.0       ## DASH SPEED along the drawn line (m / s, game time).
 @export_range(0.05, 1.0, 0.01) var draw_slowmo := 0.28     ## SLOW-MO while the finger is down (time scale).
@@ -90,6 +101,15 @@ const SLIDERS := [
 	["ik_stiffness", "BLADE ON LINE", 0.0, 1.0, 0.05, "%.2f", "1 = the blade tip stays exactly on your line, lower = looser", false],
 	["follow_lag", "BODY DELAY", 0.0, 0.3, 0.01, "%.2f s", "how far his hips and feet lag behind the blade", false],
 	["blade_lean", "BLADE LEAN", -0.6, 1.0, 0.05, "%.2f", "0 = blade points straight out, 1 = it leans along the line", false],
+	["max_stride", "LUNGE STRIDE", 0.4, 1.8, 0.05, "%.2f m", "longest lunge step (back foot stays planted); farther points make him walk", false],
+	["lunge_depth", "LUNGE DEPTH", 0.1, 0.6, 0.01, "%.2f m", "how low his hips may drop in a long lunge", false],
+	["blade_arc", "BLADE ARC", 0.0, 1.0, 0.05, "%.2f m", "the blade starts high, dips through the cut and rises at the end (0 = flat)", false],
+	["windup", "WIND-UP", 0.0, 2.0, 0.05, "x%.2f", "how far he raises and pulls back the blade before the cut", false],
+	["follow_through", "FOLLOW-THROUGH", 0.0, 2.0, 0.05, "x%.2f", "how far the blade carries on after the end of your line", false],
+	["blade_snap", "BLADE SNAP", 0.0, 1.0, 0.05, "%.2f", "the blade trails his hand early, then whips ahead at the end", false],
+	["wrist_roll", "WRIST ROLL", 0.0, 150.0, 5.0, "%d deg", "how far his wrist rolls the blade over at the end of a cut", false],
+	["two_hand", "TWO-HAND GRIP", 0.0, 1.0, 0.05, "%.2f", "his free hand grabs the handle on wide cuts (0 = never)", false],
+	["screen_lock", "TIP ON YOUR LINE", 0.0, 1.0, 0.05, "%.2f", "1 = the raised tip sits exactly on your line as you see it", false],
 	["tip_height", "BLADE HEIGHT", 0.3, 1.4, 0.02, "%.2f m", "how high the blade tip swings for normal cuts (close cuts go lower)", false],
 	["clang_height", "JUNK HEIGHT", 0.0, 1.6, 0.05, "%.2f m", "junk lower than this does not stop the blade (a lying tyre is 0.26 m)", false],
 	["ring_alpha", "RING SEE-THROUGH", 0.05, 1.0, 0.01, "%.2f", "how visible the dotted ring is", false],

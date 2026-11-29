@@ -41,7 +41,7 @@ enum { WIND, PATH, OVER }
 @export var blade_height := 0.95    ## ONE FINGER: the dash blade's height (m).
 @export var hilt := 0.45            ## Fallback blade start from HINGE's centre (m) when no pose is known.
 @export var reach_near := 1.05      ## A tip closer than this to Hinge makes him step back (m, for a 1.09 m blade).
-@export var reach_far := 1.4        ## A tip farther than this makes him lunge (m, for a 1.09 m blade).
+@export var reach_far := 1.6        ## A tip farther than this makes him lunge (m, for a 1.09 m blade; the arm and a torso lean reach the rest).
 @export var body_gap := 0.85        ## The step / lunge keeps his body this far from a robot's centre (m).
 @export var clang_sound: AudioStream ## SOUND HOOK: the clang when the blade hits junk (empty = silent; no audio yet).
 @export var sweep_step := 0.1       ## The blade sweep against junk is checked at least every this many metres (no tunnelling).
@@ -93,6 +93,10 @@ var _wind_from := Vector3.ZERO
 var _wind_h := 0.8
 var _back := Vector3.BACK   ## The step-back direction for this stroke.
 var _hop := false
+var _arc_k := 1.0           ## This stroke's blade arc scale (length, curvature, speed).
+var _over_time := 0.09      ## Follow-through time (s).
+var _grip := 0.0            ## The off hand on the grip for this stroke (wide cuts).
+var _line_prev := Vector3.ZERO   ## Last frame's point on the DRAWN line (ground): what is cut.
 var _tip_prev := Vector3.ZERO
 var _hilt_prev := Vector3.ZERO
 var _have_prev := false
@@ -362,7 +366,7 @@ func root_offset_for(rel: Vector3) -> Vector3:
 	var k := blade_len() / 1.09
 	var near := reach_near * k
 	var far := reach_far * k
-	var flat := Vector3(rel.x, 0.0, rel.z)
+	var flat := _lifted_flat(rel)
 	var d := flat.length()
 	var off := Vector3.ZERO
 	if d < near:
@@ -370,6 +374,14 @@ func root_offset_for(rel: Vector3) -> Vector3:
 	if d > far:
 		off += flat.normalized() * minf(settings.lunge, d - far)
 	return off
+
+
+## Where a line point really is for the blade: raised to its blade height along the camera ray (the.
+## Tip stays on the line on screen), so a raised tip comes toward the camera. Flat offset from Hinge.
+func _lifted_flat(rel: Vector3) -> Vector3:
+	var g := hero_pos() + Vector3(rel.x, 0.0, rel.z)
+	var p := view_lift(g, tip_height_for(rel))
+	return Vector3(p.x - hero_pos().x, 0.0, p.z - hero_pos().z)
 
 
 ## The body offset for the part of the line between s0 and s1 (m), so the body anticipates a close.
@@ -396,6 +408,7 @@ func _window_offset(s0: float, s1: float, mean := false) -> Vector3:
 ## Reach of it: step toward a point that is too far, away from one that is too close.
 func _fit_offset(off: Vector3, rel: Vector3) -> Vector3:
 	var k := blade_len() / 1.09
+	rel = _lifted_flat(rel)
 	var v := Vector3(rel.x - off.x, 0.0, rel.z - off.z)
 	var d := v.length()
 	if d < 1e-3:
@@ -420,8 +433,64 @@ func _clear_of_enemies(h: Vector3, off: Vector3) -> Vector3:
 
 func _ease(u: float) -> float:
 	u = clampf(u, 0.0, 1.0)
-	var smoother := u * u * u * (u * (u * 6.0 - 15.0) + 10.0)
+	var uk := pow(u, 1.0 + 0.35 * settings.swing_ease)   # The fastest part lands past the middle (about 60 %).
+	var smoother := uk * uk * uk * (uk * (uk * 6.0 - 15.0) + 10.0)
 	return lerpf(u, smoother, settings.swing_ease)
+
+
+## THE BLADE ARC (step 2F): the tip height along the stroke (you = 0..1 of the line). High at the start.
+## (from the wind-up), dipping through the middle, rising at the end, scaled by blade_arc and this.
+## Stroke's length, curvature and speed (a short flick barely changes height).
+func _arc_h(u: float, rel: Vector3) -> float:
+	var a := settings.blade_arc * _arc_k * smoothstep(0.45, 1.2, Vector2(rel.x, rel.z).length())   # Close cuts stay low.
+	var v := 1.0 - u
+	var c := v * v * v * 1.0 + 3.0 * u * v * v * -0.6 + 3.0 * u * u * v * -0.6 + u * u * u * 0.5
+	return clampf(tip_height_for(rel) + a * c, 0.22, 1.75)
+
+
+## Lift a point on the drawn line (ground) to `height` ALONG THE CAMERA RAY through it, so the raised.
+## Blade tip still sits exactly on the line as the player sees it (screen_lock 1). 0 = straight up.
+func view_lift(p: Vector3, height: float) -> Vector3:
+	var up := p + Vector3.UP * height
+	var cam := rig.cam if rig != null else (get_viewport().get_camera_3d() if is_inside_tree() else null)
+	if cam == null or settings.screen_lock <= 0.0:
+		return up
+	var d := cam.global_position - p
+	if d.y < 0.5:
+		return up
+	return up.lerp(p + d * (height / d.y), settings.screen_lock)
+
+
+## The view-ray lift pulls a raised tip toward the camera; for a line close to Hinge that can put the.
+## Tip inside his body. Keep it at least body_reach_min from him (less lift there, the tip then sits a.
+## Little above the line on screen instead).
+func _keep_out(tip_v: Vector3, line_w: Vector3, height: float, h: Vector3) -> Vector3:
+	const MIN_D := 0.62
+	var dl := Vector2(tip_v.x - h.x, tip_v.z - h.z).length()
+	var dg := Vector2(line_w.x - h.x, line_w.z - h.z).length()
+	if dl >= MIN_D or dg <= dl:
+		return tip_v
+	var up := line_w + Vector3.UP * height
+	var lo := 0.0
+	var hi := 1.0
+	for i in 6:   # How much of the lift keeps the tip MIN_D away (bisection).
+		var mid := (lo + hi) * 0.5
+		var p := up.lerp(tip_v, mid)
+		if Vector2(p.x - h.x, p.z - h.z).length() >= minf(MIN_D, dg):
+			lo = mid
+		else:
+			hi = mid
+	return up.lerp(tip_v, lo)
+
+
+## The swing-style extras for the body solve: blade trail / snap, wrist roll, off hand on the grip.
+func _style(lean_x: float, roll_deg: float, grip: float) -> void:
+	var sp := pose()
+	if sp == null:
+		return
+	sp.lean_extra = lean_x
+	sp.roll = deg_to_rad(roll_deg)
+	sp.grip_target = grip
 
 
 func _set_back(from_rel: Vector3) -> void:
@@ -457,9 +526,13 @@ func _begin_path_swing() -> void:
 	_wind_from.y = 0.0
 	_wind_h = clampf(now_tip.y - (player.global_position.y if player != null else 0.0), 0.2, 1.4)
 	var gap := _wind_from.distance_to(stroke.pts[0])
-	_wind_time = clampf(0.07 + gap / (settings.swing_speed * 1.6), 0.08, 0.16)
+	_wind_time = clampf(0.07 + gap / (settings.swing_speed * 1.6), 0.08, 0.16) + 0.05 * settings.windup
 	_path_time = maxf(0.1, stroke.length / maxf(settings.swing_speed, 0.1))
-	_over_d = clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35)
+	_over_d = clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35) * (0.5 + 0.7 * settings.follow_through)
+	_over_time = 0.07 + 0.08 * settings.follow_through
+	_arc_k = clampf(stroke.length / 2.5, 0.35, 1.0) * (0.6 + 0.4 * clampf(stroke.sweep() / PI, 0.0, 1.0)) * clampf(settings.swing_speed / 22.0, 0.7, 1.3)
+	# Wide cuts are two-handed (the off hand joins the grip; released for the follow-through).
+	_grip = settings.two_hand * smoothstep(deg_to_rad(55.0), deg_to_rad(95.0), stroke.sweep()) if stroke.length > 1.2 else 0.0
 	phase = WIND
 	line.set_cut(-1.0)
 	ring.set_alpha(settings.ring_alpha)
@@ -472,6 +545,10 @@ func _begin_live() -> void:
 	live = true
 	_set_back(stroke.pts[0])
 	_start_swing_common()
+	_arc_k = 1.0
+	_grip = 0.0
+	_over_time = 0.07 + 0.08 * settings.follow_through
+	_over_d = clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35) * (0.5 + 0.7 * settings.follow_through)
 	phase = PATH
 	_live_tip = stroke.pts[0]
 	line.set_stroke(stroke)
@@ -502,12 +579,25 @@ func _step_path(dt: float) -> void:
 	var cutting := false
 	match phase:
 		WIND:
+			# ANTICIPATION: the blade coils up and back (the chamber, against the cut), then drives.
+			# Into the start of the line.
 			var u := clampf(_t / _wind_time, 0.0, 1.0)
-			var e := u * u * (3.0 - 2.0 * u)
-			rel = _wind_from.lerp(stroke.pts[0], e)
-			tan = stroke.tangent(0.0)
-			height = lerpf(_wind_h, tip_height_for(stroke.pts[0]), e)
+			var t0 := stroke.tangent(0.0)
+			var h0 := _arc_h(0.0, stroke.pts[0])
+			var coil := 0.35 * settings.windup
+			var chamber := stroke.pts[0] - t0 * coil
+			var ua := 0.62 if coil > 0.01 else 0.0
+			if u < ua:
+				var e := smoothstep(0.0, 1.0, u / ua)
+				rel = _wind_from.lerp(chamber, e)
+				height = lerpf(_wind_h, h0 + coil, e)
+			else:
+				var e := pow((u - ua) / maxf(1.0 - ua, 0.01), 2.0)   # Accelerate out of the coil.
+				rel = chamber.lerp(stroke.pts[0], e)
+				height = lerpf(h0 + coil, h0, e)
+			tan = t0
 			off_rel = stroke.pts[0]
+			_style(-settings.blade_snap, 0.0, _grip)
 			# Step first: the body already goes where the first part of the line needs it.
 			off = _window_offset(0.0, settings.swing_speed * 0.15)
 			if u >= 1.0:
@@ -520,6 +610,8 @@ func _step_path(dt: float) -> void:
 				swing_s = stroke.length
 				tan = stroke.tangent(stroke.length)
 				off_rel = rel
+				height = tip_height_for(rel) + settings.blade_arc * 0.5 * (1.0 - smoothstep(0.0, 1.5, stroke.length))
+				_style(0.0, 0.0, 0.0)
 				if stroke.full and _live_tip.distance_to(stroke.pts[stroke.size() - 1]) < 0.05:
 					_finish_path()
 			else:
@@ -532,35 +624,47 @@ func _step_path(dt: float) -> void:
 				if _hop:
 					hop_y = settings.hop_height * sin(PI * clampf((u - 0.2) / 0.6, 0.0, 1.0))
 				line.set_cut(swing_s)
+				var su := swing_s / maxf(stroke.length, 0.01)
+				height = _arc_h(su, rel)
+				# The blade trails the hand early, snaps ahead late; the off hand on wide cuts.
+				_style(settings.blade_snap * lerpf(-1.0, 1.0, smoothstep(0.2, 0.75, su)), 0.0, _grip)
 				if u >= 1.0:
 					_finish_path()
-			height = tip_height_for(rel)
 			cutting = true
 		OVER:
-			var u := clampf(_t / 0.09, 0.0, 1.0)
+			# FOLLOW-THROUGH: the blade carries on past the line, rising a little, the wrist rolls.
+			# It over and the off hand let us go.
+			var u := clampf(_t / maxf(_over_time, 0.03), 0.0, 1.0)
 			var end := stroke.pts[stroke.size() - 1] if not live else _live_tip
 			tan = stroke.tangent(stroke.length)
 			rel = end + tan * _over_d * (1.0 - (1.0 - u) * (1.0 - u))
-			height = tip_height_for(rel)
+			var h_end := _arc_h(1.0, end) if not live else tip_height_for(end)
+			height = h_end + settings.blade_arc * _arc_k * 0.25 * settings.follow_through * sin(PI * 0.5 * u)
 			off_rel = end
+			_style(settings.blade_snap, settings.wrist_roll * smoothstep(0.0, 1.0, u), 0.0)
 			if u >= 1.0:
 				_end_swing()
 				return
-	# Junk: the blade sweeping from last frame's pose to this one; a touch = cut up to it, then bounce.
-	var tip_w := h + rel + Vector3.UP * (ground_y + height)
+	# The tip: the drawn line's point raised to the blade height along the camera ray (so it stays on.
+	# The line on screen); what is CUT is the drawn line itself (line_w, on the ground).
+	var line_w := h + rel + Vector3.UP * ground_y
+	var sp_k := pose()
+	var body_now := h + (sp_k.root_off * sp_k.w if sp_k != null else Vector3.ZERO)   # Where his body stands now (after a step back).
+	var tip_w := _keep_out(view_lift(line_w, height), line_w, height, body_now)
 	if _have_prev and cutting and dt > 0.0:
 		var hilt_now := _hilt_now(h, rel)
-		var c := prop_contact(_hilt_prev, _tip_prev, hilt_now, tip_w)
+		var c := prop_contact(_hilt_prev, _tip_prev, hilt_now, tip_w, _line_prev, line_w)
 		if not c.is_empty():
 			var f: float = c["f"]
-			var speed := Vector2(tip_w.x - _tip_prev.x, tip_w.z - _tip_prev.z).length() / dt
+			var speed := Vector2(line_w.x - _line_prev.x, line_w.z - _line_prev.z).length() / dt
 			var tip_f := _tip_prev.lerp(tip_w, f)
+			var line_f := _line_prev.lerp(line_w, f)
 			var hilt_f := _hilt_prev.lerp(hilt_now, f)
 			if f > 0.001 and speed >= settings.min_cut_speed:
 				tip = tip_f
-				var cd := tip_f - _tip_prev
+				var cd := line_f - _line_prev
 				cd.y = 0.0
-				_cut_poly(PackedVector2Array([_v2(_hilt_prev), _v2(_tip_prev), _v2(tip_f), _v2(hilt_f)]), cd, speed)
+				_cut_poly(PackedVector2Array([_v2(_hilt_prev), _v2(_line_prev), _v2(line_f), _v2(hilt_f)]), cd, speed)
 			_bounce(c, tip_f, tip_w - _tip_prev, speed, s_before)
 			return
 	tip_rel = rel
@@ -571,18 +675,19 @@ func _step_path(dt: float) -> void:
 	omega = wrapf(new_blade - blade, -PI, PI) / maxf(dt, 1e-4)
 	blade = new_blade
 	_drive(true, tip, tan, root_off, crouch_for(rel), hop_y, true)
-	# Cut along the drawn line (the tip target) from the real hand (the whole blade cuts).
+	# Cut along the drawn line from the real hand (the whole blade cuts).
 	var hilt_w := _hilt_now(h, rel)
 	if _have_prev and cutting and dt > 0.0:
-		var speed := Vector2(tip.x - _tip_prev.x, tip.z - _tip_prev.z).length() / dt
+		var speed := Vector2(line_w.x - _line_prev.x, line_w.z - _line_prev.z).length() / dt
 		if speed >= settings.min_cut_speed:
-			var poly := PackedVector2Array([_v2(_hilt_prev), _v2(_tip_prev), _v2(tip), _v2(hilt_w)])
-			var cut_dir := tip - _tip_prev
+			var poly := PackedVector2Array([_v2(_hilt_prev), _v2(_line_prev), _v2(line_w), _v2(hilt_w)])
+			var cut_dir := line_w - _line_prev
 			cut_dir.y = 0.0
 			_cut_poly(poly, cut_dir, speed)
 	if phase != WIND:
-		_trail_sample()   # The trail shows the cut, not the wind-up.
+		_trail_sample()   # The trail shows the cut (the real blade, so its 3D arc), not the wind-up.
 	_tip_prev = tip
+	_line_prev = line_w
 	_hilt_prev = hilt_w
 	_have_prev = true
 
@@ -733,7 +838,12 @@ func _step_dash(dt: float) -> void:
 	if player != null:
 		player.dash_to = target
 	var gy := player.global_position.y if player != null else 0.0
-	_drive(true, pos + dir_of(blade) * 1.35 + Vector3.UP * (gy + blade_height * 0.85), dir_of(blade + PI * 0.5), Vector3.ZERO, 0.0, 0.0, false)
+	# The dash blade rises and dips along the line too (high start, dip, rise; the wrist rolls at the end).
+	var du := dash_s / maxf(path_len, 0.01)
+	var dv := 1.0 - du
+	var arc := settings.blade_arc * 0.6 * (dv * dv * dv + 3.0 * du * dv * dv * -0.6 + 3.0 * du * du * dv * -0.6 + du * du * du * 0.5)
+	_style(settings.blade_snap * lerpf(-1.0, 1.0, smoothstep(0.2, 0.75, du)), settings.wrist_roll * smoothstep(0.8, 1.0, du) if not _drawing else 0.0, 0.0)
+	_drive(true, pos + dir_of(blade) * 1.35 + Vector3.UP * (gy + clampf(blade_height * 0.85 + arc, 0.3, 1.6)), dir_of(blade + PI * 0.5), Vector3.ZERO, 0.0, 0.0, false)
 	ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0, settings.stroke_turns * TAU)
 	if path.size() != _drawn_n or absf(dash_s - _drawn_s) > 0.15:
 		_draw_path()
@@ -913,7 +1023,7 @@ func _impact(at: Vector3, big: bool, k := 1.0, rim := Color(0, 0, 0, 0), size :=
 ## Stop it. Only JunkProp bodies count (not the arena walls, the floor, robots or cut parts).
 ## Returns {} or the first contact: position, normal, collider, prop (the JunkProp) and f (the share.
 ## Of this frame's motion that was still clear, 0..1).
-func prop_contact(h0: Vector3, t0: Vector3, h1: Vector3, t1: Vector3) -> Dictionary:
+func prop_contact(h0: Vector3, t0: Vector3, h1: Vector3, t1: Vector3, g0 := Vector3.INF, g1 := Vector3.INF) -> Dictionary:
 	if not is_inside_tree():
 		return {}
 	var space := get_world_3d().direct_space_state
@@ -923,22 +1033,30 @@ func prop_contact(h0: Vector3, t0: Vector3, h1: Vector3, t1: Vector3) -> Diction
 	# The lowest the blade gets in this frame (over the ground): junk reaching it is touched for real.
 	var blade_low := minf(minf(h0.y, h1.y), minf(t0.y, t1.y)) - gy
 	var need := minf(settings.clang_height, maxf(blade_low, 0.0))
+	# The low rays follow the DRAWN line on the ground (g0 to g1) when it is given: the raised tip sits.
+	# Toward the camera (on the line on screen), but what the line crosses is what the blade hits.
+	var ground_line := g0 != Vector3.INF and g1 != Vector3.INF
+	if ground_line:
+		n = clampi(maxi(n, ceili(g0.distance_to(g1) / maxf(sweep_step, 0.02))), 1, 64)
 	var prev_t := t0
+	var prev_g := g0 if ground_line else t0
 	for j in n + 1:
 		var u := float(j) / n
 		var hj := h0.lerp(h1, u)
 		var tj := t0.lerp(t1, u)
+		var gj := g0.lerp(g1, u) if ground_line else tj
 		var r := _junk_ray(space, hj, tj)
 		if r.is_empty():
-			r = _junk_ray(space, _low(hj), _low(tj), need)
+			r = _junk_ray(space, _low(hj), _low(gj), need)
 		if r.is_empty() and j > 0:
 			r = _junk_ray(space, prev_t, tj)
 			if r.is_empty():
-				r = _junk_ray(space, _low(prev_t), _low(tj), need)
+				r = _junk_ray(space, _low(prev_g), _low(gj), need)
 		if not r.is_empty():
 			r["f"] = maxf(0.0, float(j - 1) / n)
 			return r
 		prev_t = tj
+		prev_g = gj
 	return {}
 
 
@@ -1035,6 +1153,7 @@ func _bounce(c: Dictionary, tip_c: Vector3, motion: Vector3, speed: float, s_bef
 		if along.distance_to(_bounce_from) >= back * 0.5:
 			_bounce_to = along
 	_bounce_root = root_off
+	_style(0.0, 0.0, 0.0)
 	state = STUN
 	stun_total = settings.stun_time
 	stun_left = stun_total
@@ -1138,6 +1257,13 @@ func _drive(active: bool, tip_w := Vector3.ZERO, tan := Vector3.ZERO, off := Vec
 	var m := _model()
 	if m == null or not m.has_method("drive_swing"):
 		return
+	var sp := pose()
+	if sp != null:
+		sp.stance_on = active and hold   # Mode A (and its stun): plant one foot, lunge with the other.
+		if not active:
+			sp.lean_extra = 0.0
+			sp.roll = 0.0
+			sp.grip_target = 0.0
 	m.call("drive_swing", active, tip_w, tan, off, drop, hop, hold, settings)
 
 

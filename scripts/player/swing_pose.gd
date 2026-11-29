@@ -14,9 +14,15 @@ extends SkeletonModifier3D
 ## Start, and the wrist is turned so the blade points from the shoulder out to the tip (tilted.
 ## Along the line by blade_lean) with the glowing edge facing the way it moves. The tip lands on.
 ## The target exactly whenever it is in reach (the step / lunge makes sure it is).
-## 5. FEET: each foot is PINNED to the ground where it stands (two-bone leg IK, the knee bends) and.
-## STEPS (lift, short arc) only when the body has moved or turned too far from it, so the feet.
-## Never slide while he twists, steps back or lunges.
+## 5. FEET: each foot is PINNED to the ground where it stands (two-bone leg IK, the knee bends).
+## STANCE (mode A swings, step 2F): ONE foot stays planted (the one behind the move) and the other.
+## Takes ONE long LUNGE stride (up to max_stride) so the hips land where the Slasher wants the.
+## Body; the hips drop as far as the legs need for that stride (plus a little style, up to.
+## Lunge_depth). Only a body target beyond the longest lunge makes the planted foot step too (a.
+## Walk). Outside a mode A swing (dash, running) feet step when the body moved too far (old way).
+## 4b. OFF HAND: on wide cuts the left hand joins the grip (two-bone IK onto the handle, released for.
+## The follow-through); the wrist rolls the blade over at the end (roll) and the blade trails the.
+## Hand early in the cut and snaps ahead late (lean_extra). Both are fed by the Slasher.
 ## 6. HoodTip, Flap and SashTail trail behind the turn (follow-through), then everything settles.
 ## Godot 4.7 has TwoBoneIK3D, but the target here is the BLADE TIP (not the wrist) and the feet need.
 ## Planting / stepping, so the solve is one analytic pass in this node (deterministic, tested).
@@ -38,6 +44,10 @@ var root_target := Vector3.ZERO   ## World flat offset of the body (step back / 
 var drop_target := 0.0            ## Hips drop (m).
 var hop := 0.0                    ## Hop height now (m).
 var tune: SlashSettings
+var stance_on := false            ## Mode A: plant one foot, lunge with the other (the Slasher's hold).
+var roll := 0.0                   ## Wrist roll of the blade about its own axis (rad), set by the Slasher.
+var lean_extra := 0.0             ## Added to blade_lean: below 0 the blade trails, above 0 it snaps ahead.
+var grip_target := 0.0            ## 0..1: the off hand joins the grip (wide cuts).
 
 # ---- state
 var w := 0.0                      ## 0 = pure animation .. 1 = full solve.
@@ -71,17 +81,35 @@ var min_tip_y := 99.0             ## Lowest tip height seen (m, tests).
 var steps_taken := 0
 var foot_slide := 0.0             ## Largest slide of a PLANTED foot since the last reset (m, tests).
 var feet := [{}, {}]              ## Per foot: plant, planted, t, from, to.
+var grip := 0.0                   ## Off-hand grip weight applied (0..1).
+var stride := 0.0                 ## Planted foot to lunging foot distance now (m, tests).
+var max_stride_seen := 0.0        ## Longest stance seen since the last reset (m, tests).
+var walk_steps := 0               ## Steps of the PLANTED foot (only when a lunge cannot reach).
+var lunge_steps := 0              ## Lunge strides of the front foot.
+var anchor := -1                  ## The planted foot in the stance (0 = left, 1 = right, -1 none).
+var _stance := false
+var _start_mid := Vector3.ZERO
+var _leg_len := 0.85
+var _hip_h := 0.85
+var _stance_drop := 0.0           ## The hip drop the planned stride needs (m).
+var _stance_floor := 0.0          ## The hips may never sit higher than this drop allows for the stride NOW.
+var pelvis_extra := 0.0           ## Extra hip drop this frame so no planted foot is out of reach (m, tests).
+var _stance_settled := false      ## After the swing: the feet are back under him, the animation takes over.
 
 const BODY_OFF := 0.6             ## The body faces this far (rad) left of the blade: a right-hand cut.
 const STEP_DIST := 0.2            ## A planted foot steps when its natural spot is this far away (m).
 const STEP_TIME := 0.11           ## One step (s).
 const STEP_LIFT := 0.07           ## Foot lift during a step (m).
 const STANCE_DROP := 0.06         ## A fighting stance: the hips sit this much lower during a swing (knees soft).
+const HIP_JOINT_ROOM := 0.09      ## Room for the hip joints sitting off the body centre and the body's turn (m).
+const LUNGE_FOOT_SPEED := 9.0     ## A lunging foot's landing spot moves at most this fast while it is in the air (m/s).
+const WALK_MARGIN := 0.2         ## The planted foot only steps when the body target is this far past the longest lunge (m).
+const RETREAT_MARGIN := 0.05      ## Backing away (close lines): the back foot steps as soon as the lunge is not enough.
 
 
 func setup(sk: Skeleton3D, sword_axis: Vector3, edge_axis := Vector3.LEFT) -> void:
 	for n in ["Root", "Hips", "Spine", "Chest", "Neck", "Head", "HoodTip", "Flap", "SashTail", "Shoulder.R",
-			"UpperArm.R", "LowerArm.R", "Hand.R", "WeaponSocket.R", "UpperArm.L", "LowerArm.L",
+			"UpperArm.R", "LowerArm.R", "Hand.R", "WeaponSocket.R", "UpperArm.L", "LowerArm.L", "Hand.L",
 			"UpperLeg.L", "LowerLeg.L", "Foot.L", "UpperLeg.R", "LowerLeg.R", "Foot.R"]:
 		bones[n] = sk.find_bone(n)
 	ok = bones["Chest"] >= 0 and bones["UpperArm.R"] >= 0 and bones["Hand.R"] >= 0 and bones["WeaponSocket.R"] >= 0
@@ -113,6 +141,9 @@ func reset_metrics() -> void:
 	foot_slide = 0.0
 	steps_taken = 0
 	tip_error = 0.0
+	max_stride_seen = 0.0
+	walk_steps = 0
+	lunge_steps = 0
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -150,8 +181,12 @@ func _rest() -> void:
 	_cloth_v = 0.0
 	hold = false
 	_hold_was = false
+	_stance = false
+	anchor = -1
+	grip = 0.0
 	for f in feet:
 		f["planted"] = false
+		f.erase("to")
 	hinge.set("swing_hold", false)
 
 
@@ -196,17 +231,33 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	var om := 2.0 * maxf(z, 0.3) / lag
 	# ---- natural feet (the animation, before the body moves)
 	var nat_pre: Array[Vector3] = [_wp(sk, B, "Foot.L"), _wp(sk, B, "Foot.R")]
-	# ---- 1. ROOT: offset, drop, hop, yaw
-	var ro := _vspring(root_off, _root_off_v, root_target, om * 1.5, maxf(z, 0.6), dt)
-	root_off = ro[0]
-	_root_off_v = ro[1]
-	var dr := _spring(drop, _drop_v, (drop_target + STANCE_DROP) if swinging else 0.0, om, 0.8, dt)
+	_measure_legs(sk, B, ground)
+	# ---- 1. ROOT: offset, drop, hop, yaw. STANCE: the feet decide where the hips go
+	# The stance also carries the RECOVERY: after the swing the front foot steps back under him and the.
+	# Hips follow, before the animation takes over again (no dragged feet).
+	var still := _move() < 0.1
+	var stance_now := (swinging and stance_on and w > 0.5 and still) or (_stance and not swinging and still and not _stance_settled)
+	if stance_now:
+		var prev := root_off
+		root_off = _stance_plan(origin, nat_pre, dt, t)
+		_root_off_v = (root_off - prev) / maxf(dt, 1e-4)
+	else:
+		if _stance:
+			_end_stance()
+		var ro := _vspring(root_off, _root_off_v, root_target, om * 1.5, maxf(z, 0.6), dt)
+		root_off = ro[0]
+		_root_off_v = ro[1]
+	var drop_want := (minf(maxf(drop_target, _stance_drop) + STANCE_DROP, maxf(t.lunge_depth, drop_target + STANCE_DROP)) if stance_now else drop_target + STANCE_DROP) if swinging else 0.0
+	var dr := _spring(drop, _drop_v, drop_want, om * (2.0 if stance_now else 1.0), 0.8, dt)
 	drop = dr.x
 	_drop_v = dr.y
+	if stance_now and drop < _stance_floor + STANCE_DROP * 0.5:
+		drop = _stance_floor + STANCE_DROP * 0.5   # Never stand taller than the legs allow (no dragged foot).
+		_drop_v = maxf(_drop_v, 0.0)
 	var body_c := origin + root_off * w
 	var to_tip := Vector3(tip_target.x - body_c.x, 0.0, tip_target.z - body_c.z)
 	if swinging and to_tip.length() > 0.08:
-		var want := wrapf(_yaw(to_tip) + BODY_OFF - pivot_yaw, -PI, PI)
+		var want := wrapf(_yaw(to_tip) + BODY_OFF * (1.0 - 0.45 * grip) - pivot_yaw, -PI, PI)
 		if not _have_total:
 			_total = want
 			_total_prev = want
@@ -239,7 +290,8 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	var fwd := _dir(chest_yaw)
 	var right := fwd.cross(Vector3.UP).normalized()
 	var reach := Vector3(tip_target.x - body_c.x, 0, tip_target.z - body_c.z).length()
-	var lean_t := (0.28 * smoothstep(1.15, 1.75, reach) + 0.35 * clampf(drop_target / maxf(t.crouch, 0.01), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.2, reach))) if swinging else 0.0
+	var tip_h := tip_target.y - ground
+	var lean_t := (0.34 * smoothstep(1.1, 1.85, reach) + 0.35 * clampf(drop_target / maxf(t.crouch, 0.01), 0.0, 1.0) * (1.0 - smoothstep(0.6, 1.2, reach)) + 0.22 * (1.0 - smoothstep(0.35, 0.9, tip_h))) if swinging else 0.0
 	lean = lerpf(lean, lean_t, 1.0 - exp(-dt * om))
 	_rot(sk, "Spine", Quaternion((Bi * right).normalized(), -lean * 0.6 * w))
 	_rot(sk, "Chest", Quaternion((Bi * right).normalized(), -lean * 0.4 * w))
@@ -265,10 +317,17 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 		_rot(sk, "Neck", Quaternion(up_s, look * 0.4))
 		_rot(sk, "Head", Quaternion(up_s, look * 0.6))
 	_rot(sk, "UpperArm.L", Quaternion(up_s, -clampf(tw_now, -1.0, 1.0) * 0.5))
-	# ---- 4. FEET: pinned, stepping
-	_legs(sk, B, Bo, nat_pre, fwd, dt)
+	# ---- 4. FEET: pinned, stepping (or the stance's lunge). First the PELVIS DROP: lower the hips
+	# Exactly as much as the planted feet need, measured from the real hip joints (no dragged foot).
+	if stance_now:
+		_pelvis_drop(sk, B, up_s, nat_pre)
+	_legs(sk, B, Bo, nat_pre, fwd, dt, stance_now)
 	# ---- 5. SWORD ARM: blade tip on the target
 	_arm(sk, B, Bo, Bi, right, t)
+	# ---- 5b. OFF HAND on the grip (wide cuts)
+	grip = move_toward(grip, clampf(grip_target, 0.0, 1.0) if swinging else 0.0, dt * 7.0)
+	if grip > 0.01:
+		_off_hand(sk, B, Bo, right)
 	# ---- 6. CLOTH follow-through
 	var c := _spring(cloth, _cloth_v, clampf(-yaw_vel * 0.09, -0.9, 0.9) * t.cloth_lag, 11.0, 0.25, dt)
 	cloth = c.x
@@ -311,7 +370,7 @@ func _arm(sk: Skeleton3D, B: Transform3D, Bo: Basis, Bi: Basis, right: Vector3, 
 	var tan := tip_tan.normalized() if tip_tan.length() > 1e-3 else right
 	var r := T - S
 	var out := r.normalized() if r.length() > 1e-3 else _dir(0.0)
-	var b := (out + tan * t.blade_lean).normalized()
+	var b := (out + tan * (t.blade_lean + lean_extra)).normalized()
 	var M := Basis()
 	var H := Vector3.ZERO
 	var lmax := (l1 + l2) * 0.995
@@ -319,6 +378,8 @@ func _arm(sk: Skeleton3D, B: Transform3D, Bo: Basis, Bi: Basis, right: Vector3, 
 	for i in 5:
 		var bi := b.slerp(out, float(i) / 4.0) if i > 0 else b
 		M = _hand_basis(bi, tan, a_h, e_h)
+		if absf(roll) > 1e-3:
+			M = Basis(bi, roll) * M   # The wrist rolls the blade over about its own axis.
 		H = T - M * tip_local * sc
 		if S.distance_to(H) <= lmax:
 			break
@@ -379,9 +440,8 @@ static func _knee(A: Vector3, T: Vector3, l1: float, l2: float, pole: Vector3) -
 
 # ------------------------------------------------------------------ feet
 
-func _legs(sk: Skeleton3D, B: Transform3D, Bo: Basis, nat_pre: Array[Vector3], fwd: Vector3, dt: float) -> void:
-	var move: float = hinge.call("move_amount") if hinge.has_method("move_amount") else 0.0
-	var pin := w * (1.0 - clampf(move * 3.0, 0.0, 1.0))
+func _legs(sk: Skeleton3D, B: Transform3D, Bo: Basis, nat_pre: Array[Vector3], fwd: Vector3, dt: float, stance := false) -> void:
+	var pin := w * (1.0 - clampf(_move() * 3.0, 0.0, 1.0))
 	var names := [["UpperLeg.L", "LowerLeg.L", "Foot.L"], ["UpperLeg.R", "LowerLeg.R", "Foot.R"]]
 	var other_stepping := [false, false]
 	for i in 2:
@@ -411,17 +471,21 @@ func _legs(sk: Skeleton3D, B: Transform3D, Bo: Basis, nat_pre: Array[Vector3], f
 		var y := nat_pre[i].y
 		var lift := 0.0
 		if st < 1.0:
-			st = minf(1.0, st + dt / STEP_TIME)
+			var dur: float = f.get("dur", STEP_TIME)
+			st = minf(1.0, st + dt / maxf(dur, 0.02))
 			f["t"] = st
 			var e := st * st * (3.0 - 2.0 * st)
 			var to: Vector3 = nflat   # Land where the body now wants the foot.
-			plant = (f["from"] as Vector3).lerp(to, e)
-			lift = STEP_LIFT * sin(PI * st)
+			if stance:
+				to = f.get("to", nflat)   # The lunge's target.
+			var from: Vector3 = f.get("from", plant)
+			plant = from.lerp(to, e)
+			lift = float(f.get("lift", STEP_LIFT)) * sin(PI * st)
 			if st >= 1.0:
 				plant = to
 				f["slide0"] = to
 			f["plant"] = plant
-		else:
+		elif not stance:
 			var stretched := Vector3(plant.x, y, plant.z).distance_to(hip) > (l1 + l2) * 0.97
 			var need := plant.distance_to(nflat) > STEP_DIST
 			# A leg about to be over-stretched steps at once (even with the other foot in the air),.
@@ -429,6 +493,9 @@ func _legs(sk: Skeleton3D, B: Transform3D, Bo: Basis, nat_pre: Array[Vector3], f
 			if pin > 0.5 and (stretched or (need and (not other_stepping[i] or plant.distance_to(nflat) > STEP_DIST * 2.0))):
 				f["from"] = plant
 				f["t"] = 0.0
+				f["dur"] = STEP_TIME
+				f["lift"] = STEP_LIFT
+				f.erase("to")
 				other_stepping[1 - i] = true
 				steps_taken += 1
 		var target := Vector3(plant.x, y + lift + hop * w * 0.7, plant.z)
@@ -446,7 +513,192 @@ func _legs(sk: Skeleton3D, B: Transform3D, Bo: Basis, nat_pre: Array[Vector3], f
 		if pin > 0.99 and f.get("t", 1.0) >= 1.0 and hop < 0.01:
 			var actual := B * sk.get_bone_global_pose(iff).origin
 			var s0: Vector3 = f.get("slide0", plant)
-			foot_slide = maxf(foot_slide, Vector2(actual.x - s0.x, actual.z - s0.z).length())
+			var sl_now := Vector2(actual.x - s0.x, actual.z - s0.z).length()
+			foot_slide = maxf(foot_slide, sl_now)
+
+
+# ------------------------------------------------------------------ stance (lunge)
+
+func _move() -> float:
+	return float(hinge.call("move_amount")) if hinge.has_method("move_amount") else 0.0
+
+
+## Leg length and hip height from the animated pose (for the lunge's hip drop).
+func _measure_legs(sk: Skeleton3D, B: Transform3D, ground: float) -> void:
+	if bones.get("UpperLeg.L", -1) < 0 or bones.get("LowerLeg.L", -1) < 0 or bones.get("Foot.L", -1) < 0:
+		return
+	var hip := _wp(sk, B, "UpperLeg.L")
+	var knee := _wp(sk, B, "LowerLeg.L")
+	var foot := _wp(sk, B, "Foot.L")
+	_leg_len = hip.distance_to(knee) + knee.distance_to(foot)
+	_hip_h = maxf(0.3, hip.y - foot.y)
+
+
+## The farthest the hips may sit from a planted foot (flat, m) with the hips dropped by `d`.
+func _hip_reach(d: float) -> float:
+	var l := _leg_len * 0.94
+	var v := maxf(0.05, _hip_h - d)
+	return maxf(0.1, sqrt(maxf(0.0, l * l - v * v)) - HIP_JOINT_ROOM)   # The hip joints sit off the centre, the body turns.
+
+
+## The lunge stance: keep one foot planted, put the other where the hips land on the body target.
+## (the Slasher's root offset). Returns the root offset (world flat) for the hips. Sets the hip drop.
+## The stride needs (_stance_drop). Only a target past the longest lunge moves the planted foot.
+func _stance_plan(origin: Vector3, nat_pre: Array[Vector3], dt: float, t: SlashSettings) -> Vector3:
+	if not _stance:
+		_stance = true
+		_stance_settled = false
+		anchor = -1
+		for i in 2:
+			var f: Dictionary = feet[i]
+			if not f.get("planted", false):
+				f["plant"] = Vector3(nat_pre[i].x, 0.0, nat_pre[i].z)
+				f["slide0"] = f["plant"]
+				f["planted"] = true
+				f["t"] = 1.0
+		_start_mid = Vector3((nat_pre[0].x + nat_pre[1].x) * 0.5, 0.0, (nat_pre[0].z + nat_pre[1].z) * 0.5)   # The feet's natural middle (no body offset).
+	var C := _start_mid + root_target          # Where the body (hips) should be, world flat.
+	var p0: Vector3 = feet[0]["plant"]
+	var p1: Vector3 = feet[1]["plant"]
+	var stepping: bool = feet[0].get("t", 1.0) < 1.0 or feet[1].get("t", 1.0) < 1.0
+	var max_d := minf(t.max_stride * 0.5, _hip_reach(t.lunge_depth))   # Hips <-> planted foot.
+	if anchor < 0:
+		var m := C - (p0 + p1) * 0.5
+		if m.length() < 0.1:
+			_stance_drop = 0.0
+			return (p0 + p1) * 0.5 - _start_mid
+		# The planted foot is the one behind the move; the other one lunges.
+		anchor = 0 if (p0 - (p0 + p1) * 0.5).dot(m) < (p1 - (p0 + p1) * 0.5).dot(m) else 1
+	var a: Dictionary = feet[anchor]
+	var l: Dictionary = feet[1 - anchor]
+	var A: Vector3 = a["plant"]
+	var v := C - A
+	# Truly out of reach even with the longest lunge (the arm and a lean cover the first WALK_MARGIN):
+	# Only then the planted foot steps too (a walk).
+	# Backing away from a line too close for the blade is a quick retreat step (both feet), not a lunge.
+	var tip_flat := Vector3(tip_target.x - origin.x, 0.0, tip_target.z - origin.z)
+	var away := root_target.dot(tip_flat) < -0.01
+	if v.length() > max_d + (RETREAT_MARGIN if away else WALK_MARGIN) and not stepping:
+		a["from"] = A
+		a["to"] = C - v.normalized() * max_d * 0.85
+		a["t"] = 0.0
+		a["dur"] = STEP_TIME
+		a["lift"] = STEP_LIFT
+		walk_steps += 1
+		steps_taken += 1
+		stepping = true
+	if a.get("t", 1.0) < 1.0:
+		var a_from: Vector3 = a.get("from", A)
+		var a_to: Vector3 = a.get("to", A)   # (a step started by the old stepping has no target: it lands in place).
+		A = a_from.lerp(a_to, smoothstep(0.0, 1.0, float(a.get("t", 1.0))))
+		v = C - A
+	var L := A + v.limit_length(max_d) * 2.0     # The lunging foot: hips halfway between the feet.
+	var cur: Vector3 = l["plant"]
+	if l.get("t", 1.0) < 1.0:
+		# In the air: follow the target, but no faster than a foot can travel (no landing jumps).
+		var to_now: Vector3 = l.get("to", L)
+		l["to"] = to_now + (L - to_now).limit_length(LUNGE_FOOT_SPEED * dt)
+	elif cur.distance_to(L) > 0.16 and a.get("t", 1.0) >= 1.0:
+		var sl_len := cur.distance_to(L)
+		l["from"] = cur
+		l["to"] = L
+		l["t"] = 0.0
+		l["dur"] = clampf(0.07 + sl_len * 0.06, 0.08, 0.15)       # A long lunge is still quick.
+		l["lift"] = clampf(0.05 + sl_len * 0.05, 0.05, 0.12)
+		lunge_steps += 1
+		steps_taken += 1
+	# The hips sit between the planted foot and where the lunging foot is now (weight shifts with it).
+	var lead_now: Vector3 = l["plant"]
+	if not swinging and l.get("t", 1.0) >= 1.0 and a.get("t", 1.0) >= 1.0 and lead_now.distance_to(L) <= 0.16:
+		_stance_settled = true   # Back under him: the animation takes over.
+	stride = Vector2(L.x - A.x, L.z - A.z).length()
+	max_stride_seen = maxf(max_stride_seen, Vector2(lead_now.x - A.x, lead_now.z - A.z).length())
+	var hips := (A + lead_now) * 0.5
+	var lead_half := Vector2(lead_now.x - A.x, lead_now.z - A.z).length() * 0.5
+	var lim0 := _leg_len * 0.94
+	var lh := lead_half + HIP_JOINT_ROOM
+	_stance_floor = clampf(_hip_h - sqrt(maxf(0.0, lim0 * lim0 - lh * lh)), 0.0, _hip_h * 0.7) if lh < lim0 else _hip_h * 0.7
+	# The hip drop the stride needs (both legs in reach), plus a little style for long lunges.
+	var half := maxf(Vector2(L.x - A.x, L.z - A.z).length(), Vector2(lead_now.x - A.x, lead_now.z - A.z).length()) * 0.5
+	var lim := _leg_len * 0.94
+	var hh := half + HIP_JOINT_ROOM
+	var need := _hip_h - sqrt(maxf(0.0, lim * lim - hh * hh)) if hh < lim else _hip_h * 0.7
+	_stance_drop = clampf(maxf(0.0, need) + 0.04 * smoothstep(0.3, 1.0, half / maxf(max_d, 0.1)), 0.0, t.lunge_depth)
+	return hips - _start_mid
+
+
+## Lower the Root until every planted foot is within 97 % of its leg's length from its hip joint.
+func _pelvis_drop(sk: Skeleton3D, B: Transform3D, up_s: Vector3, nat_pre: Array[Vector3]) -> void:
+	var ri := bones.get("Root", -1) as int
+	if ri < 0:
+		return
+	var extra := 0.0
+	var names := [["UpperLeg.L", "LowerLeg.L", "Foot.L"], ["UpperLeg.R", "LowerLeg.R", "Foot.R"]]
+	for i in 2:
+		var f: Dictionary = feet[i]
+		if not f.get("planted", false):
+			continue
+		var hip := _wp(sk, B, names[i][0])
+		var knee := _wp(sk, B, names[i][1])
+		var foot := _wp(sk, B, names[i][2])
+		var l := (hip.distance_to(knee) + knee.distance_to(foot)) * 0.97
+		var plant: Vector3 = f["plant"]
+		var fy := nat_pre[i].y   # Where the planted foot really is (the leg IK puts it there).
+		var hz := Vector2(hip.x - plant.x, hip.z - plant.z).length()
+		var vy := hip.y - fy
+		if hz >= l:
+			extra = maxf(extra, vy - l * 0.35)
+		else:
+			extra = maxf(extra, vy - sqrt(l * l - hz * hz))
+	extra = clampf(extra, 0.0, 0.35)
+	if extra > 0.001:
+		var sc := maxf(B.basis.get_scale().y, 1e-3)
+		sk.set_bone_pose_position(ri, sk.get_bone_pose_position(ri) - up_s * extra / sc)
+	pelvis_extra = extra
+
+
+func _end_stance() -> void:
+	_stance = false
+	anchor = -1
+	_stance_drop = 0.0
+	_stance_floor = 0.0
+	for f in feet:
+		f.erase("to")
+
+
+## The off hand on the grip, just below the sword hand along the handle (two-bone IK), weighted by.
+## Grip and faded out when the left arm cannot reach.
+func _off_hand(sk: Skeleton3D, B: Transform3D, Bo: Basis, right: Vector3) -> void:
+	var iu: int = bones.get("UpperArm.L", -1)
+	var il: int = bones.get("LowerArm.L", -1)
+	var ih: int = bones.get("Hand.L", -1)
+	if iu < 0 or il < 0 or ih < 0:
+		return
+	var S := B * sk.get_bone_global_pose(iu).origin
+	var E := B * sk.get_bone_global_pose(il).origin
+	var Hc := B * sk.get_bone_global_pose(ih).origin
+	var l1 := S.distance_to(E)
+	var l2 := E.distance_to(Hc)
+	var sock := sk.get_bone_global_pose(bones["WeaponSocket.R"])
+	var axis := (B.basis * (sock.basis * sword_axis_socket)).normalized()
+	var G := last_hand_now(sk, B) - axis * 0.13       # The handle, below the sword hand.
+	var d := S.distance_to(G) / maxf(l1 + l2, 0.01)
+	var k := grip * (1.0 - smoothstep(0.97, 1.15, d))
+	if k < 0.01:
+		return
+	var T := Hc.lerp(G, k)
+	if S.distance_to(T) > (l1 + l2) * 0.995:
+		T = S + (T - S).normalized() * (l1 + l2) * 0.995
+	var pole := S + (Vector3.DOWN * 0.7 - right * 0.5).normalized()
+	var E2 := _knee(S, T, l1, l2, pole)
+	_aim_world(sk, Bo, iu, E - S, E2 - S)
+	var Hn := B * sk.get_bone_global_pose(ih).origin
+	var En := B * sk.get_bone_global_pose(il).origin
+	_aim_world(sk, Bo, il, Hn - En, T - En)
+
+
+func last_hand_now(sk: Skeleton3D, B: Transform3D) -> Vector3:
+	return B * sk.get_bone_global_pose(bones["Hand.R"]).origin
 
 
 # ------------------------------------------------------------------ helpers

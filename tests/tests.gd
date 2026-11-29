@@ -53,6 +53,7 @@ func _ready() -> void:
 	_test_panel_reset_and_hints()
 	await _test_slash_mode_a()
 	await _test_tip_trace()
+	await _test_swing_style()
 	await _test_live_style()
 	await _test_swing_pose()
 	_test_impact_and_quality()
@@ -980,6 +981,10 @@ func _test_tip_trace() -> void:
 		var worst := 0.0
 		var worst_line := 0.0
 		var frames := 0
+		var cam := rig.cam
+		var h0 := player.global_position
+		var px_m := cam.unproject_position(h0).distance_to(cam.unproject_position(h0 + Vector3(1, 0, 0)))
+
 		var back := 0.0
 		var fwd := 0.0
 		var closest := sl.stroke.closest()
@@ -990,8 +995,14 @@ func _test_tip_trace() -> void:
 			if sl.state == Slasher.SWING and sl.phase == Slasher.PATH and sp.w > 0.99:
 				frames += 1
 				worst = maxf(worst, sp.tip_error)
-				var h := player.global_position
-				worst_line = maxf(worst_line, stroke.distance_to(Vector3(sp.last_tip.x - h.x, 0, sp.last_tip.z - h.z)))
+				# ON SCREEN: the posed tip against the drawn line as the player sees it.
+				var tp := cam.unproject_position(sp.last_tip)
+				var best := 1e9
+				for k in pts.size() - 1:
+					var a := cam.unproject_position(h0 + (pts[k] as Vector3))
+					var b := cam.unproject_position(h0 + (pts[k + 1] as Vector3))
+					best = minf(best, Geometry2D.get_closest_point_to_segment(tp, a, b).distance_to(tp))
+				worst_line = maxf(worst_line, best / px_m)
 				if OS.has_environment("TIPDBG"):
 					print("DBG %s s=%.2f rel=%s err=%.3f off=%s tgt_y=%.2f tip_y=%.2f" % [name, sl.swing_s, sl.tip_rel, sp.tip_error, sp.root_off, sp.tip_target.y, sp.last_tip.y])
 			var off := sp.root_off * sp.w
@@ -1000,16 +1011,115 @@ func _test_tip_trace() -> void:
 			fwd = maxf(fwd, off.dot(tip_dir))
 			if sl.state != Slasher.SWING:
 				break
-		check("TIP TRACE (%s): the KAGE tip follows the drawn line within 15 cm" % name, frames >= 3 and worst < 0.15 and worst_line < 0.15, "frames=%d max tip-target=%.3f m max tip-line=%.3f m" % [frames, worst, worst_line])
+		check("TIP TRACE (%s): the KAGE tip follows the drawn line ON SCREEN within 15 cm (and its 3D target within 15 cm)" % name, frames >= 3 and worst < 0.15 and worst_line < 0.15, "frames=%d max tip-target=%.3f m max tip-line on screen=%.3f m" % [frames, worst, worst_line])
 		if name == "near":
 			check("BODY: a line close to him makes him step BACK first", back < -0.2, "step back %.2f m" % -back)
 		if name == "far":
-			check("BODY: a line out near the ring makes him lunge forward", fwd > 0.3, "lunge %.2f m" % fwd)
+			check("BODY: a line out near the ring makes him lunge forward", fwd > 0.2, "lunge %.2f m" % fwd)   # (the raised tip sits toward the camera, a little closer).
+			check("LUNGE: one foot stays planted, the other takes a long stride (no walking)", sp.max_stride_seen > 0.55 and sp.walk_steps == 0 and sp.lunge_steps >= 1, "stride %.2f m, lunges %d, walk steps %d" % [sp.max_stride_seen, sp.lunge_steps, sp.walk_steps])
 		check("FEET (%s): planted feet do not slide (< 3 cm), he steps instead" % name, sp.foot_slide < 0.03, "max slide=%.3f m steps=%d" % [sp.foot_slide, sp.steps_taken])
 		await _wait_idle()
 		for i in 40:
 			await steps(1)
 	check("BODY: the step / lunge settles back after the swing", sp.root_off.length() < 0.05 and sp.w < 0.05, "offset=%.3f w=%.2f" % [sp.root_off.length(), sp.w])
+	await _settle_slash()
+
+
+## STEP 2F: the blade moves in 3D (high start, dip, rise), winds up first, two hands on wide cuts,.
+## The wrist rolls over in the follow-through; every new swing-style value is a slider.
+func _test_swing_style() -> void:
+	var sl := _sl()
+	var sp := sl.pose()
+	var panel: DebugPanel = main.get("panel")
+	var missing := []
+	for k in ["max_stride", "lunge_depth", "blade_arc", "windup", "follow_through", "blade_snap", "wrist_roll", "two_hand", "screen_lock"]:
+		if not panel.slash_sliders.has(k) or not sl.settings.copy_text().contains(k + "="):
+			missing.append(k)
+	check("SWING STYLE sliders (ADVANCED) with plain hints, in COPY VALUES and RESET", missing.is_empty() and panel.slash_rows["blade_arc"].get_parent() != null and absf(sl.defaults.blade_arc - 0.45) < 0.001, "missing=%s" % [missing])
+	await _settle_slash()
+	sl.set_mode(0)
+	sl.set_style(0)
+	player.teleport(Vector3(-4.0, 0, 7.5))
+	player.facing = 0.0
+	rig.snap()
+	await steps(40)
+	var pts := _arc(1.6, deg_to_rad(-170.0), deg_to_rad(-20.0), 16)   # A wide sweep (150 degrees).
+	await _draw_line(pts, false)
+	# Regression (editor crash): the swing starts while a foot is mid-step from the old stepping,.
+	# So it has no lunge target yet.
+	var f1: Dictionary = sp.feet[1]
+	f1["planted"] = true
+	f1["plant"] = Vector3(player.global_position.x + 0.1, 0.0, player.global_position.z)
+	f1["from"] = f1["plant"]
+	f1["t"] = 0.4
+	f1.erase("to")
+	var runs0 := sp.runs
+	_touch(Vector2.ZERO, false)
+	var gy := player.global_position.y
+	var wind_max := 0.0
+	var start_h := -1.0
+	var heights := []
+	var grip_mid := 0.0
+	var roll_end := 0.0
+	var grip_end := 1.0
+	var trail_ys := []
+	for i in 200:
+		await steps(1)
+		if sl.state != Slasher.SWING:
+			break
+		var ty := sp.tip_target.y - gy
+		if sl.phase == Slasher.WIND:
+			wind_max = maxf(wind_max, ty)
+		elif sl.phase == Slasher.PATH and sp.w > 0.99:
+			if start_h < 0.0:
+				start_h = ty
+			heights.append([sl.swing_s / maxf(sl.stroke.length, 0.01), sp.last_tip.y - gy])
+			grip_mid = maxf(grip_mid, sp.grip)
+			for tv in sl.trail.tips:
+				trail_ys.append(tv.y)
+		elif sl.phase == Slasher.OVER:
+			roll_end = maxf(roll_end, sp.roll)
+			grip_end = minf(grip_end, sp.grip_target)
+	var lo := 9.0
+	var lo_u := 0.0
+	var first := -1.0
+	var last := -1.0
+	for hh in heights:
+		if hh[1] < lo:
+			lo = hh[1]
+			lo_u = hh[0]
+	if heights.size() > 2:
+		first = heights[0][1]
+		last = heights[heights.size() - 1][1]
+	var tmin := 9.0
+	var tmax := -9.0
+	for y in trail_ys:
+		tmin = minf(tmin, y)
+		tmax = maxf(tmax, y)
+	check("3D BLADE ARC: the tip starts high, dips through the middle of the cut and rises at the end", heights.size() > 4 and first - lo > 0.25 and last - lo > 0.1 and lo_u > 0.2 and lo_u < 0.85, "start %.2f m, low %.2f m at %.0f %%, end %.2f m" % [first, lo, lo_u * 100.0, last])
+	check("3D BLADE ARC: the cobalt trail (the real blade) shows the height change", tmax - tmin > 0.25, "trail heights %.2f .. %.2f m" % [tmin, tmax])
+	check("WIND-UP: the blade coils up above the start of the line before the cut", wind_max > start_h + 0.15, "wind-up peak %.2f m, cut starts at %.2f m" % [wind_max, start_h])
+	check("no crash when a swing starts while a foot is mid-step (the lunge reads a missing target safely)", sp.runs > runs0 + 5 and heights.size() > 4, "solve runs %d" % (sp.runs - runs0))
+	check("TWO HANDS on a wide cut, released for the follow-through; the wrist rolls the blade over", grip_mid > 0.6 and grip_end < 0.01 and roll_end > deg_to_rad(40.0), "grip %.2f, grip at the end %.2f, roll %.0f deg" % [grip_mid, grip_end, rad_to_deg(roll_end)])
+	await _wait_idle()
+	await _settle_slash()
+	# BLADE ARC 0 = flat (the old look) still works.
+	var arc0 := sl.settings.blade_arc
+	sl.settings.blade_arc = 0.0
+	await _draw_line(pts, false)
+	_touch(Vector2.ZERO, false)
+	var hmin := 9.0
+	var hmax := 0.0
+	for i in 200:
+		await steps(1)
+		if sl.state != Slasher.SWING:
+			break
+		if sl.phase == Slasher.PATH and sp.w > 0.99:
+			hmin = minf(hmin, sp.tip_target.y - gy)
+			hmax = maxf(hmax, sp.tip_target.y - gy)
+	sl.settings.blade_arc = arc0
+	check("BLADE ARC 0 keeps the blade at one height (the old flat sweep)", hmax - hmin < 0.08, "height %.2f .. %.2f m" % [hmin, hmax])
+	await _wait_idle()
 	await _settle_slash()
 
 
@@ -1029,8 +1139,10 @@ func _test_live_style() -> void:
 	check("LIVE: the blade follows the finger while it moves (swings before the lift)", sl.state == Slasher.SWING and sl.live and max_w > 0.5 and sl.trail.samples.size() > 2, "state=%d w=%.2f trail=%d" % [sl.state, max_w, sl.trail.samples.size()])
 	var last: Vector3 = pts[pts.size() - 1]
 	var h := player.global_position
-	var gap := Vector2(sp.last_tip.x - h.x - last.x, sp.last_tip.z - h.z - last.z).length()
-	check("LIVE: the tip sits under the finger", gap < 0.2, "gap=%.3f m" % gap)
+	var cam := rig.cam
+	var px_m := cam.unproject_position(h).distance_to(cam.unproject_position(h + Vector3(1, 0, 0)))
+	var gap := cam.unproject_position(sp.last_tip).distance_to(cam.unproject_position(h + last)) / px_m
+	check("LIVE: the tip sits under the finger (on screen)", gap < 0.2, "gap=%.3f m" % gap)
 	_touch(Vector2.ZERO, false)
 	for i in 30:
 		await steps(1)
