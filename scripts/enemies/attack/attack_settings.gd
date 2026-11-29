@@ -11,6 +11,7 @@ extends Resource
 @export_range(0.05, 1.0, 0.01) var swing_time := 0.18     ## the actual hit (s)
 @export_range(0.1, 3.0, 0.05) var recover_time := 0.9     ## how long it stays open after swinging (s)
 @export_range(0.0, 3.0, 0.1) var cooldown := 0.6          ## rest before it can wind up again (s)
+@export_range(1, 6, 1) var max_attackers := 2             ## how many robots can swing at once, the rest wait their turn
 
 # hinge
 @export_range(1, 10, 1) var damage := 1                    ## hearts lost per hit

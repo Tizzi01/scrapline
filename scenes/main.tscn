@@ -19,8 +19,10 @@
 [ext_resource type="Script" uid="uid://8m36q8woa1ve" path="res://scripts/core/quality.gd" id="17_q"]
 [ext_resource type="Resource" path="res://settings/quality.tres" id="18_qt"]
 [ext_resource type="Script" uid="uid://dpativc8x8vkt" path="res://scripts/enemies/attack/attack_director.gd" id="19_gqmmt"]
-[ext_resource type="Resource" path="res://settings/attack.tres" id="20_yc10j"]
+[ext_resource type="Resource" uid="uid://c0yto6vgbvra4" path="res://settings/attack.tres" id="20_yc10j"]
 [ext_resource type="Script" uid="uid://bbny8k7g3hk8u" path="res://scripts/enemies/attack/wave_director.gd" id="21_yc10j"]
+[ext_resource type="Script" uid="uid://d1eeas42itp6i" path="res://scripts/enemies/attack/score_keeper.gd" id="22_jscy8"]
+[ext_resource type="Script" uid="uid://bvg84fi4vxedh" path="res://scripts/enemies/attack/kill_popups.gd" id="23_pm3ni"]
 
 [node name="Main" type="Node3D" unique_id=948156354]
 script = ExtResource("1_m")
@@ -84,3 +86,9 @@ settings = ExtResource("20_yc10j")
 
 [node name="WaveDirector" type="Node" parent="." unique_id=139625713]
 script = ExtResource("21_yc10j")
+
+[node name="ScoreKeeper" type="Node" parent="." unique_id=1839832668]
+script = ExtResource("22_jscy8")
+
+[node name="KillPopups" type="Node3D" parent="." unique_id=1149949112]
+script = ExtResource("23_pm3ni")
