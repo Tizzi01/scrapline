@@ -76,6 +76,10 @@ var _wind_h := 0.8
 var _back := Vector3.BACK   # step back direction for this stroke
 var _hop := false
 var _arc_k := 1.0           # this stroke's blade arc scale (length, curvature, speed)
+var _arc_c0 := 1.0          # arc start height (bezier control), lower for rising cuts
+var _arc_c3 := 0.5          # arc end height, low for cuts drawn down the screen, high for rising ones
+
+const LAST_RESORT_REACH := 0.3   # a tip closer than this (flat, m) can't be reached even pulled in
 var _over_time := 0.09      # follow through time (s)
 var _grip := 0.0            # off hand on the grip for this stroke (wide cuts)
 var _line_prev := Vector3.ZERO   # last frame's point on the DRAWN line (ground), what gets cut
@@ -361,7 +365,10 @@ func pose() -> SwingPose:
 # tip height off the ground for a tip at flat offset `rel`, close cuts go low
 func tip_height_for(rel: Vector3) -> float:
 	var k := smoothstep(0.45, 1.25, Vector2(rel.x, rel.z).length())
-	return lerpf(settings.tip_height * 0.55, settings.tip_height, k)
+
+	# close cuts come in low, so the pulled-in arm can still reach them
+	var close_h := lerpf(0.55, 0.35, settings.arm_pull_in)
+	return lerpf(settings.tip_height * close_h, settings.tip_height, k)
 
 
 # hip drop (m) for a tip at `rel`, low close cuts and deep lunges bend the knees
@@ -381,8 +388,13 @@ func root_offset_for(rel: Vector3) -> Vector3:
 	var d := flat.length()
 
 	var off := Vector3.ZERO
+
+	# close line: feet stay planted, the arm pulls in. step_back is a last resort knob
 	if d < near:
-		off += _back * minf(settings.step_back, near - d)
+		var back := minf(settings.step_back, near - d)
+		back = maxf(back, LAST_RESORT_REACH - d)   # tip literally inside his body, has to give a bit
+		off += _back * back
+
 	if d > far:
 		off += flat.normalized() * minf(settings.lunge, d - far)
 	return off
@@ -424,12 +436,19 @@ func _fit_offset(off: Vector3, rel: Vector3) -> Vector3:
 	if d < 1e-3:
 		return off
 
-	# too far, step toward it. too close, step away
+	# too far, step toward it
 	if d > reach_far * k:
 		off += v / d * (d - reach_far * k)
+
+	# too close: only step away if step_back allows it, or the tip is right inside him
 	elif d < reach_near * k:
-		off -= v / d * (reach_near * k - d)
-	return off.limit_length(maxf(settings.lunge, settings.step_back))
+		var away := minf(reach_near * k - d, settings.step_back)
+		away = maxf(away, LAST_RESORT_REACH - d)
+		if away > 0.0:
+			off -= v / d * away
+
+	var limit := maxf(settings.lunge, maxf(settings.step_back, LAST_RESORT_REACH))
+	return off.limit_length(limit)
 
 
 # step / lunge never walks HINGE into a robot, keep body_gap between them
@@ -457,10 +476,25 @@ func _arc_h(u: float, rel: Vector3) -> float:
 	var flat_d := Vector2(rel.x, rel.z).length()
 	var a := settings.blade_arc * _arc_k * smoothstep(0.45, 1.2, flat_d)   # close cuts stay low
 
-	# cubic bezier 1, -0.6, -0.6, 0.5
+	# cubic bezier: start high, dip hard through the middle, end where the draw direction says
 	var v := 1.0 - u
-	var c := v * v * v * 1.0 + 3.0 * u * v * v * -0.6 + 3.0 * u * u * v * -0.6 + u * u * u * 0.5
-	return clampf(tip_height_for(rel) + a * c, 0.22, 1.75)
+	var c := v * v * v * _arc_c0
+	c += 3.0 * u * v * v * -0.8
+	c += 3.0 * u * u * v * -0.8
+	c += u * u * u * _arc_c3
+	return clampf(tip_height_for(rel) + a * c, 0.22, 1.85)
+
+
+# how the line was drawn sets the arc: down the screen = a falling diagonal (high to low),
+# up the screen = a rising cut (low to high), sideways = high, dip, rise
+func _shape_arc() -> void:
+	var d := stroke.pts[stroke.size() - 1] - stroke.pts[0]
+	var down := clampf(d.z / maxf(stroke.length, 0.01) * 1.5, -1.0, 1.0)   # +z is toward the camera
+
+	var falling := maxf(down, 0.0)
+	var rising := maxf(-down, 0.0)
+	_arc_c0 = lerpf(1.0, 0.25, rising) + 0.3 * falling
+	_arc_c3 = lerpf(0.5, -0.2, falling) + 0.7 * rising
 
 
 # lift a ground line point to `height` along the camera ray, so the tip stays on the line on screen
@@ -477,7 +511,7 @@ func view_lift(p: Vector3, height: float) -> Vector3:
 
 # view lift can pull a close tip into his body, keep it MIN_D out (less lift there)
 func _keep_out(tip_v: Vector3, line_w: Vector3, height: float, h: Vector3) -> Vector3:
-	const MIN_D := 0.62
+	const MIN_D := 0.4   # low close cuts barely lift, so this rarely kicks in now
 	var dl := Vector2(tip_v.x - h.x, tip_v.z - h.z).length()
 	var dg := Vector2(line_w.x - h.x, line_w.z - h.z).length()
 	if dl >= MIN_D or dg <= dl:
@@ -555,6 +589,7 @@ func _begin_path_swing() -> void:
 	var curve_k := 0.6 + 0.4 * clampf(stroke.sweep() / PI, 0.0, 1.0)
 	var speed_k := clampf(settings.swing_speed / 22.0, 0.7, 1.3)
 	_arc_k = len_k * curve_k * speed_k
+	_shape_arc()
 
 	# wide cuts are two handed (off hand joins, lets go for the follow through)
 	_grip = (settings.two_hand * smoothstep(deg_to_rad(55.0), deg_to_rad(95.0), stroke.sweep())
@@ -573,6 +608,8 @@ func _begin_live() -> void:
 	_set_back(stroke.pts[0])
 	_start_swing_common()
 	_arc_k = 1.0
+	_arc_c0 = 1.0
+	_arc_c3 = 0.5
 	_grip = 0.0
 	_over_time = 0.07 + 0.08 * settings.follow_through
 	_over_d = (clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35)

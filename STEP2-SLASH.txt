@@ -318,3 +318,25 @@ NEW SLIDERS (ADVANCED, each with a hint; COPY VALUES and RESET include them)
   flat swing (the stance stays).
   Also changed: the Slasher's reach_far 1.4 -> 1.6 m (the arm and a torso lean reach farther, so he
   lunges less often and walks almost never).
+
+
+STEP 2G: CLOSE CUTS WITHOUT STEPPING BACK, A CLEARER 3D ARC
+===========================================================
+  - Close lines: HINGE keeps his feet planted. Instead of stepping back he PULLS THE SWORD ARM IN:
+    the hand goes down to the chest / hip (picked on the sphere that keeps the tip on your line),
+    the elbow tucks out and back, the blade angles down to the tip, and he ARCHES BACK from the waist
+    a little. Close cuts also come in lower, so the screen-line lift does not pull the tip into him.
+  - STEP BACK is now a last resort: default 0. Only a tip closer than about 0.3 m (flat) makes the
+    body give way a bit. Far cuts keep the lunge (front foot strides, back foot planted) and only
+    walk when truly out of reach.
+  - The 3D arc is stronger (BLADE ARC 0.60 m, a deeper dip mid cut) and follows how you draw:
+    a line drawn DOWN the screen is a falling diagonal (high to low), a line drawn UP the screen is
+    a rising cut (low to high), a sideways line starts high, dips and rises.
+  New knobs (ADVANCED + Inspector on settings/slash.tres; COPY VALUES and RESET include them):
+    ARM PULL-IN      1.00   close cuts: arm pulled in instead of stepping (0 = old straight-arm)
+    WAIST LEAN BACK  18 deg close cuts: how far he arches back
+    STEP BACK        0.00 m last resort step back for close cuts (was 0.75)
+    BLADE ARC        0.60 m (was 0.45)
+  Measured (headless probe, game camera): close and near lines 0 steps, tip within about 0.1 m of the
+  line on screen (13 px; it keeps the tip out of his shins where the line passes right under him),
+  mid / zigzag within 2 px, far cut still lunges (0.72 m stride, no walking).
