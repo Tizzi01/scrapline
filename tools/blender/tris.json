@@ -1,0 +1,55 @@
+{
+ "scrap_heap": {
+  "heap_a": 564,
+  "heap_b": 758,
+  "heap_c": 640,
+  "bit_pipe": 68,
+  "bit_panel": 24,
+  "bit_rim": 160
+ },
+ "container": {
+  "container": 1238
+ },
+ "ground_decals": {
+  "a_halo": 58,
+  "a_oil": 72,
+  "b_halo": 58,
+  "b_oil": 72,
+  "stain_a": 83,
+  "stain_b": 57,
+  "tracks": 36
+ },
+ "tyre": {
+  "tyre": 256,
+  "tyre_worn": 256,
+  "tyre_stack": 1024
+ },
+ "oil_drum": {
+  "drum": 424,
+  "drum_tipped": 424
+ },
+ "crate": {
+  "crate": 580,
+  "crate_stack": 1160
+ },
+ "bale": {
+  "bale": 408,
+  "bale_b": 408
+ },
+ "car_shell": {
+  "car_a": 1056,
+  "car_b": 1156,
+  "car_flipped": 1376
+ },
+ "fence_panel": {
+  "fence_a": 532,
+  "fence_b": 684,
+  "fence_c": 664
+ },
+ "light_pole": {
+  "base": 216,
+  "shaft": 112,
+  "head": 280,
+  "glass": 12
+ }
+}

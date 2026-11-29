@@ -1,0 +1,10 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scenes/chapters/junkyard_chapter.gd" id="1_c"]
+[ext_resource type="Resource" path="res://themes/junkyard.tres" id="2_t"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/junkyard_layout.tscn" id="3_l"]
+
+[node name="Junkyard" type="Node3D"]
+script = ExtResource("1_c")
+palette = ExtResource("2_t")
+layout = ExtResource("3_l")

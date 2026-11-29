@@ -1,0 +1,74 @@
+SCRAPLINE 3D - STEP 1: THE JUNKYARD (walk around, pick a camera)
+=================================================================
+
+HOW TO OPEN IT
+  On the PC:  http://127.0.0.1:8796/phone.html   (the game in a phone-sized frame)
+              http://127.0.0.1:8796/index.html   (the game on its own, full window)
+  The server must be running. If the page doesn't load, start it again (it serves build\web):
+      python "D:\The app\scrapline3d\tools\serve.py"
+  It sends "no-cache", so a normal reload always gets the newest build.
+  The old 2D game stays on port 8795.
+  Debug extras: index.html?at=5,-3 starts you at x=5, z=-3;  index.html?outline=0 starts with OUTLINE OFF;
+  index.html?stats=1 prints draw calls and triangles to the browser console.
+
+CONTROLS
+  PC / web:  W A S D or the arrow keys to walk.
+             The mouse also works as a finger: press on the LEFT half and drag = joystick.
+  Phone:     put your thumb anywhere on the LEFT half of the screen: a joystick appears under it.
+             Drag to walk. Small moves near the centre do nothing (dead zone), full speed at 3/4 of
+             the ring, and the ring follows your thumb if you drag past it.
+  Walk into a loose barrel or a single tyre to push it. Everything else is solid.
+  No attacks yet.
+
+THE CAMERA PANEL (tap CAMERA, top right; tap CLOSE to hide it)
+  PITCH       how steep the camera looks down. 90 = straight down, 45 = low and angled.
+  DISTANCE    how far the camera is from the robot (bigger = higher up, you see more of the map,
+              everything looks smaller).
+  FOV         the lens. Small = flatter, more "map-like" and zoomed in. Big = wider, more perspective
+              (things near the screen edges lean outward).
+  SMOOTHING   how much the camera lags behind the robot. 0 = locked on. 0.12 s = soft follow.
+              Higher = floatier.
+  Presets     TOP 90      pitch 90, distance 24, FOV 36 (nearly the viral reference)
+              STEEP 70    pitch 70, distance 22, FOV 38 (the default)
+              ARCHERO 55  pitch 55, distance 19, FOV 42
+  OUTLINE ON / OFF   switches the whole map between the two looks:
+              ON  = anime-style black outline + flat "toon" shading (default)
+              OFF = plain 3D shading, no outline
+  COPY VALUES puts a line like "cam pitch=70 dist=22.0 fov=38 smooth=0.12 outline=on" on the
+              clipboard (and in the box under it). Send us that line with your favourite numbers.
+  The grey line at the top shows FPS, draw calls and triangles.
+  LINE WIDTH  how thick the black outline is (metres in the world). 0.030 is the default. Small props
+              automatically get a thinner line than big ones; HINGE's line follows it. COPY VALUES adds
+              width=0.030 shadow=2.6 sun=64.
+  SHADOW SOFT how soft the shadow edges are (2.6 default).
+  SUN HEIGHT  how high the sun is (64 deg default; lower = longer shadows).
+  Note: the panel does not save. A reload goes back to STEEP 70.
+
+WHAT'S IN THE MAP
+  A 22 x 26 m yard (about 4 phone screens at the default camera) closed by corrugated junk fences
+  (rust and faded paint, every panel a bit different, a low welded-shut gate in the south fence).
+  The middle is an open combat floor (about three quarters of the yard is open ground). The big junk
+  lines the fences: 2 rusty containers, 4 crushed car shells (one on its roof), 3 scrap heaps, rows
+  of tyre stacks, crushed-car cube stacks in two corners, crates, fixed barrels and 4 light poles.
+  In the middle only: one low crate (cover), 3 pushable barrels and 3 pushable tyres.
+  Oil puddles, stains and tyre tracks on the ground, a cracked concrete pad, junk piled outside the fence.
+  Light: a high warm sun (about 64 degrees), short soft wine-brown shadows under things, never grey.
+
+WHAT IS PLACEHOLDER
+  - (Done) The hero is HINGE, with Idle and Run animations and his sword (see ARCHITECTURE.txt).
+  - (Done in step 1 polish) The props are now real low-poly models made in Blender: crushed car
+    shells (sedan, pickup, one on its roof), tyres and a slumped tyre stack, oil drums (upright and
+    tipped), crates and a crate stack, crushed-car cubes, 3 scrap heaps, the container, 3 corrugated
+    fence panels, the light pole, oil puddles, stains and tyre-track decals. See ARCHITECTURE.txt,
+    THE MODELS. The south gate is still built in code.
+  - No attacks, enemies, sound, menus or home screen.
+  - The loading screen is the final style but has no tips or art.
+  - Colours, sun angle and outline width are a first pass. They all live in themes\junkyard.tres.
+
+FOR US (build and test)
+  ARCHITECTURE.txt says where to change what.
+  Tests:  "D:\The app\tools\godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path "D:\The app\scrapline3d" --fixed-fps 60 res://tests/tests.tscn
+  Export: same exe, --headless --path "D:\The app\scrapline3d" --export-release "Web" "D:/The app/scrapline3d/build/web/index.html"
+  Comparison shots (outline on / off): _shots\outline_on.jpg and _shots\outline_off.jpg
+  Props before / after the models: _shots\props_before_after.jpg
+  HINGE in the junkyard: _shots\hinge_junkyard.jpg

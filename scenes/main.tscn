@@ -1,0 +1,18 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Script" path="res://scripts/main.gd" id="1_m"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_p"]
+[ext_resource type="Script" path="res://scripts/camera/cam_rig.gd" id="4_c"]
+[ext_resource type="Resource" path="res://settings/camera.tres" id="5_s"]
+
+[node name="Main" type="Node3D"]
+script = ExtResource("1_m")
+
+[node name="Junkyard" parent="." instance=ExtResource("2_j")]
+
+[node name="Player" parent="." instance=ExtResource("3_p")]
+
+[node name="CamRig" type="Node3D" parent="."]
+script = ExtResource("4_c")
+settings = ExtResource("5_s")

@@ -1,0 +1,47 @@
+[gd_resource type="Resource" script_class="JunkTheme" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/core/junk_theme.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+ground_a = Color(0.74, 0.64, 0.50, 1)
+ground_b = Color(0.69, 0.58, 0.45, 1)
+dirt = Color(0.58, 0.47, 0.37, 1)
+dirt_dark = Color(0.42, 0.32, 0.25, 1)
+concrete = Color(0.60, 0.55, 0.48, 1)
+outside = Color(0.26, 0.19, 0.15, 1)
+rust_light = Color(0.74, 0.42, 0.22, 1)
+rust = Color(0.60, 0.29, 0.15, 1)
+rust_dark = Color(0.38, 0.18, 0.11, 1)
+oil = Color(0.15, 0.12, 0.10, 1)
+rubber = Color(0.13, 0.115, 0.11, 1)
+wood = Color(0.66, 0.49, 0.30, 1)
+wood_dark = Color(0.46, 0.32, 0.19, 1)
+steel = Color(0.46, 0.42, 0.38, 1)
+steel_dark = Color(0.24, 0.21, 0.20, 1)
+glass_dark = Color(0.13, 0.11, 0.11, 1)
+paints = PackedColorArray(0.70, 0.55, 0.27, 1, 0.56, 0.27, 0.21, 1, 0.62, 0.56, 0.45, 1, 0.47, 0.46, 0.32, 1, 0.64, 0.45, 0.30, 1)
+lamp = Color(1.0, 0.86, 0.58, 1)
+accent = Color(0.12, 0.86, 0.80, 1)
+robot_body = Color(0.90, 0.86, 0.78, 1)
+robot_dark = Color(0.22, 0.20, 0.20, 1)
+sun_elevation = 64.0
+sun_azimuth = -35.0
+sun_color = Color(1.0, 0.88, 0.74, 1)
+sun_energy = 2.0
+sun_energy_toon = 0.98
+shadow_blur = 2.6
+shadow_opacity = 0.7
+shadow_distance = 40.0
+ambient_color = Color(0.54, 0.42, 0.45, 1)
+ambient_energy = 0.86
+background = Color(0.07, 0.055, 0.05, 1)
+fog_enabled = false
+fog_color = Color(0.62, 0.45, 0.33, 1)
+fog_density = 0.006
+outline_enabled = true
+outline_color = Color(0.06, 0.045, 0.045, 1)
+outline_width = 0.03
+face_jitter = 0.05
+ao_strength = 0.38
+vignette = 0.5

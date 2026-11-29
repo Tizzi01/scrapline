@@ -1,0 +1,137 @@
+SCRAPLINE 3D - WHERE TO CHANGE WHAT
+====================================
+Godot 4.7.2, Compatibility renderer, portrait 1080x1920. Rule: change one detail without touching
+anything else. Everything below is a scene, a Resource (.tres) or an exported value in the Inspector.
+
+LOOK OF THE WHOLE CHAPTER (one file)
+  themes/junkyard.tres  (script: scripts/core/junk_theme.gd)
+    Ground colours, rust / oil / rubber / wood / steel, faded paints, the accent colour,
+    sun elevation + direction + colour + strength, shadow softness, shadow (ambient) colour,
+    fog on/off + colour + density, outline on/off + colour + width (outline_width), per-face colour jitter,
+    ground darkening (fake AO), vignette strength.
+    Values left at their default are not written in the .tres; the Inspector still shows them all.
+    Props read the theme when the level loads, so a change re-skins everything on the next run.
+    A second chapter = duplicate the .tres, change colours, point the new chapter at it.
+
+MAP LAYOUT (only placements)
+  scenes/chapters/junkyard_layout.tscn
+    Nothing but prop instances with a position, a turn and a few exported values. Move, copy,
+    delete or swap them freely in the editor. Names matter only for tests: Crate_A, BarrelPush4,
+    FenceNorth, FenceWest, Car1, ContainerRed.
+    COMBAT LAYOUT RULES (checked by the tests): the big junk (cars, containers, heaps, cube stacks,
+    tyre stacks, poles) stands in a row along the fences, either touching the fence and its
+    neighbours (gaps under 0.7 m, the player can't get in) or with 3 m or more between them. The
+    middle stays open: only Crate_A (low cover) and a few pushable barrels and tyres. The tests
+    check: about 74% of the yard is open ground (99% of the middle), every open spot is reachable,
+    and there are no notches narrower than 3 m to get wedged in. Ground decals and oil have no
+    collision, so put them anywhere.
+  scenes/chapters/junkyard.tscn  (scenes/chapters/junkyard_chapter.gd)
+    The non-prop parts: arena size, spawn point, ground (dirt patches, tyre tracks, stains under
+    props, cracked concrete pad), the sun and environment from the theme, and the invisible safety
+    walls on the arena edge. Exported: arena_size, spawn, ground_cell, pad_rect, tracks, palette, layout.
+
+PROPS (each its own scene, built from exported values and the MODELLED meshes)
+  props/<name>.tscn + props/scripts/<name>.gd, all extend JunkProp (props/scripts/junk_prop.gd)
+  Shared exports on every prop: palette (empty = theme), variation (0 = from position), rust,
+  tint, pushable, ground_stain, outline_scale (multiplies the theme outline width for this prop).
+    crate.tscn          size, stack (1-3; 2 = the modelled crate stack)
+    barrel.tscn         tipped, paint;  pushable works when upright (RigidBody3D, stays upright)
+    tire_stack.tscn     count (4+ uses the modelled slumped stack), radius;  pushable for a single tyre
+    car_shell.tscn      paint, flipped, crush, model (0 auto, 1 sedan, 2 pickup)
+    container.tscn      length, width, height, paint (the 6 m model is stretched)
+    scrap_pile.tscn     radius, height_scale, pieces (loose bits at the foot), model (0 auto, 1-3)
+    light_pole.tscn     height, lamp_on (arm points along local +X)
+    bale_stack.tscn     count, size  (crushed-car cubes, 2 models)
+    fence_run.tscn      length, height_min/max, panel_min/max, gate_at, gate_width
+                        (3 modelled panels; yard side is local +Z; its wall's inner face is at local z = 0)
+    oil_puddle.tscn     radius, stretch  (2 modelled puddles, no collision)
+    ground_decal.tscn   kind (stain_a, stain_b, tracks), size, strength  (no collision, matte)
+    backdrop_junk.tscn  length, depth, bales, tires, darken  (outside the fence, MultiMesh, no collision)
+  Every prop builds ONE mesh (one draw call) with the shared vertex-colour material, plus its
+  collision shapes (boxes and cylinders). Solid props: StaticBody3D. Pushable: RigidBody3D.
+
+THE MODELS (art/props/*.glb, made in Blender with Python)
+  Source: tools/blender/build_props.py (bmesh, background mode, never a window). Rebuild:
+    "D:\The app\tools\blender\blender-5.3.0-windows-x64\blender.exe" -b --factory-startup
+        --python tools/blender/build_props.py -- "D:/The app/scrapline3d/art/props" [file ...]
+  (only start Blender with at least 2.5 GB RAM free, one Blender at a time). tools/blender/tris.json
+  lists the triangle counts. One GLB per family, one node per variant or part:
+    car_shell (car_a, car_b, car_flipped)   tyre (tyre, tyre_worn, tyre_stack)
+    oil_drum (drum, drum_tipped)            crate (crate, crate_stack)      bale (bale, bale_b)
+    scrap_heap (heap_a/b/c, bit_pipe, bit_panel, bit_rim)                   container (container)
+    fence_panel (fence_a/b/c)               light_pole (base, shaft, head, glass)
+    ground_decals (a_oil, a_halo, b_oil, b_halo, stain_a, stain_b, tracks)
+  The GLBs hold NO colours. Each corner carries a palette SLOT and a rust mask (UV) and a painted
+  shade and an edge light (UV2). scripts/core/prop_art.gd turns them into vertex colours from the
+  theme: MAIN = the prop's own colour (paint / wood / rust, times tint), PAINT2 = a second paint,
+  the rest are theme colours (rust, steel, rubber, glass, wood, oil, concrete, dirt). So the theme,
+  rust and tint still re-skin everything, and all props still share ONE material.
+  New model: add a build_* function and a FILES entry in build_props.py, rebuild, then call
+  art(kit, "<file>", "<part>", transform, art_palette(...)) from the prop's _build().
+
+PLAYER
+  scenes/player.tscn
+    Player (CharacterBody3D, scripts/player/player.gd)   MOVEMENT ONLY
+      Shape (cylinder, radius 0.38, 5 cm off the floor, floating mode, height locked: can never
+      step onto anything)
+      ModelPivot (scripts/player/player_visual.gd)       VISUALS ONLY: turns to face the movement,
+                                                          walk bob and lean (exported values)
+    Exported on Player: tuning (settings/move.tres), model_scene, stick_path.
+  THE HERO, HINGE: Player > model_scene = scenes/models/hinge.tscn (scripts/player/hinge_model.gd),
+  which instances art/hero/hinge.glb (24 bones, clips Idle and Run, faces -Z, 1.73 m; the sword is
+  skinned to WeaponSocket.R so it stays in the hand). Exported on the Hinge node: outline_mult,
+  blend_smooth, run_speed_min/max.
+    - set_move_amount(ratio) (called by ModelPivot every frame) blends Idle -> Run by speed through
+      an AnimationTree built in code (Blend2 + TimeScale on Run).
+    - The GLB colours are merged into one toon vertex-colour surface (same toon look as the props,
+      few draw calls); the glowing parts keep their emissive materials.
+    - Outline: art/hero/hinge_outline.gdshader as next_pass (screen-space pixels). Its width is the
+      theme outline_width x outline_mult (0.4), turned into pixels for the current camera, so the
+      LINE WIDTH slider moves it with the props (about 1.5 px on a 1920 px tall screen).
+      art/hero/hinge_toon.gdshader is kept for reference but not used (the map's toon shading is).
+  Collision: cylinder radius 0.38, from 5 cm to 1.73 m. Another model: point model_scene at any scene
+  whose front faces -Z; optional set_move_amount(ratio). Old placeholder: scenes/models/robot_placeholder.tscn.
+  settings/move.tres (scripts/player/move_tuning.gd): speed, accel_time, stop_time, turn_grip,
+  turn_rate, push_strength.
+
+CAMERA
+  settings/camera.tres (scripts/camera/cam_settings.gd): pitch, distance, fov, smoothing,
+  aim_height, and the presets dictionary (name -> Vector4(pitch, distance, fov, smoothing)).
+  scripts/camera/cam_rig.gd follows the player. The debug panel edits a runtime copy.
+
+LIGHT, OUTLINE, MATERIALS
+  scripts/core/looks.gd: the few shared materials (props, ground, oil, accent, lamp) and the outline
+  pass. OUTLINE ON = toon diffuse + an inverted-hull black outline (second pass, cull front, pushed
+  out along smoothed normals stored in the mesh TANGENT). OUTLINE OFF = soft Burley shading.
+  scripts/core/mesh_kit.gd: builds the low-poly meshes (flat normals, per-face colour jitter,
+  vertex-colour AO near the ground, rust from the ground up).
+  OUTLINE WIDTH: one value, themes/junkyard.tres outline_width (metres, 0.03 = thin and crisp).
+  Each mesh scales it by its size (about 0.6x for a 1 m crate, up to 1.25x for big props) and by
+  the prop's outline_scale; the multiplier is stored in the vertex colour alpha. The CAMERA panel's
+  LINE WIDTH slider changes it live and COPY VALUES includes it (width=0.030).
+  Lighting = one DirectionalLight3D with soft shadows (orthogonal, 4096 PC / 2048 mobile) and a
+  coloured ambient. No real-time GI. The sun is high (theme sun_elevation 64, sun_azimuth -35):
+  short, soft shadows under things. Theme: shadow_blur (softness), shadow_opacity (darkness),
+  ambient_color / ambient_energy (fill on the shadow sides), shadow_distance (40 m, FIXED: it never
+  follows the camera and has no fade, so shadows look the same wherever the player walks).
+  The CAMERA panel has SHADOW SOFT and SUN HEIGHT sliders (runtime only; copy the numbers into the
+  theme to keep them).
+
+UI
+  scripts/ui/float_stick.gd    floating joystick, left half (radius, dead zone, full_at exported)
+  scripts/ui/debug_panel.gd    CAMERA panel (sliders, presets, outline, FPS, copy values)
+  scripts/ui/loading_screen.gd SCRAPLINE + thin bar
+  scripts/ui/ui_style.gd       fonts (Oswald, OFL), button / text styles, safe-area top inset
+  scripts/main.gd              boot flow; vignette overlay. Web debug: ?at=x,z, ?outline=0, ?stats=1
+
+TESTS
+  tests/tests.tscn (headless):
+  "D:\The app\tools\godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 60 res://tests/tests.tscn
+
+EXPORT
+  Web:     ... --headless --path . --export-release "Web" "D:/The app/scrapline3d/build/web/index.html"
+           Serve: python tools/serve.py  (127.0.0.1:8796, no-cache headers so reloads get the new build)
+           then copy D:\The app\scrapline\tools\phone.html into build\web if it is missing.
+  Android: ... --headless --path . --export-debug "Android" "D:/The app/scrapline3d/build/scrapline3d-debug.apk"
+           (package app.scrapline.game3d so it installs next to the old 2D game). Same JDK / SDK /
+           keystore setup as D:\The app\scrapline\BUILD.txt.
