@@ -26,7 +26,14 @@ with sync_playwright() as p:
         if any("JUNKYARD READY" in l for l in logs):
             break
         time.sleep(0.5)
-    time.sleep(3.0 if "demo=" not in query else 5.0)
+    if "demo=" in query:
+        # wait for the demo's own freeze line (a slow software renderer needs a while), then a moment
+        t1 = time.time()
+        while time.time() - t1 < 90 and not any(l.startswith("DEMO") for l in logs):
+            time.sleep(0.5)
+        time.sleep(2.0)
+    else:
+        time.sleep(3.0)
     pg.screenshot(path=out)
     for l in logs:
         if any(k in l for k in ("JUNKYARD", "STATS", "ERROR", "rror", "WARN", "arn", "GL", "DEMO")):

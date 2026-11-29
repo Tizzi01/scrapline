@@ -249,3 +249,72 @@ THE CLANG READS BETTER
   Made clearer: a bigger, longer warm flash at the contact, more and bigger sparks, a longer clang
   freeze (90 ms), a farther blade rebound (0.8 m), a bigger stagger back (0.32 m) and a stronger
   camera kick (0.28). Stun stays 0.3 s.
+
+
+STEP 2F: THE SWING, PART 2 (lunge stance, 3D blade arc, anime-style blade work)
+===============================================================================
+
+HOMEWORK (text sources only; short notes)
+  Procedural lunge / reach:
+  - Foot IK in games: plant a foot while it carries weight and let IK correct only planted feet;
+    lower the pelvis by what the legs need so a planted foot is never dragged (the hip drop comes
+    from the leg geometry, then smoothed) [Vulkan glTF procedural IK tutorial, foot placement;
+    GDC 2016 "Fitting the World: A Biomechanical Approach to Foot IK"].
+  - A lunge is one foot stepping in while the other stays planted; experts keep the waist level
+    and drive forward from the back leg; the hips must end up forward enough for the cut to pass
+    through the target line (kesa cut) [kendo-guide.com fumikomi notes; J-STAGE Research Journal of
+    Budo 47(2); Iaido Journal, Oct 2009]. Fencing data: forward speed comes from the rear knee early
+    and the extension at the end of the lunge [Biomechanics, Aug 2023, via DOAJ].
+  Sword swing timing (game animation guides):
+  - A short coil before light attacks (0.1-0.2 s); a long one feels laggy. Big attacks raise the
+    weapon high or pull it far back first [mocaponline sword melee animation guide; GDQuest
+    "Juicing up your game attacks"].
+  - The fastest part of the swing is about 60-70 % through the arc, not at the end; horizontal
+    swings carry 30-60 degrees past the target before slowing; downward cuts carry low then lever
+    back up. Two-handed weapons keep both hands on the grip; one-handed swings get a wrist snap.
+  - Trails (smears) only while the blade is fast: start with the swing, stop when it slows; faster
+    swings get longer trails [same guides; realtimevfx.com / Unity forum notes on trail meshes].
+  How cheap mobile slashers fake it: a weapon trail mesh built each frame from two points on the
+  blade (we already do this: the cobalt trail is the real posed blade), hit-stop and shake for
+  weight, short wind-ups so controls stay snappy, and procedural IK on top of a few base clips.
+
+WHAT CHANGED (all procedural, on top of Idle / Run)
+  - STANCE, NOT WALKING (mode A swings): when the line needs his body to move, ONE foot stays planted
+    (the one behind the move) and the other takes ONE long, quick LUNGE stride. The hips sit between
+    the feet and drop as far as the legs need for that stride, worked out from his real leg (HINGE's
+    legs are short: 0.27 + 0.27 m, hip joint about 0.53 m up), so a full lunge is about 0.75 m from
+    foot to foot (about 1.4 x his leg) with the hips down about 0.3 m. LUNGE STRIDE (1.0 m) caps it,
+    LUNGE DEPTH (0.32 m) is how low the hips may go. A pelvis check lowers the hips a little more
+    whenever a planted foot would be out of its leg's reach, so planted feet never slide (measured:
+    0 cm on the near, mid, far and zigzag test lines). He only walks (the planted foot steps too)
+    when the body would have to go more than 0.2 m past the longest lunge, e.g. right at the ring's
+    edge. Backing away from a line too close for the 1.1 m blade is a quick retreat step. After the
+    swing the front foot steps back under him before the animation takes over.
+  - The torso leans further into far cuts and bends down for low ones.
+  - 3D BLADE ARC: the blade starts HIGH (out of the wind-up), dips through the middle of the line
+    and rises at the end, scaled by BLADE ARC (0.45 m) and by the stroke's length, curvature and
+    speed (a short flick barely changes height). The cobalt trail is the real blade, so it shows the
+    arc.
+  - THE TIP STAYS ON YOUR LINE ON SCREEN: a raised tip is moved along the camera ray through the
+    point you drew (TIP ON YOUR LINE, 1.0), so however high or low the blade is, it sits exactly on
+    the line as you see it (tests: within 4 cm on screen for near, mid, far and zigzag lines; the
+    planner also judges reach from that raised tip). Robots are cut, and junk clangs, along exactly
+    the line you drew on the ground. Limit: right at the ring's edge (2.6 m) the tip can trail the
+    line by up to about 0.3 m while he takes a walking step.
+  - ANTICIPATION: before the cut the blade coils UP and BACK against the cut (WIND-UP, x1.00; adds
+    about 0.05 s), then drives into the line. The body twists back with it.
+  - PEAK SPEED past the middle (about 60 %), not at the start: the swing accelerates into the cut.
+  - BLADE SNAP (0.35): early in the cut the blade trails the hand, late in the cut it whips ahead.
+  - FOLLOW-THROUGH (x1.00): the blade carries on past the end of the line, rising a little, and the
+    WRIST ROLL (70 degrees) turns the blade over at the end.
+  - TWO-HAND GRIP (1.0): on wide cuts (sweeping more than about 55-95 degrees around him) the free
+    hand joins the handle and the chest squares up; it lets go for the follow-through.
+  - ONE FINGER dash: the dash blade gets the same rise / dip, blade snap and end roll.
+
+NEW SLIDERS (ADVANCED, each with a hint; COPY VALUES and RESET include them)
+  LUNGE STRIDE 1.00 m, LUNGE DEPTH 0.32 m, BLADE ARC 0.45 m, WIND-UP x1.00, FOLLOW-THROUGH x1.00,
+  BLADE SNAP 0.35, WRIST ROLL 70 deg, TWO-HAND GRIP 1.00, TIP ON YOUR LINE 1.00.
+  Set BLADE ARC 0, WIND-UP 0, BLADE SNAP 0, WRIST ROLL 0 and TWO-HAND GRIP 0 to get close to the old
+  flat swing (the stance stays).
+  Also changed: the Slasher's reach_far 1.4 -> 1.6 m (the arm and a torso lean reach farther, so he
+  lunges less often and walks almost never).

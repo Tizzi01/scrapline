@@ -150,7 +150,14 @@ THE SLASH (step 2, see STEP2-SLASH.txt; the swing rework is "STEP 2C" there)
     sword arm that puts the KAGE TIP on the target (the wrist turns the blade out from the shoulder,
     tilted along the line by blade_lean, the glowing edge facing the cut), two-bone leg IK with planted
     feet that step instead of sliding, and HoodTip / Flap / SashTail follow-through. At the end the new
-    facing is handed to Player.facing (no snap back). hinge_model.gd: drive_swing() forwards to it and
+    facing is handed to Player.facing (no snap back).
+    STEP 2F (mode A swings): a STANCE solver (_stance_plan) keeps one foot planted and lunges with the
+    other (settings max_stride, lunge_depth; hip drop from the real leg length, plus _pelvis_drop so a
+    planted foot is never out of reach); it also carries the recovery step. The Slasher shapes the
+    stroke in 3D (_arc_h: high start, dip, rise; blade_arc), lifts the tip along the camera ray so it
+    stays on the drawn line on screen (view_lift, screen_lock), winds up first (windup), follows
+    through (follow_through), and feeds SwingPose lean_extra (blade_snap), roll (wrist_roll) and
+    grip_target (two_hand: _off_hand IK puts the left hand on the handle on wide cuts). hinge_model.gd: drive_swing() forwards to it and
     measures the sword axis, blade_len and the edge side from the KAGE mesh at load.
   scripts/combat/slash_input.gd: the drawing finger (any touch the stick does not take; the mouse on PC).
   scripts/combat/swing_ring.gd + art/shaders/swing_ring.gdshader: the dotted ring (ring_alpha about
