@@ -8,6 +8,7 @@ enum State { IDLE, CHASE, WINDUP, SWING, RECOVER }
 var settings: AttackSettings
 var player: Player
 var health: HingeHealth
+var director: AttackDirector
 
 var robot: CyborgDummy
 var state := State.IDLE
@@ -15,11 +16,13 @@ var timer := 0.0
 var cooldown := 0.0
 var hit_done := false
 var tell_light: OmniLight3D
+var circle_sign := 1.0
 
 
 func _ready() -> void:
 	robot = get_parent() as CyborgDummy
 	robot.walking = false
+	circle_sign = 1.0 if randf() < 0.5 else -1.0   # Which way it circles while waiting.
 
 	# Red glow on the head, this is the "watch out" tell.
 	tell_light = OmniLight3D.new()
@@ -76,7 +79,9 @@ func _chase(delta: float, to: Vector3, dist: float) -> void:
 
 	_face(delta, to, 8.0)
 
-	if dist <= settings.attack_range and cooldown <= 0.0:
+	var close := dist <= settings.attack_range
+	var my_turn := close and cooldown <= 0.0 and (director == null or director.try_attack(self))
+	if my_turn:
 		robot.velocity = Vector3.ZERO
 		_go(State.WINDUP)
 		return
@@ -89,10 +94,14 @@ func _chase(delta: float, to: Vector3, dist: float) -> void:
 		var away := robot.global_position - (o as Node3D).global_position
 		away.y = 0.0
 		var d := away.length()
-		if d > 0.01 and d < 1.1:
-			push += away / d * (1.1 - d)
+		if d > 0.01 and d < 1.5:
+			push += away / d * (1.5 - d)
 
-	robot.velocity = to.normalized() * settings.chase_speed + push * 2.0
+	# Walk in, or if its not my turn yet, circle around him.
+	var dir := to.normalized()
+	if close:
+		dir = Vector3(-dir.z, 0.0, dir.x) * circle_sign * 0.5
+	robot.velocity = dir * settings.chase_speed + push * 3.0
 	robot.move_and_slide()
 	robot.position.y = 0.0
 

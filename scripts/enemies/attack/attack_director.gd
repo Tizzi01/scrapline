@@ -14,6 +14,7 @@ const HEART_OFF := Color(0.18, 0.15, 0.13, 0.8)
 var player: Player
 var health: HingeHealth
 var bar: HBoxContainer
+var _attackers: Array = []
 
 
 func _ready() -> void:
@@ -50,6 +51,7 @@ func _arm_robot(r: Node) -> void:
 	a.settings = settings
 	a.player = player
 	a.health = health
+	a.director = self
 	r.add_child(a)
 
 
@@ -73,6 +75,17 @@ func _build_bar() -> void:
 		c.custom_minimum_size = Vector2(22, 22)
 		c.color = HEART_ON
 		bar.add_child(c)
+
+
+# Robots ask for a turn before winding up, keeps it fair when there is a crowd.
+func try_attack(r: RobotAttack) -> bool:
+	_attackers = _attackers.filter(func(x): return is_instance_valid(x) and x.robot != null and x.robot.alive and x.state in [RobotAttack.State.WINDUP, RobotAttack.State.SWING])
+	if r in _attackers:
+		return true
+	if _attackers.size() >= settings.max_attackers:
+		return false
+	_attackers.append(r)
+	return true
 
 
 func _on_hp(hp: int, _max_hp: int) -> void:
