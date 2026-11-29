@@ -1,0 +1,12 @@
+[gd_resource type="Resource" script_class="MoveTuning" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/player/move_tuning.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+speed = 5.0
+accel_time = 0.1
+stop_time = 0.12
+turn_grip = 1.6
+turn_rate = 16.0
+push_strength = 12.0

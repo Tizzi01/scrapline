@@ -1,0 +1,240 @@
+class_name DebugPanel
+extends Control
+## The CAMERA debug panel: a toggle button (top right) opens live sliders for pitch, distance, FOV.
+## And follow smoothing, the outline width (LINE WIDTH), shadow softness, sun height, three presets, the OUTLINE ON / OFF switch, an FPS / draw-call readout,.
+## And a "Copy values" box the owner can send us.
+
+var rig: CamRig
+var toggle: Button
+var panel: PanelContainer
+var copy_box: TextEdit
+var copy_note: Label
+var fps_label: Label
+var outline_btn: Button
+var sliders := {}        ## Key to FSlider.
+var values := {}         ## Key to Label.
+var preset_buttons := {} ## Name to Button.
+var last_copy := ""
+var _fps_t := 0.0
+var on_look_changed: Callable  ## Main.gd: re-applies the sun for the chosen look.
+var sun: DirectionalLight3D     ## The chapter sun (SHADOW SOFT slider); set before setup().
+
+const ROWS := [
+	["pitch", "PITCH", 45.0, 90.0, 1.0, "%d deg"],
+	["distance", "DISTANCE", 8.0, 45.0, 0.5, "%.1f m"],
+	["fov", "FOV", 15.0, 75.0, 1.0, "%d deg"],
+	["smoothing", "SMOOTHING", 0.0, 0.6, 0.01, "%.2f s"],
+	["outline_width", "LINE WIDTH", 0.0, 0.08, 0.001, "%.3f m"],  ## Theme outline_width, live.
+	["shadow_soft", "SHADOW SOFT", 0.0, 6.0, 0.1, "%.1f"],         ## Theme shadow_blur, live.
+	["sun_height", "SUN HEIGHT", 15.0, 89.0, 1.0, "%d deg"],      ## Theme sun_elevation, live.
+]
+
+
+func setup(r: CamRig) -> void:
+	rig = r
+	theme = UIStyle.gui_theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top := UIStyle.top_inset(get_viewport_rect().size)
+	toggle = Button.new()
+	toggle.name = "CamToggle"
+	toggle.text = "CAMERA"
+	toggle.focus_mode = Control.FOCUS_NONE
+	toggle.custom_minimum_size = Vector2(230, 112)
+	toggle.anchor_left = 1.0
+	toggle.anchor_right = 1.0
+	toggle.offset_left = -24 - 230
+	toggle.offset_right = -24
+	toggle.offset_top = top
+	toggle.offset_bottom = top + 112
+	toggle.pressed.connect(func() -> void: set_open(not panel.visible))
+	add_child(toggle)
+	panel = PanelContainer.new()
+	panel.name = "CamPanel"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.045, 0.045, 0.86)
+	sb.set_corner_radius_all(26)
+	sb.content_margin_left = 28
+	sb.content_margin_right = 28
+	sb.content_margin_top = 18
+	sb.content_margin_bottom = 22
+	panel.add_theme_stylebox_override("panel", sb)
+	panel.anchor_right = 1.0
+	panel.offset_left = 24
+	panel.offset_right = -24
+	panel.offset_top = top + 112 + 14
+	panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	add_child(panel)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 6)
+	panel.add_child(v)
+	fps_label = Label.new()
+	fps_label.add_theme_font_size_override("font_size", 28)
+	fps_label.add_theme_color_override("font_color", UIStyle.MUTED)
+	v.add_child(fps_label)
+	for row in ROWS:
+		var h := HBoxContainer.new()
+		h.add_theme_constant_override("separation", 10)
+		var l := Label.new()
+		l.text = row[1]
+		l.custom_minimum_size = Vector2(210, 0)
+		l.add_theme_font_override("font", UIStyle.bold(1))
+		l.add_theme_font_size_override("font_size", 30)
+		h.add_child(l)
+		var s := FSlider.new()
+		s.name = "Slider_" + String(row[0])
+		s.min_v = row[2]
+		s.max_v = row[3]
+		s.step = row[4]
+		var key: String = row[0]
+		s.changed.connect(func(val: float) -> void: _on_slider(key, val))
+		h.add_child(s)
+		var vl := Label.new()
+		vl.custom_minimum_size = Vector2(150, 0)
+		vl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		vl.add_theme_font_size_override("font_size", 30)
+		h.add_child(vl)
+		v.add_child(h)
+		sliders[key] = s
+		values[key] = vl
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 12)
+	for pname in ["TOP 90", "STEEP 70", "ARCHERO 55"]:
+		var b := Button.new()
+		b.text = pname
+		b.focus_mode = Control.FOCUS_NONE
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 112)
+		var pn: String = pname
+		b.pressed.connect(func() -> void: apply_preset(pn))
+		ph.add_child(b)
+		preset_buttons[pname] = b
+	v.add_child(ph)
+	var oh := HBoxContainer.new()
+	oh.add_theme_constant_override("separation", 12)
+	outline_btn = Button.new()
+	outline_btn.focus_mode = Control.FOCUS_NONE
+	outline_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	outline_btn.custom_minimum_size = Vector2(0, 112)
+	outline_btn.pressed.connect(func() -> void: set_outline(not Looks.outline_on))
+	oh.add_child(outline_btn)
+	var cb := Button.new()
+	cb.text = "COPY VALUES"
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cb.custom_minimum_size = Vector2(0, 112)
+	cb.pressed.connect(_on_copy)
+	oh.add_child(cb)
+	v.add_child(oh)
+	copy_box = TextEdit.new()
+	copy_box.name = "CopyBox"
+	copy_box.editable = false
+	copy_box.context_menu_enabled = true
+	copy_box.custom_minimum_size = Vector2(0, 124)  # Two lines (the line got longer).
+	copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	v.add_child(copy_box)
+	copy_note = Label.new()
+	copy_note.add_theme_font_size_override("font_size", 26)
+	copy_note.add_theme_color_override("font_color", UIStyle.MUTED)
+	copy_note.autowrap_mode = TextServer.AUTOWRAP_WORD
+	copy_note.text = "Tap COPY VALUES, then paste the line to us."
+	v.add_child(copy_note)
+	panel.visible = false
+	sync()
+
+
+func blockers() -> Array[Control]:
+	var a: Array[Control] = [toggle, panel]
+	return a
+
+
+func set_open(on: bool) -> void:
+	panel.visible = on
+	toggle.text = "CLOSE" if on else "CAMERA"
+	sync()
+
+
+func _on_slider(key: String, val: float) -> void:
+	if key == "outline_width":
+		Looks.set_outline_width(val)
+	elif key == "sun_height":
+		JunkTheme.get_default().sun_elevation = val  # Runtime only (not saved).
+		if on_look_changed.is_valid():
+			on_look_changed.call()
+	elif key == "shadow_soft":
+		JunkTheme.get_default().shadow_blur = val   # Runtime only (not saved), survives OUTLINE ON/OFF.
+		if sun != null:
+			sun.shadow_blur = val
+	else:
+		rig.settings.set(key, val)
+		rig.apply()
+	sync()
+
+
+func _value(key: String) -> float:
+	if key == "outline_width":
+		return Looks.outline_width()
+	if key == "sun_height":
+		return JunkTheme.get_default().sun_elevation
+	if key == "shadow_soft":
+		return sun.shadow_blur if sun != null else JunkTheme.get_default().shadow_blur
+	return float(rig.settings.get(key))
+
+
+func apply_preset(pname: String) -> void:
+	rig.apply_preset(pname)
+	sync()
+
+
+func set_outline(on: bool) -> void:
+	Looks.set_outline(on)
+	if on_look_changed.is_valid():
+		on_look_changed.call()
+	sync()
+
+
+func sync() -> void:
+	for row in ROWS:
+		var key: String = row[0]
+		var val := _value(key)
+		(sliders[key] as FSlider).set_value_silent(val)
+		var fmt: String = row[5]
+		(values[key] as Label).text = fmt % (roundi(val) if fmt.contains("%d") else val)
+	outline_btn.text = "OUTLINE ON" if Looks.outline_on else "OUTLINE OFF"
+	last_copy = copy_values_text()
+	copy_box.text = last_copy
+
+
+func copy_values_text() -> String:
+	return rig.copy_text() + (" outline=on" if Looks.outline_on else " outline=off") + " width=%.3f shadow=%.1f sun=%d" % [Looks.outline_width(), _value("shadow_soft"), roundi(_value("sun_height"))]
+
+
+func _on_copy() -> void:
+	last_copy = copy_values_text()
+	copy_box.text = last_copy
+	var ok := _to_clipboard(last_copy)
+	copy_note.text = "Copied. Paste it to us (it is also in the box above)." if ok else "Select the text in the box above and copy it (Ctrl+C)."
+	copy_box.select_all()
+
+
+static func _to_clipboard(text: String) -> bool:
+	if OS.has_feature("web"):
+		var ok = JavaScriptBridge.eval("!!(window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText)", true)
+		if ok == true:
+			JavaScriptBridge.eval("navigator.clipboard.writeText(%s).catch(function(){})" % JSON.stringify(text), true)
+			return true
+		return false
+	if DisplayServer.get_name() == "headless":
+		return false
+	DisplayServer.clipboard_set(text)
+	return true
+
+
+func _process(delta: float) -> void:
+	_fps_t -= delta
+	if _fps_t > 0.0 or panel == null or not panel.visible:
+		return
+	_fps_t = 0.5
+	var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+	var prims := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
+	fps_label.text = "FPS %d   draw calls %d   triangles %dk" % [Engine.get_frames_per_second(), dc, prims / 1000]

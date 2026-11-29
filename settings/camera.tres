@@ -1,0 +1,16 @@
+[gd_resource type="Resource" script_class="CamSettings" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/camera/cam_settings.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+pitch = 70.0
+distance = 22.0
+fov = 38.0
+smoothing = 0.12
+aim_height = 0.8
+presets = {
+"ARCHERO 55": Vector4(55, 19, 42, 0.12),
+"STEEP 70": Vector4(70, 22, 38, 0.12),
+"TOP 90": Vector4(90, 24, 36, 0.12)
+}

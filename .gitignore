@@ -1,0 +1,5 @@
+.godot/
+*.import
+build/
+_shots/*.png
+*.tmp
