@@ -1,9 +1,9 @@
-[gd_scene format=3]
+[gd_scene format=3 uid="uid://brucsft7y6pbh"]
 
-[ext_resource type="Script" path="res://scripts/combat/slash_input.gd" id="1_si"]
-[ext_resource type="Script" path="res://scripts/ui/float_stick.gd" id="2_st"]
+[ext_resource type="Script" uid="uid://bteo8o7j846in" path="res://scripts/combat/slash_input.gd" id="1_si"]
+[ext_resource type="Script" uid="uid://1rhygcn8m6x3" path="res://scripts/ui/float_stick.gd" id="2_st"]
 [ext_resource type="Resource" path="res://settings/stick.tres" id="3_ss"]
-[ext_resource type="Script" path="res://scripts/ui/debug_panel.gd" id="4_dp"]
+[ext_resource type="Script" uid="uid://d3ofx2nl10cev" path="res://scripts/ui/debug_panel.gd" id="4_dp"]
 
 [sub_resource type="Gradient" id="Grad_vignette"]
 offsets = PackedFloat32Array(0, 0.42, 0.72, 1)
@@ -28,11 +28,11 @@ height = 128
 fill_from = Vector2(0.5, 0)
 fill_to = Vector2(0.5, 1)
 
-[node name="HUD" type="Node"]
+[node name="HUD" type="Node" unique_id=2115578428]
 
-[node name="Fx" type="CanvasLayer" parent="."]
+[node name="Fx" type="CanvasLayer" parent="." unique_id=339653098]
 
-[node name="Vignette" type="TextureRect" parent="Fx"]
+[node name="Vignette" type="TextureRect" parent="Fx" unique_id=904734550]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -42,7 +42,7 @@ mouse_filter = 2
 texture = SubResource("Tex_vignette")
 expand_mode = 1
 
-[node name="Bottom" type="TextureRect" parent="Fx"]
+[node name="Bottom" type="TextureRect" parent="Fx" unique_id=1104336066]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -52,10 +52,10 @@ mouse_filter = 2
 texture = SubResource("Tex_bottom")
 expand_mode = 1
 
-[node name="Controls" type="CanvasLayer" parent="."]
+[node name="Controls" type="CanvasLayer" parent="." unique_id=2112140118]
 layer = 5
 
-[node name="SlashInput" type="Control" parent="Controls"]
+[node name="SlashInput" type="Control" parent="Controls" unique_id=450528552]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -65,7 +65,7 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("1_si")
 
-[node name="Stick" type="Control" parent="Controls"]
+[node name="Stick" type="Control" parent="Controls" unique_id=1206175120]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -76,7 +76,7 @@ mouse_filter = 2
 script = ExtResource("2_st")
 settings = ExtResource("3_ss")
 
-[node name="DebugPanel" type="Control" parent="Controls"]
+[node name="DebugPanel" type="Control" parent="Controls" unique_id=322208396]
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -86,10 +86,10 @@ grow_vertical = 2
 mouse_filter = 2
 script = ExtResource("4_dp")
 
-[node name="Combat" type="CanvasLayer" parent="."]
+[node name="Combat" type="CanvasLayer" parent="." unique_id=1483975963]
 layer = 4
 
-[node name="Hearts" type="HBoxContainer" parent="Combat"]
+[node name="Hearts" type="HBoxContainer" parent="Combat" unique_id=1510295149]
 offset_left = 16.0
 offset_top = 56.0
 offset_right = 176.0
@@ -97,37 +97,37 @@ offset_bottom = 80.0
 mouse_filter = 2
 theme_override_constants/separation = 6
 
-[node name="Heart1" type="ColorRect" parent="Combat/Hearts"]
+[node name="Heart1" type="ColorRect" parent="Combat/Hearts" unique_id=1232932182]
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.93, 0.27, 0.22, 1)
 
-[node name="Heart2" type="ColorRect" parent="Combat/Hearts"]
+[node name="Heart2" type="ColorRect" parent="Combat/Hearts" unique_id=223186848]
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.93, 0.27, 0.22, 1)
 
-[node name="Heart3" type="ColorRect" parent="Combat/Hearts"]
+[node name="Heart3" type="ColorRect" parent="Combat/Hearts" unique_id=1492837296]
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.93, 0.27, 0.22, 1)
 
-[node name="Heart4" type="ColorRect" parent="Combat/Hearts"]
+[node name="Heart4" type="ColorRect" parent="Combat/Hearts" unique_id=446596316]
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.93, 0.27, 0.22, 1)
 
-[node name="Heart5" type="ColorRect" parent="Combat/Hearts"]
+[node name="Heart5" type="ColorRect" parent="Combat/Hearts" unique_id=749247532]
 custom_minimum_size = Vector2(24, 24)
 layout_mode = 2
 mouse_filter = 2
 color = Color(0.93, 0.27, 0.22, 1)
 
-[node name="WaveBanner" type="Label" parent="Combat"]
+[node name="WaveBanner" type="Label" parent="Combat" unique_id=1125090703]
 modulate = Color(1, 1, 1, 0)
 anchors_preset = 5
 anchor_left = 0.5
@@ -137,7 +137,6 @@ offset_top = 130.0
 offset_right = 220.0
 offset_bottom = 210.0
 grow_horizontal = 2
-mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.93, 0.8, 1)
 theme_override_colors/font_outline_color = Color(0.1, 0.07, 0.05, 1)
 theme_override_constants/outline_size = 14
@@ -146,26 +145,35 @@ text = "WAVE 1"
 horizontal_alignment = 1
 vertical_alignment = 1
 
-[node name="Score" type="Label" parent="Combat"]
+[node name="Score" type="Label" parent="Combat" unique_id=1614138751]
 offset_left = 16.0
 offset_top = 86.0
 offset_right = 216.0
 offset_bottom = 126.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(1, 0.95, 0.85, 1)
 theme_override_colors/font_outline_color = Color(0.1, 0.07, 0.05, 1)
 theme_override_constants/outline_size = 10
 theme_override_font_sizes/font_size = 30
 text = "0"
 
-[node name="Combo" type="Label" parent="Combat"]
+[node name="Combo" type="Label" parent="Combat" unique_id=160146507]
 offset_left = 16.0
 offset_top = 124.0
 offset_right = 216.0
 offset_bottom = 152.0
-mouse_filter = 2
 theme_override_colors/font_color = Color(0.55, 0.95, 0.35, 1)
 theme_override_colors/font_outline_color = Color(0.1, 0.07, 0.05, 1)
 theme_override_constants/outline_size = 8
 theme_override_font_sizes/font_size = 20
-text = ""
+
+[node name="DodgeButton" type="Button" parent="Combat" unique_id=985179878]
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -65.0
+offset_top = -31.0
+grow_horizontal = 0
+grow_vertical = 0
+text = "DODGE"

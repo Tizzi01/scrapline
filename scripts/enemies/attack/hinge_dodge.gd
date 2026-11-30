@@ -33,3 +33,35 @@ func _ready() -> void:
 		button.pressed.connect(dodge)
 
 
+func _unhandled_input(event: InputEvent) -> void:
+	if event.is_action_pressed("dodge"):
+		dodge()
+
+
+func _physics_process(delta: float) -> void:
+	cool = maxf(0.0, cool - delta)
+
+	# end of the dash, hand control back
+	if left > 0.0:
+		left -= delta
+		if left <= 0.0:
+			player.dash_to = Vector3.INF
+
+
+func dodge() -> void:
+	if cool > 0.0 or player.stunned or (health != null and not health.alive):
+		return
+
+	# go where the stick points, or hop backwards if ur standing still
+	var dir := Vector3(player.move_input.x, 0.0, player.move_input.y)
+	if dir.length() < 0.1:
+		dir = Vector3(sin(player.facing), 0.0, cos(player.facing))
+	dir = dir.normalized()
+
+	player.dash_to = player.global_position + dir * distance
+	left = time
+	cool = cooldown
+
+	# safe while dashing, robots also whiff while u dash
+	if health != null:
+		health.invuln = maxf(health.invuln, safe_time)

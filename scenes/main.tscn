@@ -23,6 +23,7 @@
 [ext_resource type="Script" uid="uid://bbny8k7g3hk8u" path="res://scripts/enemies/attack/wave_director.gd" id="21_yc10j"]
 [ext_resource type="Script" uid="uid://d1eeas42itp6i" path="res://scripts/enemies/attack/score_keeper.gd" id="22_jscy8"]
 [ext_resource type="Script" uid="uid://bvg84fi4vxedh" path="res://scripts/enemies/attack/kill_popups.gd" id="23_pm3ni"]
+[ext_resource type="Script" uid="uid://jrv0md062f2o" path="res://scripts/enemies/attack/hinge_dodge.gd" id="24_y6deb"]
 
 [node name="Main" type="Node3D" unique_id=948156354]
 script = ExtResource("1_m")
@@ -92,3 +93,7 @@ script = ExtResource("22_jscy8")
 
 [node name="KillPopups" type="Node3D" parent="." unique_id=1149949112]
 script = ExtResource("23_pm3ni")
+
+[node name="HingeDodge" type="Node" parent="." unique_id=1613757175]
+script = ExtResource("24_y6deb")
+metadata/_custom_type_script = "uid://jrv0md062f2o"
