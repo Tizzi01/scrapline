@@ -192,8 +192,33 @@ func _demo_slash() -> void:
 	if d == null:
 		return
 
+	# &zoom=6 &pitch=40: closer, lower camera for key art. &clean=1: no hud, no ring, no waves.
+	if _query().contains("zoom="):
+		rig.settings.distance = _query_num("zoom", rig.settings.distance)
+	if _query().contains("pitch="):
+		rig.settings.pitch = _query_num("pitch", rig.settings.pitch)
+	rig.apply()
+	if _query().contains("clean=1"):
+		var hud := get_node_or_null("HUD")
+		if hud != null:
+			for layer in hud.get_children():
+				if layer is CanvasLayer:
+					(layer as CanvasLayer).visible = false
+		var waves := get_node_or_null("WaveDirector")
+		if waves != null:
+			waves.set_process(false)
+		# Robots stand still for the shot.
+		for e in get_tree().get_nodes_in_group("enemy"):
+			var brain := e.get_node_or_null("RobotAttack")
+			if brain != null:
+				brain.queue_free()
+
 	# Stand next to the dummy and let elements settle.
-	player.teleport(d.global_position + Vector3(0.0, 0, 1.6))
+	var dpos := d.global_position   # Remember it, the dummy may be gone after the cut.
+
+	# &front=1: stand on the far side so he faces the camera.
+	var side := -1.6 if _query().contains("front=1") else 1.6
+	player.teleport(d.global_position + Vector3(0.0, 0, side))
 	rig.snap()
 	for i in 20:
 		await get_tree().physics_frame
@@ -236,6 +261,14 @@ func _demo_slash() -> void:
 	print("DEMO cuts=%d kills=%d state=%d" % [slasher.cuts, slasher.kills, slasher.state])
 	slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
 	Engine.time_scale = 0.0001   # Not 0, a zero physics step can blow resting debris up.
+
+	# &cam=x,y,z &look=x,y,z &fov=55: free camera for key art, both relative to where the dummy stood.
+	if _query().contains("cam="):
+		rig.set_process(false)
+		rig.cam.global_position = dpos + _query_vec("cam", Vector3(2.0, 1.2, 1.4))
+		rig.cam.look_at(dpos + _query_vec("look", Vector3(0.0, 0.9, 0.6)))
+		rig.cam.fov = _query_num("fov", rig.cam.fov)
+		print("DEMO keyart cam")
 
 
 # ?demo=slash&line=near|mid|far|zig&at=N: draw that line around Hinge, freeze and frames after the lift.
@@ -290,6 +323,18 @@ func _demo_line() -> void:
 		sp.tip_error if sp else -1.0, str(sp.root_off) if sp else "", sp.w if sp else 0.0])
 	slasher.juice.process_mode = Node.PROCESS_MODE_DISABLED
 	Engine.time_scale = 0.0001
+
+
+# X,y,z after key= in the query, or def.
+func _query_vec(key: String, def: Vector3) -> Vector3:
+	var q := _query()
+	var i := q.find(key + "=")
+	if i < 0:
+		return def
+	var parts := q.substr(i + key.length() + 1).split("&")[0].split(",")
+	if parts.size() != 3:
+		return def
+	return Vector3(parts[0].to_float(), parts[1].to_float(), parts[2].to_float())
 
 
 # Number after key= in the query, or def.
