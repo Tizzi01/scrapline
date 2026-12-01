@@ -39,7 +39,7 @@ func _activate(ctx: Dictionary) -> void:
 
 	while elapsed < pull_duration:
 		await get_tree().physics_frame
-		var dt := get_process_delta_time()
+		var dt := get_physics_process_delta_time()
 		elapsed += dt
 		var t := elapsed / pull_duration
 		if not is_instance_valid(player):

@@ -1,5 +1,6 @@
 class_name SandboxTools
 extends Node
+# sandbox test keys
 
 @export var spawn_count: int = 4
 @export var ring_radius: float = 4.5
@@ -7,11 +8,21 @@ extends Node
 @export var slow_scale: float = 0.25
 
 var slow := false
+var god := false   # I key
+var hold := false   # F key
+var _held: Dictionary = {}   # was it walking before
 var _hint_built := false
 var _hint: Label = null
 
 
 func _process(_d: float) -> void:
+	# HingeHealth counts invuln down every frame
+	if god:
+		var health := Power.scene_of(self).get_node_or_null("Player/HingeHealth") as HingeHealth
+		if health != null:
+			health.invuln = maxf(health.invuln, 0.5)
+	if hold:
+		_hold_robots()
 	# juice owns time_scale, slowmo runs out so ask every frame
 	if slow:
 		var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
@@ -61,6 +72,72 @@ func _unhandled_input(ev: InputEvent) -> void:
 		KEY_G:
 			fill_overdrive()
 			get_viewport().set_input_as_handled()
+		KEY_I:
+			toggle_god()
+			get_viewport().set_input_as_handled()
+		KEY_F:
+			toggle_hold()
+			get_viewport().set_input_as_handled()
+
+
+func toggle_hold() -> void:
+	hold = not hold
+	if hold:
+		_hold_robots()
+	else:
+		_release_robots()
+	if _hint != null:
+		_hint.text = _hint_text()
+
+
+func _hold_robots() -> void:
+	for e in get_tree().get_nodes_in_group("enemy"):
+		var d := e as CyborgDummy
+		if d == null:
+			continue
+		if not _held.has(d):
+			_held[d] = d.walking
+			_add_hold_tag(d)
+		d.walking = false
+		# AttackDirector adds the brain late, check every time
+		for c in d.get_children():
+			if c is RobotAttack:
+				(c as Node).process_mode = Node.PROCESS_MODE_DISABLED
+
+
+func _release_robots() -> void:
+	for d in _held:
+		if not is_instance_valid(d):
+			continue
+		(d as CyborgDummy).walking = _held[d]
+		for c in (d as Node).get_children():
+			if c is RobotAttack:
+				(c as Node).process_mode = Node.PROCESS_MODE_INHERIT
+		var tag := (d as Node).get_node_or_null("HoldTag")
+		if tag != null:
+			tag.queue_free()
+	_held.clear()
+
+
+func _add_hold_tag(d: CyborgDummy) -> void:
+	var tag := Label3D.new()
+	tag.name = "HoldTag"
+	tag.text = "II"
+	tag.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	tag.no_depth_test = true   # readable through the head
+	tag.font_size = 48
+	tag.outline_size = 10
+	tag.modulate = Color(0.55, 0.8, 1.0)
+	tag.outline_modulate = Color(0.05, 0.08, 0.15)
+	tag.position = Vector3(0, 2.0, 0)   # head is at about 1.4 m
+	d.add_child(tag)
+	d.destroyed.connect(tag.queue_free)
+
+
+func toggle_god() -> void:
+	god = not god
+	if _hint != null:
+		_hint.text = _hint_text()
 
 
 func fill_overdrive() -> void:
@@ -109,7 +186,9 @@ func toggle_free_cooldowns() -> void:
 func _hint_text() -> String:
 	var free := "ON" if Power.free_cooldowns else "off"
 	var slo := "ON" if slow else "off"
-	return "E spawn 4   X clear   R reset   C free cooldowns %s   M slow %s   P hide HUD   G fill overdrive   Q overdrive   T rush   H help" % [free, slo]
+	var gd := "ON" if god else "off"
+	var hd := "ON" if hold else "off"
+	return "E spawn 4   X clear   R reset   C free cooldowns %s   M slow %s   I no damage %s   F hold robots %s   P hide HUD   G fill overdrive   Q overdrive   T rush   K combo challenge   H help" % [free, slo, gd, hd]
 
 
 func _exit_tree() -> void:
