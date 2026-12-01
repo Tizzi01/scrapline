@@ -88,3 +88,5 @@ func measured_pitch() -> float:
 func copy_text() -> String:
 	return "cam pitch=%d dist=%.1f fov=%d smooth=%.2f" % [roundi(settings.pitch), settings.distance,
 			roundi(settings.fov), settings.smoothing]
+
+#this is the 2nd easter egg, I think I will add 4 or 5

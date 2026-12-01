@@ -13,7 +13,7 @@ static func shader() -> Shader:
 	if _shader == null:
 		_shader = load("res://art/shaders/swing_ring.gdshader")
 	return _shader
-
+#this script is blue for some reason lol. 
 
 func _ready() -> void:
 	top_level = true
