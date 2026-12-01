@@ -80,7 +80,7 @@ func _arc(from_pos: Vector3, to_pos: Vector3) -> void:
 	get_tree().current_scene.add_child(mesh_inst)
 
 	var tw := create_tween()
-	tw.tween_method(func(a: float) -> void: mat.albedo_color.a = a, 1.0, 0.0, 0.5)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5)
 	tw.tween_callback(mesh_inst.queue_free)
 
 
