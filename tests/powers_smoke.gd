@@ -32,6 +32,9 @@ func _process(_delta: float) -> bool:
 			if c is Power:
 				_powers.append(c as Power)
 		Power.free_cooldowns = true
+		# never write smoke results into the real save file (user:// is shared with the game)
+		(_bar.get_node("ComboSystem") as ComboSystem).keep_found = false
+		(_bar.get_node("PowerTuning") as PowerTuning).keep_layout = false
 		print("SMOKE: booted, %d powers" % _powers.size())
 		_wait = 30
 		return false

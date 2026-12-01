@@ -40,7 +40,9 @@ func _activate(ctx: Dictionary) -> void:
 
 	while elapsed < pull_duration:
 		await get_tree().physics_frame
-		var dt := get_process_delta_time()
+		# physics step, not the render frame time: this loop runs once per physics frame, so on a
+		# fast screen (144 fps) the render delta is smaller and the pull used to last too long
+		var dt := get_physics_process_delta_time()
 		elapsed += dt
 		var t := elapsed / pull_duration
 		# robots (or hinge, on a scene change) can be freed during the pull

@@ -1,4 +1,4 @@
-[gd_scene load_steps=50 format=3 uid="uid://cxp7q8m2nv5rk"]
+[gd_scene load_steps=51 format=3 uid="uid://cxp7q8m2nv5rk"]
 
 [ext_resource type="Script" uid="uid://brhforcimw7nx" path="res://scripts/main.gd" id="1_m"]
 [ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
@@ -49,6 +49,7 @@
 [ext_resource type="Script" path="res://scripts/powers/shield_power.gd" id="47_sh"]
 [ext_resource type="Script" path="res://scripts/powers/power_tuning.gd" id="48_pt"]
 [ext_resource type="Script" path="res://scripts/powers/rush_mode.gd" id="49_rm"]
+[ext_resource type="Script" path="res://scripts/powers/combo_challenge.gd" id="50_cc"]
 
 [node name="Main2" type="Node3D"]
 script = ExtResource("1_m")
@@ -198,3 +199,6 @@ script = ExtResource("48_pt")
 
 [node name="RushMode" type="Node" parent="Powers"]
 script = ExtResource("49_rm")
+
+[node name="ComboChallenge" type="Node" parent="Powers"]
+script = ExtResource("50_cc")
