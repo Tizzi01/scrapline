@@ -35,6 +35,9 @@ func _ready() -> void:
 		var tuning0 := powers.get_node_or_null("PowerTuning") as PowerTuning
 		if tuning0 != null:
 			tuning0.keep_layout = false
+		var combos0 := powers.get_node_or_null("ComboSystem") as ComboSystem
+		if combos0 != null:
+			combos0.keep_found = false   # never write test combos into the real save file
 		for c in powers.get_children():
 			if c is Power:
 				(c as Power).enabled = true
@@ -57,6 +60,8 @@ func _ready() -> void:
 	await _test_orb_halves_cooldowns()
 	await _test_no_target_keeps_cooldown()
 	await _test_free_cooldowns_toggle()
+	await _test_hold_robots()
+	await _test_combo_challenge()
 	await _test_max_level_bonus()
 	await _test_hud_buttons()
 	await _test_tuning_panel()
@@ -411,6 +416,17 @@ func _test_free_cooldowns_toggle() -> void:
 		check("sandbox: a full meter fires", od.fire())
 		od._end()
 
+	# I god mode: a hit does no damage while it is on
+	var hh := player.get_node_or_null("HingeHealth") as HingeHealth
+	if hh != null:
+		hh.invuln = 0.0
+		tools.toggle_god()
+		await get_tree().process_frame
+		var hp0 := hh.hp
+		hh.take_hit(1, Vector3.FORWARD)
+		check("god mode: no damage while on", hh.hp == hp0, "hp %d -> %d" % [hp0, hh.hp])
+		tools.toggle_god()
+
 	# P photo mode hides the buttons and numbers, P again brings them back
 	tools.toggle_photo()
 	var controls := main.get_node_or_null("HUD/Controls") as CanvasLayer
@@ -597,6 +613,20 @@ func _test_tuning_panel() -> void:
 				"kills_to_fill=%s" % str(od.kills_to_fill))
 			tuning._apply(e, e["default"])
 
+	# TOOLS: the NO DAMAGE switch flips god mode, and a keyboard I press shows on the switch at next open
+	var god_switch: CheckButton = null
+	for entry in tuning._tool_switches:
+		if (entry[0] as CheckButton).text == "NO DAMAGE":
+			god_switch = entry[0]
+	check("tools: NO DAMAGE switch built", god_switch != null)
+	if god_switch != null and tools != null:
+		god_switch.button_pressed = true
+		check("tools: the switch turns god mode on", tools.god)
+		tools.toggle_god()   # like pressing I with the panel closed
+		tuning.set_open(true)
+		check("tools: the switch follows the I key", not god_switch.button_pressed and not tools.god)
+		tuning.set_open(false)
+
 
 func _test_rush_mode() -> void:
 	var rush := powers.get_node_or_null("RushMode") as RushMode
@@ -715,6 +745,59 @@ func _wait_real(ms: int) -> void:
 		await get_tree().process_frame
 
 
+# F hold: a walking robot stops in place, and gets its old walking back when F is pressed again
+func _test_hold_robots() -> void:
+	var tools := powers.get_node_or_null("SandboxTools") as SandboxTools
+	if tools == null:
+		check("hold: SandboxTools exists", false)
+		return
+	tools.clear_yard()
+	await _wait(0.5)   # let the cleared robots finish dying first
+	var w = spawner.spawn_walker(player.global_position + Vector3(6.0, 0, 4.0))
+	await _wait(0.2)
+	if not is_instance_valid(w):
+		check("hold: walker spawned", false)
+		return
+	var was_walking: bool = w.walking
+	tools.toggle_hold()
+	var at: Vector3 = w.global_position
+	await _wait(0.6)
+	if not is_instance_valid(w):
+		tools.toggle_hold()
+		check("hold: walker still there", false)
+		return
+	var moved: float = w.global_position.distance_to(at)
+	check("hold: robot stands still", not w.walking and moved < 0.05, "moved %.2f m" % moved)
+	check("hold: pause mark over the robot", w.get_node_or_null("HoldTag") != null)
+	tools.toggle_hold()
+	check("hold: robot gets its walking back", w.walking == was_walking)
+	w.apply_cut(["torso"], Vector3.UP, 0.6)
+	await _wait(0.3)
+
+
+# K combo challenge: asks for the first combo not landed yet, and moves on when it lands
+func _test_combo_challenge() -> void:
+	var cc := powers.get_node_or_null("ComboChallenge") as ComboChallenge
+	var combos := powers.get_node_or_null("ComboSystem") as ComboSystem
+	if cc == null or combos == null:
+		check("challenge: ComboChallenge and ComboSystem exist", false)
+		return
+	var saved: Dictionary = combos.found_ever.duplicate()
+	combos.found_ever.clear()
+	cc.toggle()
+	await get_tree().process_frame
+	check("challenge: asks for the first combo", cc.target == "Ghost Strike", "target=" + cc.target)
+	check("challenge: shows the keys to press", cc.recipe_text("TimeStop+WarpStrike") == "STOP (1) then WARP (8)",
+		cc.recipe_text("TimeStop+WarpStrike"))
+	combos._landed("Ghost Strike", 0.0)
+	check("challenge: moves on after it lands", cc.target == "Crush", "target=" + cc.target)
+	check("challenge: cheers", cc._label != null and cc._label.text.begins_with("LANDED"))
+	cc.toggle()
+	check("challenge: K again hides it", cc._label != null and not cc._label.visible)
+	check("challenge: a landed combo is remembered as found", combos.found_ever.has("Ghost Strike"))
+	combos.found_ever = saved
+
+
 func _test_warp_lands_next_to_target() -> void:
 	(powers.get_node("SandboxTools") as SandboxTools).clear_yard()
 	await _wait(0.3)
@@ -740,7 +823,10 @@ func _test_void_pull_shatters() -> void:
 	void_p._cd = 0.0
 	void_p.use(_ctx())
 	await _wait(void_p.pull_duration + 0.4)
-	check("void: pulled in robot shatters", _dead(d))
+	var gap := -1.0
+	if is_instance_valid(d):
+		gap = d.global_position.distance_to(player.global_position)
+	check("void: pulled in robot shatters", _dead(d), "gap %.2f m, kill radius %.2f m" % [gap, void_p.kill_radius])
 
 
 func _test_black_hole_detonates() -> void:

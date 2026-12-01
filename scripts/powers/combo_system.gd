@@ -32,10 +32,17 @@ const COMBO_COLORS := {
 	"Thunder God": Color(0.5, 0.85, 1.0),
 }
 
+signal combo_landed(combo_name: String)
+
 @export var combo_sound: AudioStream   # optional, plays when any combo lands (empty = silent)
+
+## remember every combo ever found between sessions (tests turn this off)
+@export var keep_found := true
+const SAVE_PATH := "user://powers_sandbox.cfg"   # shared with RushMode and PowerTuning
 
 var combos_fired := 0   # shown in the help panel
 var landed := {}        # combo name -> true once landed this session (help panel checklist)
+var found_ever := {}    # combo name -> true once landed in any session (the combo challenge uses it)
 var _last_power := ""
 var _last_time := 0.0
 var _prev_power := ""   # the one before _last_power, for three-power combos
@@ -46,6 +53,20 @@ func _ready() -> void:
 	for c in get_parent().get_children():
 		if c is Power:
 			c.activated.connect(_on_activated.bind(c.name))
+	if keep_found:
+		var cfg := ConfigFile.new()
+		if cfg.load(SAVE_PATH) == OK:
+			for combo_name in cfg.get_value("combos", "found", PackedStringArray()):
+				found_ever[String(combo_name)] = true
+
+
+func _save_found() -> void:
+	if not keep_found:
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)   # keep the rush best and the layout in the same file
+	cfg.set_value("combos", "found", PackedStringArray(found_ever.keys()))
+	cfg.save(SAVE_PATH)
 
 
 func _on_activated(power_name: String) -> void:
@@ -111,10 +132,14 @@ func _flash_buttons(power_names: PackedStringArray) -> void:
 func _landed(combo_name: String, overdrive_kills: float) -> void:
 	combos_fired += 1
 	landed[combo_name] = true
+	if not found_ever.has(combo_name):
+		found_ever[combo_name] = true
+		_save_found()
 	Power.play_once(self, combo_sound)
 	var od := get_parent().get_node_or_null("Overdrive") as Overdrive
 	if od != null:
 		od.add_charge(overdrive_kills)
+	combo_landed.emit(combo_name)
 
 
 func _fire(combo_name: String) -> void:

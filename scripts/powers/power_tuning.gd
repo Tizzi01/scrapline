@@ -60,6 +60,10 @@ var _loading := false
 # one entry per slider: {power (or system node), prop, fmt, default, slider, value}
 var _rows: Array[Dictionary] = []
 
+# TOOLS switches: [CheckButton, Callable that reads the current state], refreshed when the panel opens
+# (the keyboard keys can change the same states while the panel is closed)
+var _tool_switches: Array = []
+
 
 func _process(_d: float) -> void:
 	if _built:
@@ -180,6 +184,8 @@ func _build(layer: CanvasLayer) -> void:
 	_copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	v.add_child(_copy_box)
 
+	_tools_section(v)
+
 	# one block per power: heading, cooldown row, main number row
 	for c in get_parent().get_children():
 		if not (c is Power):
@@ -230,6 +236,51 @@ func set_open(on: bool) -> void:
 			dbg.set_open(false)
 			dbg.set_slash_open(false)
 		_sync()
+		for entry in _tool_switches:
+			(entry[0] as CheckButton).set_pressed_no_signal((entry[1] as Callable).call())
+
+
+# the sandbox keys as buttons and switches, so a phone (no keyboard) can use them too
+func _tools_section(v: VBoxContainer) -> void:
+	var tools := get_parent().get_node_or_null("SandboxTools") as SandboxTools
+	var rush := get_parent().get_node_or_null("RushMode") as RushMode
+	var cc := get_parent().get_node_or_null("ComboChallenge") as ComboChallenge
+	if tools == null:
+		return
+	v.add_child(_heading("TOOLS"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 12)
+	row.add_child(_wide_button("SPAWN", tools.spawn_ring))
+	row.add_child(_wide_button("CLEAR", tools.clear_yard))
+	row.add_child(_wide_button("RESET CD", tools.reset_cooldowns))
+	if rush != null:
+		# RUSH closes the panel so the round is not played behind it
+		row.add_child(_wide_button("RUSH", func() -> void:
+			set_open(false)
+			if not rush._running:
+				rush.start()))
+	v.add_child(row)
+	v.add_child(_tool_switch("FREE COOLDOWNS", tools.toggle_free_cooldowns, func() -> bool: return Power.free_cooldowns))
+	v.add_child(_tool_switch("NO DAMAGE", tools.toggle_god, func() -> bool: return tools.god))
+	v.add_child(_tool_switch("ROBOTS HOLD STILL", tools.toggle_hold, func() -> bool: return tools.hold))
+	v.add_child(_tool_switch("SLOW MOTION", tools.toggle_slow, func() -> bool: return tools.slow))
+	if cc != null:
+		v.add_child(_tool_switch("COMBO CHALLENGE", cc.toggle, func() -> bool: return cc.on))
+
+
+# a switch that calls a toggle function; `state` reads the real state back, so the switch never lies
+func _tool_switch(text: String, flip: Callable, state: Callable) -> CheckButton:
+	var cb := CheckButton.new()
+	cb.text = text
+	cb.button_pressed = state.call()
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.custom_minimum_size = Vector2(0, 64)
+	cb.add_theme_font_size_override("font_size", 24)
+	cb.toggled.connect(func(on: bool) -> void:
+		if on != state.call():
+			flip.call())
+	_tool_switches.append([cb, state])
+	return cb
 
 
 # name + value on top, slider under it (same layout as a SLASH row); p is a power or a system node
