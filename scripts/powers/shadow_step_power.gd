@@ -77,10 +77,8 @@ func _one_afterimage(model: Node3D, idx: float) -> void:
 		m.material_override = mat
 		mats.append(mat)
 
-	var tw := create_tween()
-	tw.tween_interval(idx * 0.05)
-	tw.tween_method(func(a: float) -> void:
-		for mat in mats:
-			mat.albedo_color.a = a,
-		init_a, 0.0, 0.3)
-	tw.tween_callback(ghost.queue_free)
+	for mat in mats:
+		var t := create_tween()
+		t.tween_interval(idx * 0.05)
+		t.tween_property(mat, "albedo_color:a", 0.0, 0.3)
+	get_tree().create_timer(idx * 0.05 + 0.35, true, false, true).timeout.connect(ghost.queue_free)

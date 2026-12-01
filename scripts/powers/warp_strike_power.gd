@@ -21,7 +21,7 @@ func _activate(ctx: Dictionary) -> void:
 	if enemies.is_empty():
 		return
 
-	var target: Node = null
+	var target: Node3D = null
 	var best_dist := 0.0
 	for e in enemies:
 		if not e.alive:
@@ -83,11 +83,9 @@ func _ghost(player: Player) -> void:
 		(mi as MeshInstance3D).material_override = mat
 		mats.append(mat)
 
-	var tw := create_tween()
-	tw.tween_method(func(a: float) -> void:
-		for mat in mats: mat.albedo_color.a = a,
-		0.5, 0.0, 0.4)
-	tw.tween_callback(ghost.queue_free)
+	for mat in mats:
+		create_tween().tween_property(mat, "albedo_color:a", 0.0, 0.4)
+	get_tree().create_timer(0.45, true, false, true).timeout.connect(ghost.queue_free)
 
 
 func _slash_line(from_pos: Vector3, to_pos: Vector3) -> void:
@@ -121,5 +119,5 @@ func _slash_line(from_pos: Vector3, to_pos: Vector3) -> void:
 	get_tree().current_scene.add_child(mesh_inst)
 
 	var tw := create_tween()
-	tw.tween_method(func(a: float) -> void: mat.albedo_color.a = a, 0.9, 0.0, 0.5)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5)
 	tw.tween_callback(mesh_inst.queue_free)
