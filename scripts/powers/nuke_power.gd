@@ -44,10 +44,7 @@ func _activate(ctx: Dictionary) -> void:
 
 
 func _flash() -> void:
-	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
-	if hud == null:
-		return
-	var layer := hud.get_node_or_null("Controls") as CanvasLayer
+	var layer := Power.fx_layer(self)   # full-screen flash: the HUD's effects layer, under the buttons
 	if layer == null:
 		return
 

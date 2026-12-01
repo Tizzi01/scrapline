@@ -9,6 +9,7 @@ signal refused   # pressed while ready, but there was nothing to hit (cooldown k
 
 @export var label: String = "POWER"
 @export var description: String = ""   # one plain line for the help panel
+@export var max_note: String = ""      # what on_maxed() gives, shown in the help panel
 @export var sound: AudioStream          # optional: drop a sound in the Inspector and it plays on use
 @export var cooldown_time: float = 5.0
 @export var key: int = 1   # maps to keyboard 1-9, 10 maps to 0
@@ -41,6 +42,12 @@ static func _watch_one(n: Node, on_kill: Callable) -> void:
 static func fx_amount(base: int) -> int:
 	var k: float = [0.4, 0.7, 1.0][clampi(Quality.tier, 0, 2)]
 	return maxi(4, roundi(base * k))
+
+
+# the HUD layer for full-screen effects (tints, flashes, the time stop grey): under the buttons and
+# numbers, and still visible in P photo mode, which hides only the Controls and Combat layers
+static func fx_layer(n: Node) -> CanvasLayer:
+	return scene_of(n).get_node_or_null("HUD/Fx") as CanvasLayer
 
 
 # the scene these nodes were saved in (main2), so lookups like "HUD" or "Dummies" still work

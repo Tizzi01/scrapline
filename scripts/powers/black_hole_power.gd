@@ -13,6 +13,7 @@ var _targets: Array[CyborgDummy] = []
 func _ready() -> void:
 	label = "VORTEX"
 	description = "pull every robot in, then blow up the ones that reach you"
+	max_note = "robots blow up from further out"
 	cooldown_time = 10.0
 	key = 3
 

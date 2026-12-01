@@ -162,8 +162,9 @@ func _build_ui(layer: CanvasLayer) -> void:
 	_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_tint.color = Color(1.0, 0.75, 0.1, 0.0)
 	_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(_tint)
-	layer.move_child(_tint, 0)
+	# the gold tint goes in the HUD's effects layer: under the buttons, and still there in photo mode
+	var fx := Power.fx_layer(self)
+	(fx if fx != null else layer).add_child(_tint)
 
 	_wrap.gui_input.connect(_on_meter_input)
 	if bar != null:

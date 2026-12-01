@@ -12,6 +12,7 @@ var _ends_at := 0.0   # real seconds; using rage again while active just extends
 func _ready() -> void:
 	label = "RAGE"
 	description = "for 7 seconds every slash hits twice as hard"
+	max_note = "rage lasts 3 seconds longer"
 	cooldown_time = 20.0
 	key = 7
 
@@ -86,10 +87,7 @@ func _hide_aura() -> void:
 
 
 func _show_overlay() -> void:
-	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
-	if hud == null:
-		return
-	var layer := hud.get_node_or_null("Controls") as CanvasLayer
+	var layer := Power.fx_layer(self)   # full-screen tint: the HUD's effects layer, under the buttons
 	if layer == null:
 		return
 

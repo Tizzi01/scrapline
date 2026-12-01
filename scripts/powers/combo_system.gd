@@ -7,6 +7,7 @@ const WINDOW := 3.0
 
 const TRIPLES := {
 	"TimeStop+ShadowStep+WarpStrike": "Zero Hour",
+	"Berserker+ChainLightning+GroundSlam": "Thunder God",
 }
 
 const COMBOS := {
@@ -28,6 +29,7 @@ const COMBO_COLORS := {
 	"Singularity": Color(1.0, 1.0, 1.0),
 	"Iron Maiden": Color(0.4, 0.85, 1.0),
 	"Zero Hour": Color(0.85, 0.95, 1.0),
+	"Thunder God": Color(0.5, 0.85, 1.0),
 }
 
 var combos_fired := 0   # shown in the help panel
@@ -174,6 +176,15 @@ func _fire(combo_name: String) -> void:
 			for e in spawner.all():
 				var dir := (e.global_position - player.global_position).normalized()
 				e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir + Vector3.UP * 0.7, 2.6)
+
+		"Thunder God":
+			# Berserker, ChainLightning, GroundSlam: a bolt from hinge to every robot, all of them shatter
+			var bolt := get_parent().get_node_or_null("ChainLightning") as ChainLightningPower
+			for e in spawner.all():
+				if bolt != null:
+					bolt._arc(player.global_position, e.global_position)   # reuse the bolt's jagged arc
+				var dir := (e.global_position - player.global_position).normalized()
+				e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir + Vector3.UP * 0.5, 2.4)
 
 
 # flat ring of sparks racing outward along the ground from hinge

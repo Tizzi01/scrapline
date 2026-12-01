@@ -9,6 +9,7 @@ extends Power
 func _ready() -> void:
 	label = "VOID"
 	description = "drag every robot on the map to you, the close ones shatter"
+	max_note = "more of the pulled robots shatter"
 	cooldown_time = 14.0
 	key = 9
 
