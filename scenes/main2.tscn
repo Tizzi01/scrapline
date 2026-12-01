@@ -1,4 +1,4 @@
-[gd_scene load_steps=39 format=3 uid="uid://cxp7q8m2nv5rk"]
+[gd_scene load_steps=40 format=3 uid="uid://cxp7q8m2nv5rk"]
 
 [ext_resource type="Script" uid="uid://brhforcimw7nx" path="res://scripts/main.gd" id="1_m"]
 [ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
@@ -37,6 +37,7 @@
 [ext_resource type="Script" path="res://scripts/powers/combo_system.gd" id="35_cs"]
 [ext_resource type="Script" path="res://scripts/powers/power_flash.gd" id="36_pf"]
 [ext_resource type="Script" path="res://scripts/powers/chain_hud.gd" id="37_ch"]
+[ext_resource type="Script" path="res://scripts/powers/kill_tracker.gd" id="38_kt"]
 
 [node name="Main2" type="Node3D"]
 script = ExtResource("1_m")
@@ -150,3 +151,6 @@ script = ExtResource("36_pf")
 
 [node name="ChainHUD" type="Node" parent="Powers"]
 script = ExtResource("37_ch")
+
+[node name="KillTracker" type="Node" parent="Powers"]
+script = ExtResource("38_kt")
