@@ -37,6 +37,10 @@ func _ready() -> void:
 	await _test_time_stop_unfreezes()
 	await _test_nuke_kills_all()
 	await _test_black_hole_pulls()
+	await _test_limb_names_exist()
+	await _test_ground_slam_kills_nearby()
+	await _test_chain_lightning_takes_arm()
+	await _test_shield_blocks_damage()
 
 	print("POWERS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -195,3 +199,77 @@ func _test_black_hole_pulls() -> void:
 	check("black hole: enemy moves closer on pull", dist_after < dist_before,
 		"before=%.2f after=%.2f" % [dist_before, dist_after])
 	bh._targets.clear()
+
+
+# a fresh standing dummy right next to hinge, so every power is in range
+func _fresh_dummy_near_player(offset: Vector3) -> CyborgDummy:
+	spawner.spawn_standing(false)
+	await get_tree().physics_frame
+	var d := spawner.dummy
+	if d != null:
+		d.global_position = player.global_position + offset
+		await get_tree().physics_frame
+	return d
+
+
+func _ctx() -> Dictionary:
+	return {"player": player, "spawner": spawner, "juice": main.get_node_or_null("Slash/Juice"),
+		"scene": main}
+
+
+func _test_limb_names_exist() -> void:
+	# powers cut limbs by name; a wrong name errors at runtime and the power silently fails
+	var d := await _fresh_dummy_near_player(Vector3(3.0, 0, 0))
+	if d == null:
+		check("limb names: has a dummy", false)
+		return
+	for part in ["torso", "head", "arm_l", "arm_r"]:
+		check("limb names: dummy has part '%s'" % part, d.parts.has(part))
+
+
+func _test_ground_slam_kills_nearby() -> void:
+	var d := await _fresh_dummy_near_player(Vector3(2.0, 0, 0))
+	var slam: GroundSlamPower = powers.get_node_or_null("GroundSlam") as GroundSlamPower
+	if d == null or slam == null:
+		check("ground slam: node and dummy exist", false)
+		return
+	slam._cd = 0.0
+	slam.use(_ctx())
+	await get_tree().physics_frame
+	check("ground slam: nearby enemy dies", not d.alive)
+
+
+func _test_chain_lightning_takes_arm() -> void:
+	var d := await _fresh_dummy_near_player(Vector3(3.0, 0, 0))
+	var bolt: ChainLightningPower = powers.get_node_or_null("ChainLightning") as ChainLightningPower
+	if d == null or bolt == null:
+		check("chain lightning: node and dummy exist", false)
+		return
+	bolt._cd = 0.0
+	bolt.use(_ctx())
+	await get_tree().physics_frame
+	check("chain lightning: left arm comes off", not d.parts["arm_l"]["attached"])
+
+
+func _test_shield_blocks_damage() -> void:
+	var shield: ShieldPower = powers.get_node_or_null("Shield") as ShieldPower
+	var health := player.get_node_or_null("HingeHealth") as HingeHealth
+	if health == null:
+		# AttackDirector skips adding hearts inside tests, so add them the same way it does
+		health = HingeHealth.new()
+		health.name = "HingeHealth"
+		health.settings = load("res://settings/attack.tres") as AttackSettings
+		player.add_child(health)
+		await get_tree().physics_frame
+	if shield == null or health == null:
+		check("shield: node and hinge health exist", false,
+			"shield=%s health=%s" % [shield != null, health != null])
+		return
+	check("shield: zero key maps to power 10", PowerBar.keycode_for(shield.key) == KEY_0)
+	health.invuln = 0.0
+	shield._cd = 0.0
+	shield.use(_ctx())
+	var hp_before := health.hp
+	health.take_hit(1, Vector3.FORWARD)
+	check("shield: hit does no damage while up", health.hp == hp_before,
+		"hp %d -> %d" % [hp_before, health.hp])

@@ -63,7 +63,7 @@ func _fire(combo_name: String) -> void:
 				if not e.alive:
 					continue
 				var dir := (e.global_position - player.global_position).normalized()
-				e.apply_cut(["torso", "l_arm", "r_arm"], dir + Vector3.UP * 0.3, 1.9)
+				e.apply_cut(["torso", "arm_l", "arm_r"], dir + Vector3.UP * 0.3, 1.9)
 
 		"Storm Vortex":
 			# ChainLightning then VoidPull: arc through all enemies
@@ -71,7 +71,7 @@ func _fire(combo_name: String) -> void:
 				if not e.alive:
 					continue
 				var dir := (e.global_position - player.global_position).normalized()
-				e.apply_cut(["head", "l_arm"], dir, 1.6)
+				e.apply_cut(["head", "arm_l"], dir, 1.6)
 
 		"Rage Slam":
 			# Berserker then GroundSlam: massive AOE slam
@@ -82,7 +82,7 @@ func _fire(combo_name: String) -> void:
 				if d > 9.0:
 					continue
 				var dir := (e.global_position - player.global_position).normalized()
-				e.apply_cut(["torso", "head", "l_arm", "r_arm"], dir + Vector3.UP * 0.5, 2.6)
+				e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir + Vector3.UP * 0.5, 2.6)
 
 		"Shadow Bolt":
 			# ShadowStep then ChainLightning: arc bolt through all visited enemies
@@ -90,7 +90,7 @@ func _fire(combo_name: String) -> void:
 				if not e.alive:
 					continue
 				var dir := (e.global_position - player.global_position).normalized()
-				e.apply_cut(["l_arm", "r_arm"], dir, 1.4)
+				e.apply_cut(["arm_l", "arm_r"], dir, 1.4)
 
 		"Singularity":
 			# Nuke then BlackHole: wipe everything on screen
@@ -98,7 +98,7 @@ func _fire(combo_name: String) -> void:
 				if not e.alive:
 					continue
 				var dir := (e.global_position - player.global_position).normalized()
-				e.apply_cut(["torso", "head", "l_arm", "r_arm"], dir + Vector3.UP * 0.8, 2.6)
+				e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir + Vector3.UP * 0.8, 2.6)
 
 
 func _show_label(combo_name: String) -> void:

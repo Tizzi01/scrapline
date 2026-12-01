@@ -72,7 +72,7 @@ func _detonate(player: Player) -> void:
 		else:
 			# knockback
 			var dir := (e.global_position - center).normalized()
-			e.apply_cut(["l_arm", "r_arm"], dir, 1.0)
+			e.apply_cut(["arm_l", "arm_r"], dir, 1.0)
 
 	if killed:
 		# tiny screen shake via juice

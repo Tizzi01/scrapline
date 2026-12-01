@@ -1,8 +1,10 @@
 class_name PowerBar
 extends Node
-# manages all child Power nodes: keyboard 1-9, round hud buttons bottom-left, cooldown fill
+# manages all child Power nodes: keyboard 1-9 and 0, hud buttons bottom-left, cooldown fill
 
 @export var player_path: NodePath
+
+var grid_height := 0.0   # px from the screen bottom to the top of the button grid, for ui stacked above it
 
 var _powers: Array[Power] = []
 var _hud_ready := false
@@ -60,6 +62,7 @@ func _inject_buttons() -> void:
 	var rows := ceili(float(_powers.size()) / float(COLS))
 	var total_w := float(COLS) * BTN_W + float(COLS - 1) * GAP
 	var total_h := float(rows) * BTN_H + float(rows - 1) * GAP
+	grid_height = total_h + 20.0
 
 	# container anchored to bottom-left, grows upward
 	var wrap := Control.new()
@@ -120,7 +123,7 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	# key number
 	var key_lbl := Label.new()
 	key_lbl.name = "KeyLbl"
-	key_lbl.text = str(p.key)
+	key_lbl.text = str(p.key % 10)   # power 10 is the 0 key
 	key_lbl.anchor_left = 0.0
 	key_lbl.anchor_top = 0.0
 	key_lbl.offset_left = 5.0
@@ -147,6 +150,23 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cnt.add_child(name_lbl)
 
+	# seconds left while cooling down (bottom-left; kill badge sits bottom-right)
+	var cd_lbl := Label.new()
+	cd_lbl.name = "CDLbl"
+	cd_lbl.anchor_top = 1.0
+	cd_lbl.anchor_bottom = 1.0
+	cd_lbl.offset_left = 5.0
+	cd_lbl.offset_right = 40.0
+	cd_lbl.offset_top = -19.0
+	cd_lbl.offset_bottom = -2.0
+	cd_lbl.add_theme_color_override("font_color", Color(1.0, 0.8, 0.5))
+	cd_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05))
+	cd_lbl.add_theme_constant_override("outline_size", 4)
+	cd_lbl.add_theme_font_size_override("font_size", 12)
+	cd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cd_lbl.visible = false
+	cnt.add_child(cd_lbl)
+
 	# touch: tap to activate
 	cnt.gui_input.connect(func(ev: InputEvent) -> void:
 		if ev is InputEventScreenTouch and (ev as InputEventScreenTouch).pressed:
@@ -165,6 +185,12 @@ func _update_buttons() -> void:
 			fill.anchor_bottom = frac
 
 		var is_ready := frac <= 0.0
+		var cd_lbl := p.btn.get_node_or_null("CDLbl") as Label
+		if cd_lbl != null:
+			cd_lbl.visible = not is_ready
+			if not is_ready:
+				cd_lbl.text = "%.1f" % (frac * p.cooldown_time)
+
 		var prev: bool = _was_ready.get(p, true)
 		if is_ready and not prev:
 			var bg := p.btn.get_node_or_null("BG") as ColorRect
@@ -175,14 +201,20 @@ func _update_buttons() -> void:
 		_was_ready[p] = is_ready
 
 
-# keyboard 1-9
+# power key 1-9 maps to the number row, power key 10 maps to 0
+static func keycode_for(power_key: int) -> Key:
+	if power_key == 10:
+		return KEY_0
+	return (KEY_1 + power_key - 1) as Key
+
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if not _hud_ready:
 		return
 	if ev is InputEventKey and (ev as InputEventKey).pressed and not (ev as InputEventKey).echo:
 		var k := (ev as InputEventKey).keycode
 		for p in _powers:
-			if k == KEY_1 + p.key - 1:
+			if k == keycode_for(p.key):
 				p.use(_ctx)
 				get_viewport().set_input_as_handled()
 				return
