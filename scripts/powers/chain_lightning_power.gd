@@ -19,9 +19,9 @@ func _activate(ctx: Dictionary) -> void:
 		return
 
 	var enemies := spawner.all()
-	enemies.sort_custom(func(a: Node, b: Node) -> bool:
-		return a.global_position.distance_to(player.global_position) <
-			b.global_position.distance_to(player.global_position))
+	var origin := player.global_position
+	enemies.sort_custom(func(a: CyborgDummy, b: CyborgDummy) -> bool:
+		return a.global_position.distance_to(origin) < b.global_position.distance_to(origin))
 
 	var prev_pos := player.global_position
 	var chained := 0
