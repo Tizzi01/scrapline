@@ -17,6 +17,12 @@ const STATS := {
 }
 const CD_ROW := ["cooldown_time", "COOLDOWN", 1.0, 30.0, 0.5, "%.1f s"]
 
+# preset -> [cooldown multiplier, main number multiplier], both applied to the defaults
+const PRESETS := {
+	"WEAK": [1.6, 0.7],
+	"CRAZY": [0.25, 1.6],
+}
+
 # the systems around the powers: node name under Powers -> [heading, rows]
 const SYSTEMS := {
 	"Overdrive": ["OVERDRIVE", [
@@ -103,6 +109,14 @@ func _build(layer: CanvasLayer) -> void:
 	bh.add_child(_wide_button("COPY VALUES", _on_copy))
 	bh.add_child(_wide_button("RESET", reset_all))
 	v.add_child(bh)
+
+	# quick presets: scale every power at once to feel the extremes (NORMAL = RESET)
+	var ph := HBoxContainer.new()
+	ph.add_theme_constant_override("separation", 12)
+	ph.add_child(_wide_button("WEAK", apply_preset.bind(PRESETS["WEAK"])))
+	ph.add_child(_wide_button("NORMAL", reset_all))
+	ph.add_child(_wide_button("CRAZY", apply_preset.bind(PRESETS["CRAZY"])))
+	v.add_child(ph)
 	_copy_box = TextEdit.new()
 	_copy_box.editable = false
 	_copy_box.custom_minimum_size = Vector2(0, 150)
@@ -118,6 +132,10 @@ func _build(layer: CanvasLayer) -> void:
 		v.add_child(_row(p, CD_ROW))
 		if STATS.has(String(p.name)):
 			v.add_child(_row(p, STATS[String(p.name)]))
+
+	# button size for phones: the grid is 72 px buttons by default, try bigger on a real device
+	v.add_child(_heading("BUTTONS"))
+	v.add_child(_row(get_parent(), ["button_scale", "BUTTON SIZE", 0.6, 2.2, 0.05, "x%.2f"]))
 
 	for node_name in SYSTEMS:
 		var n := get_parent().get_node_or_null(String(node_name))
@@ -248,6 +266,17 @@ func _preview_ring(r: float) -> void:
 func reset_all() -> void:
 	for entry in _rows:
 		_apply(entry, entry["default"])
+
+
+# scales every power row from its default (system rows like overdrive stay as they are);
+# values are clamped to each slider's range
+func apply_preset(mult: Array) -> void:
+	for entry in _rows:
+		if not (entry["power"] is Power):
+			continue
+		var k: float = mult[0] if entry["prop"] == "cooldown_time" else mult[1]
+		var sl := entry["slider"] as FSlider
+		_apply(entry, clampf(float(entry["default"]) * k, sl.min_v, sl.max_v))
 
 
 func _sync() -> void:

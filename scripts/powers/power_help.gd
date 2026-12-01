@@ -28,10 +28,10 @@ func _first_use_tip(p: Power) -> void:
 	tip.anchor_right = 0.5
 	tip.anchor_top = 1.0
 	tip.anchor_bottom = 1.0
-	tip.offset_left = -330.0
-	tip.offset_right = 330.0
-	tip.offset_top = -330.0   # above the combo bar (-272) and the overdrive meter
-	tip.offset_bottom = -290.0
+	tip.offset_left = -290.0   # narrow enough to clear the power grid on the left (ends at x 236)
+	tip.offset_right = 290.0
+	tip.offset_top = -620.0   # above the joystick and the combo bar (-560)
+	tip.offset_bottom = -580.0
 	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	tip.autowrap_mode = TextServer.AUTOWRAP_WORD
 	tip.add_theme_font_size_override("font_size", 20)

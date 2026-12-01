@@ -7,7 +7,7 @@ const WINDOW := ComboSystem.WINDOW
 var _bar: ColorRect = null
 var _lbl: Label = null
 var _layer: CanvasLayer = null
-var _timer := 0.0
+var _ends_at := 0.0   # real seconds, same clock ComboSystem uses (hit-stop must not stretch the bar)
 var _active := false
 
 
@@ -28,7 +28,7 @@ func _on_power(fired: Power) -> void:
 	if follows.is_empty():
 		return   # nothing to chain into, so no bar
 
-	_timer = WINDOW
+	_ends_at = _now() + WINDOW
 	if not _active:
 		_active = true
 		_build_ui()
@@ -44,7 +44,7 @@ func _build_ui() -> void:
 	if _layer == null:
 		return
 
-	# container at bottom-center, above the power buttons
+	# container centred, above the joystick's height (lower down it drew over the stick)
 	var wrap := Control.new()
 	wrap.name = "ChainWrap"
 	wrap.anchor_left = 0.5
@@ -55,14 +55,13 @@ func _build_ui() -> void:
 	wrap.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	wrap.offset_left = -160.0
 	wrap.offset_right = 160.0
-	wrap.offset_top = -272.0
-	wrap.offset_bottom = -234.0
+	wrap.offset_top = -560.0
+	wrap.offset_bottom = -522.0
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(wrap)
 
 	# label
 	_lbl = Label.new()
-	_lbl.text = "CHAIN!"
 	_lbl.set_anchors_preset(Control.PRESET_TOP_WIDE)
 	_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_lbl.add_theme_font_size_override("font_size", 16)
@@ -90,13 +89,16 @@ func _build_ui() -> void:
 	wrap.add_child(_bar)
 
 
-func _process(delta: float) -> void:
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+func _process(_delta: float) -> void:
 	if not _active:
 		return
-	_timer -= delta
-	if _timer <= 0.0:
+	var left := _ends_at - _now()
+	if left <= 0.0:
 		_active = false
-		_timer = 0.0
 		if _layer != null:
 			var w := _layer.get_node_or_null("ChainWrap")
 			if w != null:
@@ -105,9 +107,8 @@ func _process(delta: float) -> void:
 		_lbl = null
 		return
 
-	# update fill width
+	# bar shrinks with the time left and goes from gold to red as the window runs out
 	if _bar != null:
-		_bar.anchor_right = clampf(_timer / WINDOW, 0.0, 1.0)
-		# pulse color as window runs out
-		var t := _timer / WINDOW
+		var t := clampf(left / WINDOW, 0.0, 1.0)
+		_bar.anchor_right = t
 		_bar.color = Color(1.0, 0.3 + t * 0.5, 0.1, 0.85)

@@ -5,9 +5,20 @@ extends Node
 #   "NO TARGET" feedback, gold pulse during overdrive, and the touch blockers so tapping
 #   a button never also swings the blade
 
+signal layout_changed   # the grid moved or resized (overdrive meter follows it)
+
 @export var player_path: NodePath
+## button size multiplier, live from the POWERS panel (the grid grows up and right from its corner)
+@export var button_scale := 1.0:
+	set(v):
+		button_scale = clampf(v, 0.5, 3.0)
+		_apply_scale()
 
 var grid_height := 0.0   # px from the screen bottom to the top of the button grid, for ui stacked above it
+
+var _wrap: Control = null
+var _grid_h_unscaled := 0.0
+var _bottom_gap := 0.0
 
 var _powers: Array[Power] = []
 var _hud_ready := false
@@ -66,7 +77,18 @@ func _inject_buttons() -> void:
 	var rows := ceili(float(_powers.size()) / float(COLS))
 	var total_w := float(COLS) * BTN_W + float(COLS - 1) * GAP
 	var total_h := float(rows) * BTN_H + float(rows - 1) * GAP
-	grid_height = total_h + 20.0
+
+	# sit just above the joystick (it owns the bottom-left corner): overlapping it meant a thumb
+	# landing on a button never grabbed the stick
+	var bottom_gap := 20.0
+	var stick := layer.get_node_or_null("Stick") as FloatStick
+	if stick != null:
+		var vp_h := layer.get_viewport().get_visible_rect().size.y
+		var stick_top := stick.base_center().y - stick.radius_px()
+		bottom_gap = maxf(20.0, vp_h - stick_top + 24.0)
+	_grid_h_unscaled = total_h
+	_bottom_gap = bottom_gap
+	grid_height = total_h + bottom_gap
 
 	# container anchored to bottom-left, grows upward
 	var wrap := Control.new()
@@ -78,12 +100,13 @@ func _inject_buttons() -> void:
 	wrap.grow_horizontal = Control.GROW_DIRECTION_END
 	wrap.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	wrap.offset_left = 10.0
-	wrap.offset_top = -(total_h + 20.0)
+	wrap.offset_top = -(total_h + bottom_gap)
 	wrap.offset_right = total_w + 10.0
-	wrap.offset_bottom = -20.0
+	wrap.offset_bottom = -bottom_gap
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(wrap)
 	add_blocker(wrap)   # tapping a power must not also swing the blade
+	_wrap = wrap
 
 	var grid := GridContainer.new()
 	grid.name = "Grid"
@@ -99,6 +122,18 @@ func _inject_buttons() -> void:
 		p.btn = btn
 		grid.add_child(btn)
 		p.refused.connect(_on_refused.bind(p))
+
+	_apply_scale()
+
+
+# scale the whole grid from its bottom-left corner: the bottom stays just above the joystick
+func _apply_scale() -> void:
+	if _wrap == null:
+		return
+	_wrap.pivot_offset = Vector2(0.0, _grid_h_unscaled)
+	_wrap.scale = Vector2.ONE * button_scale
+	grid_height = _grid_h_unscaled * button_scale + _bottom_gap
+	layout_changed.emit()
 
 
 func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:

@@ -120,11 +120,11 @@ func _build_ui(layer: CanvasLayer) -> void:
 	_wrap.anchor_bottom = 1.0
 	_wrap.offset_left = 10.0
 	_wrap.offset_right = 10.0 + METER_W
-	# sit just above the power grid, whatever its height (it grows when powers are added)
+	# sit just above the power grid, and follow it when it moves or grows (BUTTON SIZE slider)
 	var bar := get_parent() as PowerBar
-	var above := (bar.grid_height if bar != null and bar.grid_height > 0.0 else 238.0) + 12.0
-	_wrap.offset_top = -(above + METER_H)
-	_wrap.offset_bottom = -above
+	_place()
+	if bar != null:
+		bar.layout_changed.connect(_place)
 	_wrap.mouse_filter = Control.MOUSE_FILTER_STOP
 	layer.add_child(_wrap)
 
@@ -169,6 +169,15 @@ func _build_ui(layer: CanvasLayer) -> void:
 	if bar != null:
 		bar.add_blocker(_wrap)   # tapping the meter must not also swing the blade
 	_refresh()
+
+
+func _place() -> void:
+	if _wrap == null:
+		return
+	var bar := get_parent() as PowerBar
+	var above := (bar.grid_height if bar != null and bar.grid_height > 0.0 else 238.0) + 12.0
+	_wrap.offset_top = -(above + METER_H)
+	_wrap.offset_bottom = -above
 
 
 func _on_meter_input(ev: InputEvent) -> void:

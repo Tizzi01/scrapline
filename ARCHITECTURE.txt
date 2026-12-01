@@ -294,9 +294,41 @@ UI
                                warm-up to 100%); vignette overlay. Web debug: ?at=x,z, ?outline=0,
                                ?stats=1, ?mode=b, ?demo=slash (freeze mid-slash for screenshots)
 
+POWERS (the sandbox in scenes/main2.tscn, scripts/powers)
+  Every power is a child of the Powers node (PowerBar) and extends Power (power.gd): cooldown,
+  use(ctx), has_target(ctx) (no robot in range = nothing happens, the cooldown is kept, the button says
+  NO TARGET), on_maxed() (the MAX level bonus), an optional sound, label and description.
+  ctx = {player, spawner, slasher, juice, scene}. Power.scene_of(node) is the scene the node was saved
+  in (main2), used for every "HUD", "Dummies", "Player" lookup so it also works inside tests.
+  Power.watch_kills(spawner, callable) calls back on every robot death. Power.fx_amount(n) scales
+  particle counts by QUALITY. Robot parts are "torso", "head", "arm_l", "arm_r" (see cyborg_dummy.gd).
+  THE 10 POWERS (key: name): 1 STOP time stop, 2 STEP shadow step, 3 VORTEX black hole, 4 NUKE,
+  5 SLAM ground slam, 6 BOLT chain lightning, 7 RAGE berserker (slasher.gd reads the player meta
+  "berserker_active"), 8 WARP warp strike, 9 VOID void pull, 0 SHIELD.
+  AROUND THEM (also children of Powers):
+    power_bar.gd      keys, the button grid on the left just above the joystick (never over it),
+                      cooldown fill and seconds, touch blockers (a tap on a power never also swings)
+    combo_system.gd   second power within 3 s = combo (7 of them, COMBOS), charges overdrive
+    chain_hud.gd / combo_hints.gd   the combo window bar and the gold glow on the finishing buttons
+    kill_tracker.gd / power_levels.gd   kills credited to the last power, levels 1 to MAX, MAX bonus
+    overdrive.gd      8 kills fill the meter, Q = 6 s of no cooldowns
+    cooldown_orbs.gd  pickups that halve every cooldown
+    power_flash.gd / hit_sparks.gd / multi_kill.gd   screen tint, coloured sparks, DOUBLE KILL...
+    power_help.gd     H or the ? button: every power, its numbers and stats; first-use tips
+    power_tuning.gd   the POWERS panel next to SLASH and CAMERA: live sliders, WEAK / NORMAL / CRAZY,
+                      COPY VALUES, a ring on the ground shows the size being tuned, BUTTON SIZE
+                      (PowerBar.button_scale: the buttons are 72 px, small for a phone, try it on one)
+    sandbox_tools.gd  E spawn 4, X clear, R reset cooldowns, C free cooldowns
+    rush_mode.gd      T = 30 s rush, waves in a line, a cluster or a ring, best score kept in
+                      user://powers_sandbox.cfg
+
 TESTS
   tests/tests.tscn (headless):
   "D:\The app\tools\godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 60 res://tests/tests.tscn
+  tests/powers_tests.tscn: every power, combo, level, HUD piece and sandbox tool (same command, that scene).
+  tests/powers_smoke.gd: loads main2 as the real main scene and fires every power and combo:
+  ... --headless --path . --fixed-fps 60 -s res://tests/powers_smoke.gd   (read the output for errors)
+  Do not run these on the project folder while the editor has it open: run them on a copy.
 
 DEV TOOLS (tools/dev)
   map_ascii.gd  the layout as text with the open share, pockets and narrow lanes
