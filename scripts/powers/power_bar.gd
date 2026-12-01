@@ -122,7 +122,6 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	key_lbl.offset_top = 2.0
 	key_lbl.offset_right = 24.0
 	key_lbl.offset_bottom = 20.0
-	key_lbl.theme_override_colors = {}
 	key_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85, 0.7))
 	key_lbl.add_theme_font_size_override("font_size", 13)
 	key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -157,14 +156,14 @@ func _update_buttons() -> void:
 		var fill := p.btn.get_node_or_null("CDFill") as ColorRect
 		fill.anchor_bottom = frac
 
-		var ready := frac <= 0.0
-		var prev := _was_ready.get(p, true)
-		if ready and not prev:
+		var is_ready := frac <= 0.0
+		var prev: bool = _was_ready.get(p, true)
+		if is_ready and not prev:
 			var bg := p.btn.get_node_or_null("BG") as ColorRect
 			var tw := create_tween()
 			tw.tween_property(bg, "color", Color(0.95, 0.9, 0.4, 0.95), 0.1)
 			tw.tween_property(bg, "color", Color(0.1, 0.07, 0.05, 0.78), 0.35)
-		_was_ready[p] = ready
+		_was_ready[p] = is_ready
 
 
 func _unhandled_input(ev: InputEvent) -> void:

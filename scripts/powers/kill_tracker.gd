@@ -33,8 +33,8 @@ func _process(_d: float) -> void:
 	for e in _spawner.all():
 		if not is_instance_valid(e):
 			continue
-		var was := _prev_alive.get(e, true)
-		var now := e.alive
+		var was: bool = _prev_alive.get(e, true)
+		var now: bool = e.alive
 		if was and not now:
 			_kill_counts[_last_power] = _kill_counts.get(_last_power, 0) + 1
 			_refresh_badge(_last_power)
