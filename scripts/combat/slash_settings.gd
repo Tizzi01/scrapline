@@ -81,6 +81,7 @@ extends Resource
 
 @export_group("Body swing")
 @export_range(0.0, 1.5, 0.05) var body_twist := 1.0  ## How much hips, waist and chest twist into the swing.
+@export_range(30.0, 180.0, 5.0) var waist_turn := 150.0  ## How far he twists at the waist before his feet turn (deg).
 @export_range(0.1, 1.0, 0.05) var settle := 0.45  ## Spring damping: low = wobbly overshoot, 1 = none.
 @export_range(4.0, 40.0, 0.5) var body_speed := 18.0  ## How fast the body settles (spring, 1/s).
 @export_range(0.0, 2.0, 0.05) var cloth_lag := 1.0  ## Follow-through of hood tip, back flap and sash.
@@ -164,6 +165,8 @@ const SLIDERS := [
 		"how hard cut-off parts fly away", false],
 	["body_twist", "BODY TWIST", 0.0, 1.5, 0.05, "%.2f",
 		"how much his hips, waist and chest turn into the swing", false],
+	["waist_turn", "WAIST TURN", 30.0, 180.0, 5.0, "%d deg",
+		"how far he twists at the waist before his feet turn", false],
 	["settle", "SETTLE", 0.1, 1.0, 0.05, "%.2f",
 		"low = his body overshoots and wobbles, 1 = no wobble", false],
 	["cloth_lag", "CLOTH LAG", 0.0, 2.0, 0.05, "%.2f",
