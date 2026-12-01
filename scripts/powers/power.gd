@@ -11,6 +11,7 @@ signal refused   # nothing to hit, cooldown kept
 @export var sound: AudioStream
 @export var cooldown_time: float = 5.0
 @export var key: int = 1   # 10 is the 0 key
+@export var enabled := true
 
 static var overdrive := false
 static var free_cooldowns := false   # C key in the sandbox
@@ -55,7 +56,7 @@ func can_use() -> bool:
 
 
 func use(ctx: Dictionary) -> void:
-	if not can_use():
+	if not enabled or not can_use():
 		return
 	if not has_target(ctx):
 		refused.emit()
@@ -69,11 +70,15 @@ func use(ctx: Dictionary) -> void:
 
 
 func _play_sound() -> void:
-	if sound == null:
+	Power.play_once(self, sound)
+
+
+static func play_once(owner_node: Node, stream: AudioStream) -> void:
+	if stream == null:
 		return
 	var p := AudioStreamPlayer.new()
-	p.stream = sound
-	add_child(p)
+	p.stream = stream
+	owner_node.add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
 

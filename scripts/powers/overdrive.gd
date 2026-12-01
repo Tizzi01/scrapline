@@ -4,6 +4,7 @@ extends Node
 
 @export var kills_to_fill: int = 8
 @export var duration: float = 6.0
+@export var fire_sound: AudioStream
 
 const METER_W := 226.0
 const METER_H := 22.0
@@ -96,6 +97,7 @@ func fire() -> bool:
 		juice.shake(0.5, 0.6)
 	_banner()
 	_start_tint()
+	Power.play_once(self, fire_sound)
 	return true
 
 

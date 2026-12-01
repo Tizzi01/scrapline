@@ -42,7 +42,8 @@ func _activate(ctx: Dictionary) -> void:
 	_show_aura(player)
 
 
-func _end(player: Player) -> void:
+# untyped on purpose, player may be freed by the time the timer fires
+func _end(player) -> void:
 	# older timer, newer rage still running
 	if _now() < _ends_at - 0.05:
 		return

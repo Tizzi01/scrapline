@@ -8,6 +8,7 @@ extends Node
 @export var cut_fraction: float = 0.5
 @export var magnet_radius: float = 3.0   # orb drifts to the player inside this, easier on a phone
 @export var magnet_speed: float = 5.0   # m/s
+@export var pickup_sound: AudioStream
 
 const YARD_X := 7.0
 const YARD_Z := 8.0
@@ -127,6 +128,7 @@ func _collect(orb: Node3D) -> void:
 
 	_burst(orb.global_position)
 	_popup("COOLDOWNS HALVED")
+	Power.play_once(self, pickup_sound)
 	var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
 	if juice != null:
 		juice.shake(0.12, 0.2)

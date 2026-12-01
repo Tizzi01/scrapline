@@ -123,7 +123,8 @@ func _build_text() -> String:
 			var cd := "ready" if p.cd_frac() <= 0.0 else "%.1fs" % (p.cd_frac() * p.cooldown_time)
 			var kills := tracker.kills_of(p) if tracker != null else 0
 			var lv := levels.level_of(p) if levels != null else 1
-			lines.append("%d   %-6s  LV %d   cd %.1fs   %-5s  used %d  kills %d" % [p.key % 10, p.label, lv, p.cooldown_time, cd, p.uses, kills])
+			var hidden := "" if p.enabled else "   (hidden, POWERS panel)"
+			lines.append("%d   %-6s  LV %d   cd %.1fs   %-5s  used %d  kills %d%s" % [p.key % 10, p.label, lv, p.cooldown_time, cd, p.uses, kills, hidden])
 			if p.description != "":
 				lines.append("      " + p.description)
 			if p.max_note != "":

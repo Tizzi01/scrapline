@@ -3,6 +3,11 @@ extends Node
 
 signal layout_changed   # overdrive meter follows it
 
+const COLS := 3
+const BTN_W := 72.0
+const BTN_H := 70.0
+const GAP := 4.0
+
 @export var player_path: NodePath
 @export var button_scale := 1.0:
 	set(v):
@@ -64,14 +69,7 @@ func _inject_buttons() -> void:
 	if layer == null:
 		return
 
-	const COLS := 3
-	const BTN_W := 72.0
-	const BTN_H := 70.0
-	const GAP := 4.0
-
-	var rows := ceili(float(_powers.size()) / float(COLS))
 	var total_w := float(COLS) * BTN_W + float(COLS - 1) * GAP
-	var total_h := float(rows) * BTN_H + float(rows - 1) * GAP
 
 	# overlapping the stick meant a thumb on a button never grabbed it
 	var bottom_gap := 20.0
@@ -80,9 +78,7 @@ func _inject_buttons() -> void:
 		var vp_h := layer.get_viewport().get_visible_rect().size.y
 		var stick_top := stick.base_center().y - stick.radius_px()
 		bottom_gap = maxf(20.0, vp_h - stick_top + 24.0)
-	_grid_h_unscaled = total_h
 	_bottom_gap = bottom_gap
-	grid_height = total_h + bottom_gap
 
 	var wrap := Control.new()
 	wrap.name = "PowerButtons"
@@ -93,9 +89,7 @@ func _inject_buttons() -> void:
 	wrap.grow_horizontal = Control.GROW_DIRECTION_END
 	wrap.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	wrap.offset_left = 10.0
-	wrap.offset_top = -(total_h + bottom_gap)
 	wrap.offset_right = total_w + 10.0
-	wrap.offset_bottom = -bottom_gap
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(wrap)
 	add_blocker(wrap)
@@ -116,6 +110,22 @@ func _inject_buttons() -> void:
 		grid.add_child(btn)
 		p.refused.connect(_on_refused.bind(p))
 
+	relayout()
+
+
+func relayout() -> void:
+	if _wrap == null:
+		return
+	var shown := 0
+	for p in _powers:
+		if p.btn != null:
+			p.btn.visible = p.enabled
+		if p.enabled:
+			shown += 1
+	var rows := maxi(1, ceili(float(shown) / float(COLS)))
+	_grid_h_unscaled = float(rows) * BTN_H + float(rows - 1) * GAP
+	_wrap.offset_top = -(_grid_h_unscaled + _bottom_gap)
+	_wrap.offset_bottom = -_bottom_gap
 	_apply_scale()
 
 
@@ -155,6 +165,7 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	var key_lbl := Label.new()
 	key_lbl.name = "KeyLbl"
 	key_lbl.text = str(p.key % 10)
+	key_lbl.visible = not OS.has_feature("mobile")
 	key_lbl.anchor_left = 0.0
 	key_lbl.anchor_top = 0.0
 	key_lbl.offset_left = 5.0
@@ -257,9 +268,10 @@ func _on_refused(p: Power) -> void:
 		get_tree().create_timer(0.6, true, false, true).timeout.connect(_restore_label.bind(name_lbl, p.label))
 
 
-func _restore_label(lbl: Label, text: String) -> void:
+# untyped on purpose, label may be freed when the timer fires
+func _restore_label(lbl, text: String) -> void:
 	if is_instance_valid(lbl):
-		lbl.text = text
+		(lbl as Label).text = text
 
 
 static func keycode_for(power_key: int) -> Key:

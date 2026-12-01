@@ -6,6 +6,8 @@ const KILLS_PER_LEVEL := 3
 const MAX_LEVEL := 5
 const CD_CUT_PER_LEVEL := 0.12
 
+@export var level_up_sound: AudioStream
+
 var _level: Dictionary = {}
 var _kills: Dictionary = {}
 var _base_cd: Dictionary = {}
@@ -42,6 +44,7 @@ func _on_kill(p: Power) -> void:
 		p.on_maxed()
 	_tag(p, lv)
 	_announce(p, lv)
+	Power.play_once(self, level_up_sound)
 
 
 func _tag(p: Power, lv: int) -> void:
