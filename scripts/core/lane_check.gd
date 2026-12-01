@@ -1,12 +1,12 @@
 class_name LaneCheck
 extends RefCounted
-# Layout rule helper for tests and map_ascii: finds lanes that are too narrow.
-# A free spot is "wide" when some all-free k x k block contains it.
+# layout rule helper for tests + map_ascii: finds lanes that are too narrow
+# a free spot is "wide" when some all-free k x k block contains it
 
 
-# Indices of free spots that no all-free k x k block covers.
+# indices of free spots that no all-free k x k block covers
 static func narrow(free: PackedByteArray, nx: int, nz: int, k: int) -> PackedInt32Array:
-	# Summed-area table of free spots.
+	# summed-area table of free spots
 	var sat := PackedInt32Array()
 	sat.resize((nx + 1) * (nz + 1))
 	for j in nz:
@@ -15,7 +15,7 @@ static func narrow(free: PackedByteArray, nx: int, nz: int, k: int) -> PackedInt
 			row += free[j * nx + i]
 			sat[(j + 1) * (nx + 1) + i + 1] = sat[j * (nx + 1) + i + 1] + row
 
-	# Mark every fully free block (2D difference array).
+	# mark every fully free block (2D difference array)
 	var diff := PackedInt32Array()
 	diff.resize((nx + 1) * (nz + 1))
 	for j in nz - k + 1:
@@ -28,7 +28,7 @@ static func narrow(free: PackedByteArray, nx: int, nz: int, k: int) -> PackedInt
 				diff[(j + k) * (nx + 1) + i] -= 1
 				diff[(j + k) * (nx + 1) + i + k] += 1
 
-	# Prefix-sum the marks back, free spots with no cover are narrow.
+	# prefix-sum the marks back, free spots with no cover are narrow
 	var out := PackedInt32Array()
 	var acc := PackedInt32Array()
 	acc.resize((nx + 1) * (nz + 1))

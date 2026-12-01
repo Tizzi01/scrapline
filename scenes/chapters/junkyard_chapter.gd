@@ -2,43 +2,43 @@
 class_name JunkyardChapter
 extends Node3D
 
-# Chapter 1, the junkyard. every part is a real node in junkyard.tscn,.
-# This script only wires it up at load (ARCHITECTURE.txt, "How to tinker in Godot").
+# chapter 1, the junkyard. every part is a real node in junkyard.tscn,
+# this script only wires it up at load (ARCHITECTURE.txt, "How to tinker in Godot")
 
 signal built
 
-@export var palette: JunkTheme  ## Colours, sun, fog. empty = themes/junkyard.tres.
+@export var palette: JunkTheme  ## colours, sun, fog. empty = themes/junkyard.tres
 
-@export var arena_size := Vector2(22, 26):  ## Walkable floor (m, x by z), safety walls on its edge.
+@export var arena_size := Vector2(22, 26):  ## walkable floor (m, x by z), safety walls on its edge
 	set(v):
 		arena_size = v
 		if is_inside_tree():
 			_fit_walls()
 
-@export var lighting_from_theme := true  ## On = Sun / Sky copy the theme at load, off = keep yours.
+@export var lighting_from_theme := true  ## on = Sun / Sky copy the theme at load, off = keep yours
 
 @export_group("Editor buttons")
 
-@export var refresh_now := false:  ## Tick: re-apply theme, refit walls, rebuild ground and props.
+@export var refresh_now := false:  ## tick: re-apply theme, refit walls, rebuild ground + props
 	set(v):
 		if v and Engine.is_editor_hint() and is_inside_tree():
 			refresh()
 
-@export var regenerate_layout := false:  ## Tick: re-roll Props (fences, ground, spawns stay).
+@export var regenerate_layout := false:  ## tick: re-roll Props (fences, ground, spawns stay)
 	set(v):
 		if v and Engine.is_editor_hint() and is_inside_tree():
 			JunkLayoutGen.regenerate(self, layout_seed)
 
-@export var layout_seed := 0  ## 0 = new random layout each time, else always the same one.
+@export var layout_seed := 0  ## 0 = new random layout each time, else always the same one
 
 var sun: DirectionalLight3D
 var world_env: WorldEnvironment
-var layout_root: Node3D  # The Props node (tests drop extra props in here).
+var layout_root: Node3D  # the Props node (tests drop extra props in here)
 var ground: JunkGround
 var is_built := false
 var build_ms := {}
 
-# Where Hinge starts (Spawns/PlayerSpawn).
+# where HINGE starts (Spawns/PlayerSpawn)
 var spawn: Vector3:
 	get:
 		return marker_pos("PlayerSpawn", Vector3(0, 0, 4.5))
@@ -47,13 +47,13 @@ var spawn: Vector3:
 func _ready() -> void:
 	_grab_nodes()
 
-	# Editor: show the theme's sun right away.
+	# editor: show the theme's sun right away
 	if Engine.is_editor_hint():
 		if lighting_from_theme:
 			_lighting(theme_res())
 		return
 
-	# Ran on its own (F6 on this scene): build it and look at it from above.
+	# ran on its own (F6 on this scene): build it and look at it from above
 	if get_parent() == get_tree().root:
 		_solo_camera()
 		build()
@@ -70,7 +70,7 @@ func theme_res() -> JunkTheme:
 	return palette if palette != null else JunkTheme.get_default()
 
 
-# A spawn marker's spot (Spawns/<name>), or the fallback.
+# a spawn marker's spot (Spawns/<name>), or the fallback
 func marker_pos(marker: String, fallback: Vector3) -> Vector3:
 	var m := get_node_or_null("Spawns/" + marker) as Node3D
 	if m == null:
@@ -78,7 +78,7 @@ func marker_pos(marker: String, fallback: Vector3) -> Vector3:
 	return m.global_position if m.is_inside_tree() else m.position
 
 
-# Every JunkProp in the chapter (fences, props), in tree order.
+# every JunkProp in the chapter (fences, props), in tree order
 func junk_props() -> Array[JunkProp]:
 	var out: Array[JunkProp] = []
 	for n in find_children("*", "Node3D", true, false):
@@ -87,19 +87,19 @@ func junk_props() -> Array[JunkProp]:
 	return out
 
 
-# A prop by name anywhere in the chapter (Crate_A, FenceNorth ...).
+# a prop by name anywhere in the chapter (Crate_A, FenceNorth ...)
 func prop(prop_name: String) -> Node3D:
 	return find_child(prop_name, true, false) as Node3D
 
 
 # ---- build at load
 
-# Builds over a few frames. progress(0..1) after each real step, step(name) when new work starts.
+# builds over a few frames. progress(0..1) after each real step, step(name) when new work starts
 func build(progress: Callable = Callable(), step: Callable = Callable()) -> void:
 	_grab_nodes()
 	var th := theme_res()
 
-	# Lighting and walls.
+	# lighting + walls
 	_say(step, "LIGHTING THE YARD")
 	Looks.reset_from_theme()
 	if lighting_from_theme:
@@ -108,7 +108,7 @@ func build(progress: Callable = Callable(), step: Callable = Callable()) -> void
 	_report(progress, 0.08)
 	await get_tree().process_frame
 
-	# Ground (dirt, stains under props, tyre tracks, concrete pad).
+	# ground (dirt, stains under props, tyre tracks, concrete pad)
 	_say(step, "LAYING THE GROUND")
 	var t0 := Time.get_ticks_msec()
 	if ground != null:
@@ -117,7 +117,7 @@ func build(progress: Callable = Callable(), step: Callable = Callable()) -> void
 	_report(progress, 0.25)
 	await get_tree().process_frame
 
-	# Props, in time slices (~40 ms of work per frame) so the bar moves.
+	# props, in time slices (~40 ms of work per frame) so the bar moves
 	_say(step, "PILING THE JUNK")
 	t0 = Time.get_ticks_msec()
 	var props := junk_props()
@@ -147,7 +147,7 @@ func _say(step: Callable, what: String) -> void:
 		step.call(what)
 
 
-# Editor button: everything back in sync with the theme and the node positions.
+# editor button: everything back in sync with the theme and the node positions
 func refresh() -> void:
 	_grab_nodes()
 	Looks.reset_from_theme()
@@ -160,7 +160,7 @@ func refresh() -> void:
 		p.rebuild()
 
 
-# The debug panel calls this when the look changes (outline on / off, sliders).
+# the debug panel calls this when the look changes (outline on / off, sliders)
 func apply_theme() -> void:
 	_lighting(theme_res())
 
@@ -171,7 +171,7 @@ func _lighting(th: JunkTheme) -> void:
 	if sun == null or world_env == null:
 		return
 
-	# Sky / ambient.
+	# sky / ambient
 	var env := world_env.environment
 	if env == null:
 		env = Environment.new()
@@ -189,13 +189,13 @@ func _lighting(th: JunkTheme) -> void:
 	env.fog_light_color = th.fog_color
 	env.fog_density = th.fog_density
 
-	# Sun direction from elevation and azimuth.
+	# sun direction from elevation + azimuth
 	var el := deg_to_rad(th.sun_elevation)
 	var az := deg_to_rad(th.sun_azimuth)
 	var to_sun := Vector3(sin(az) * cos(el), sin(el), -cos(az) * cos(el))
 	sun.transform = Transform3D(Basis.looking_at(-to_sun, Vector3.UP), Vector3(0, 20, 0))
 
-	# Sun light and shadows.
+	# sun light + shadows
 	sun.light_color = th.sun_color
 	sun.light_energy = th.sun_energy_toon if Looks.outline_on else th.sun_energy
 	sun.shadow_enabled = true
@@ -205,7 +205,7 @@ func _lighting(th: JunkTheme) -> void:
 	sun.shadow_normal_bias = 2.0
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 
-	# Fixed shadow range, no fade, so shadows look the same wherever you walk.
+	# fixed shadow range, no fade, so shadows look the same wherever you walk
 	sun.directional_shadow_max_distance = th.shadow_distance
 	sun.directional_shadow_fade_start = 1.0
 	sun.light_angular_distance = 1.0
@@ -213,7 +213,7 @@ func _lighting(th: JunkTheme) -> void:
 
 # ---- safety walls
 
-# The 4 invisible boxes on the arena edge and the floor for rolling props.
+# the 4 invisible boxes on the arena edge + the floor for rolling props
 func _fit_walls() -> void:
 	var walls := get_node_or_null("Walls") as StaticBody3D
 	if walls == null:
@@ -222,8 +222,8 @@ func _fit_walls() -> void:
 
 	var hx := arena_size.x * 0.5
 	var hz := arena_size.y * 0.5
-	var t := 3.0  # Wall thickness.
-	var h := 6.0  # Wall height.
+	var t := 3.0  # wall thickness
+	var h := 6.0  # wall height
 
 	var long_x := Vector3(hx * 2.0 + t * 2.0, h, t)
 	var long_z := Vector3(t, h, hz * 2.0 + t * 2.0)
@@ -245,7 +245,7 @@ func _fit_box(walls: Node, wall_name: String, size: Vector3, at: Vector3) -> voi
 	cs.position = at
 
 
-# F6 on the chapter alone: a plain camera looking down at the spawn.
+# F6 on the chapter alone: a plain camera looking down at the spawn
 func _solo_camera() -> void:
 	var cam := Camera3D.new()
 	cam.name = "SoloCamera"

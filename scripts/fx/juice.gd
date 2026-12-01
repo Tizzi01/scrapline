@@ -1,19 +1,19 @@
 class_name Juice
 extends Node
-# Hit-stop, slow-mo and cam shake in one place so they never fight over Engine.time_scale.
-# All timings are REAL time, values come from the caller (Slasher / slash.tres).
+# hit-stop, slow-mo and cam shake in one place so they never fight over Engine.time_scale
+# all timings are REAL time, values come from the caller (Slasher / slash.tres)
 
 var rig: CamRig
-var draw_slowmo := 1.0          # ONE FINGER: time scale while the finger is down (1 = off).
-var _stop_until := 0            # Usec.
+var draw_slowmo := 1.0          # ONE FINGER: time scale while the finger is down (1 = off)
+var _stop_until := 0            # usec
 var _slow_until := 0
 var _slow_scale := 1.0
 var _shake_until := 0
 var _shake_len := 1
 var _shake_amp := 0.0
 var _shake_dir := Vector3.ZERO
-var hitstops := 0               # Counters (tests, stats).
-# Hit-stop slows to this, not 0: time_scale 0 can NaN resting rigid bodies.
+var hitstops := 0               # counters (tests, stats)
+# hit-stop slows to this, not 0: time_scale 0 can NaN resting rigid bodies
 const STOP_SCALE := 0.02
 
 
@@ -42,7 +42,7 @@ func slowmo(scale: float, seconds: float) -> void:
 	_apply()
 
 
-# A kick along the flat world dir that rings out over `seconds`.
+# a kick along the flat world dir that rings out over `seconds`
 func shake(amp: float, seconds: float, dir := Vector3.ZERO) -> void:
 	if amp <= 0.0:
 		return
@@ -56,7 +56,7 @@ func stopped() -> bool:
 	return now() < _stop_until
 
 
-# The one place that writes time_scale: draw slow-mo < slow-mo < hit-stop.
+# the one place that writes time_scale: draw slow-mo < slow-mo < hit-stop
 func _apply() -> void:
 	var t := now()
 	var s := draw_slowmo
@@ -72,10 +72,10 @@ func _process(_d: float) -> void:
 	if rig == null:
 		return
 
-	# Shake: wobble and a kick along the dir, fading out.
+	# shake: wobble + a kick along the dir, fading out
 	var t := now()
 	if t < _shake_until:
-		var k := float(_shake_until - t) / float(_shake_len)   # 1 to 0.
+		var k := float(_shake_until - t) / float(_shake_len)   # 1 -> 0
 		var ph := float(t) * 1e-6
 		var wob := Vector3(sin(ph * 91.0), 0.0, cos(ph * 77.0)) * 0.6
 		var n := wob + Vector3(0, sin(ph * 63.0) * 0.4, 0)

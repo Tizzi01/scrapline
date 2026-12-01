@@ -1,14 +1,14 @@
 class_name LoadingScreen
 extends CanvasLayer
-# Loading screen: SCRAPLINE, a thin bar and the step running.
-# Honest bar, main.gd only moves it when a real build step is done.
+# loading screen: SCRAPLINE, a thin bar and the step running
+# honest bar, main.gd only moves it when a real build step is done
 
 var bg: ColorRect
 var title: Label
 var bar_bg: ColorRect
 var bar: ColorRect
 var step_label: Label
-var steps_seen: Array[String] = []   # Every step name shown (tests read it).
+var steps_seen: Array[String] = []   # every step name shown (tests read it)
 var progress := 0.0
 var _shown := 0.0
 const BAR_W := 440.0
@@ -17,14 +17,14 @@ const BAR_W := 440.0
 func _ready() -> void:
 	layer = 100
 
-	# Dark background.
+	# dark background
 	bg = ColorRect.new()
 	bg.color = UIStyle.BG
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bg.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(bg)
 
-	# Title.
+	# title
 	title = Label.new()
 	title.text = "SCRAPLINE"
 	title.add_theme_font_override("font", UIStyle.bold(14))
@@ -41,7 +41,7 @@ func _ready() -> void:
 	title.offset_bottom = 60
 	bg.add_child(title)
 
-	# Bar.
+	# bar
 	bar_bg = ColorRect.new()
 	bar_bg.color = Color(1, 1, 1, 0.10)
 	bar_bg.anchor_left = 0.5
@@ -59,7 +59,7 @@ func _ready() -> void:
 	bar.size = Vector2(0, 6)
 	bar_bg.add_child(bar)
 
-	# Step name under the bar.
+	# step name under the bar
 	step_label = Label.new()
 	step_label.add_theme_font_size_override("font_size", 30)
 	step_label.add_theme_color_override("font_color", UIStyle.MUTED)
@@ -73,26 +73,26 @@ func _ready() -> void:
 	bg.add_child(step_label)
 
 
-# Never goes backwards.
+# never goes backwards
 func set_progress(p: float) -> void:
 	progress = clampf(p, progress, 1.0)
 
 
-# The real build step running now.
+# the real build step running now
 func set_step(text: String) -> void:
 	steps_seen.append(text)
 	if step_label != null:
 		step_label.text = text
 
 
-# Bar eases toward the real value, never runs ahead of it.
+# bar eases toward the real value, never runs ahead of it
 func _process(delta: float) -> void:
 	_shown = move_toward(_shown, progress, delta * 2.5)
 	if bar != null:
 		bar.size = Vector2(BAR_W * _shown, 6)
 
 
-# Fill the bar, fade out, gone.
+# fill the bar, fade out, gone
 func finish() -> void:
 	progress = 1.0
 	while _shown < 0.999:

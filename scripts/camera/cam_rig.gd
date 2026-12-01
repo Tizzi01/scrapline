@@ -1,7 +1,7 @@
 class_name CamRig
 extends Node3D
-# Follows the target from a fixed pitch and distance, no yaw (up on screen is always -Z).
-# All values live in settings (camera.tres) and can change live.
+# follows the target from a fixed pitch + distance, no yaw (up on screen is always -Z)
+# all values live in settings (camera.tres) and can change live
 
 @export var settings: CamSettings
 @export var target_path: NodePath
@@ -9,7 +9,7 @@ extends Node3D
 var target: Node3D
 var cam: Camera3D
 var focus := Vector3.ZERO
-var shake_offset := Vector3.ZERO   # Camera shake (juice.gd), added on top of the follow.
+var shake_offset := Vector3.ZERO   # camera shake (juice.gd), added on top of the follow
 
 
 func _ready() -> void:
@@ -19,7 +19,7 @@ func _ready() -> void:
 	else:
 		settings = settings.duplicate()
 
-	# The Camera is saved in main.tscn under CamRig, made here if missing.
+	# the Camera is saved in main.tscn under CamRig, made here if missing
 	cam = get_node_or_null("Camera") as Camera3D
 	if cam == null:
 		cam = Camera3D.new()
@@ -41,14 +41,14 @@ func _goal() -> Vector3:
 	return p + Vector3(0, settings.aim_height, 0)
 
 
-# Jump straight to the target (no smoothing this frame).
+# jump straight to the target (no smoothing this frame)
 func snap() -> void:
 	focus = _goal()
 	apply()
 
 
 func _process(delta: float) -> void:
-	# The follow uses real time, so slow-mo and hit-stop never make the camera stutter.
+	# the follow uses real time, so slow-mo and hit-stop never make the camera stutter
 	delta = delta / maxf(Engine.time_scale, 0.0001) if Engine.time_scale > 0.0 else 0.0
 	var g := _goal()
 	if settings.smoothing <= 0.001:
@@ -79,7 +79,7 @@ func apply_preset(preset: String) -> bool:
 	return true
 
 
-# Look angle below the horizon, measured from the real camera (tests).
+# look angle below the horizon, measured from the real camera (tests)
 func measured_pitch() -> float:
 	var fwd := -cam.global_transform.basis.z
 	return rad_to_deg(asin(clampf(-fwd.y, -1.0, 1.0)))

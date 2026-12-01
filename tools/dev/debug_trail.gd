@@ -1,5 +1,5 @@
 extends SceneTree
-# Dev: draws one stroke and prints what the blade trail mesh holds each frame.
+# dev: draws one stroke and prints what the blade trail mesh holds each frame
 var main: Node
 var f := 0
 
@@ -19,7 +19,7 @@ func _process(_d: float) -> bool:
 	if f == 2:
 		sl.press(p0)
 
-	# Drag up-left, dump the trail mesh each frame.
+	# drag up-left, dump the trail mesh each frame
 	if f > 2 and f < 20:
 		sl.drag(p0 + Vector2(-40.0 * f, -10.0 * f))
 		var im := sl.trail.am

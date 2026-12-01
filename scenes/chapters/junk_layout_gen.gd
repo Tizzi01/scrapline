@@ -2,13 +2,13 @@
 class_name JunkLayoutGen
 extends RefCounted
 
-# The "Regenerate layout" button: new props in Props, fences, ground and spawns stay.
-# Follows the same rules the tests check (ARCHITECTURE.txt, MAP LAYOUT).
+# the "Regenerate layout" button: new props in Props, fences, ground and spawns stay
+# follows the same rules the tests check (ARCHITECTURE.txt, MAP LAYOUT)
 
 const PROPS_DIR := "res://props/"
-const FENCE_GAP := 0.15   # Junk sits this far off the fence.
-const TOUCH_GAP := 0.3    # "touching" neighbours.
-const LANE := 3.2         # Min gap between pieces that don't touch.
+const FENCE_GAP := 0.15   # junk sits this far off the fence
+const TOUCH_GAP := 0.3    # "touching" neighbours
+const LANE := 3.2         # min gap between pieces that don't touch
 
 
 static func regenerate(chapter: JunkyardChapter, seed_value: int) -> void:
@@ -27,7 +27,7 @@ static func regenerate(chapter: JunkyardChapter, seed_value: int) -> void:
 	else:
 		rng.randomize()
 
-	# Old props out.
+	# old props out
 	for c in props.get_children():
 		props.remove_child(c)
 		c.free()
@@ -39,7 +39,7 @@ static func regenerate(chapter: JunkyardChapter, seed_value: int) -> void:
 	gen.hx = chapter.arena_size.x * 0.5
 	gen.hz = chapter.arena_size.y * 0.5
 
-	# Keep the spawns clear.
+	# keep the spawns clear
 	gen.block(chapter.marker_pos("PlayerSpawn", Vector3(0, 0, 4.5)), 3.5)
 	gen.block(chapter.marker_pos("DummySpawn", Vector3(-1.2, 0, 0.6)), 3.0)
 
@@ -58,7 +58,7 @@ class _Gen:
 	var owner: Node
 	var hx := 11.0
 	var hz := 13.0
-	var taken: Array = []   # [Vector2 centre, radius].
+	var taken: Array = []   # [Vector2 centre, radius]
 	var counts := {}
 
 
@@ -75,7 +75,7 @@ class _Gen:
 		return true
 
 
-	# Next free name for a kind (Car1, Car2 ...).
+	# next free name for a kind (Car1, Car2 ...)
 	func next_name(kind: String) -> String:
 		counts[kind] = int(counts.get(kind, 0)) + 1
 		return "%s%d" % [kind, counts[kind]]
@@ -96,7 +96,7 @@ class _Gen:
 
 	# ---- along the fences
 
-	# One random piece of big junk: [scene, name kind, width along the fence, depth, values, yaw add].
+	# one random piece of big junk: [scene, name kind, width along the fence, depth, values, yaw add]
 	func pick_border() -> Array:
 		var roll := rng.randf()
 		if roll < 0.12:
@@ -119,12 +119,12 @@ class _Gen:
 
 
 	func border() -> void:
-		# [fence line start, direction along it, inward normal, length, yaw].
+		# [fence line start, direction along it, inward normal, length, yaw]
 		var sides := [
-			[Vector2(-hx, -hz), Vector2.RIGHT, Vector2(0, 1), hx * 2.0, 0.0],      # North.
-			[Vector2(-hx, hz), Vector2.RIGHT, Vector2(0, -1), hx * 2.0, 180.0],    # South.
-			[Vector2(-hx, -hz), Vector2(0, 1), Vector2(1, 0), hz * 2.0, 90.0],     # West.
-			[Vector2(hx, -hz), Vector2(0, 1), Vector2(-1, 0), hz * 2.0, -90.0],    # East.
+			[Vector2(-hx, -hz), Vector2.RIGHT, Vector2(0, 1), hx * 2.0, 0.0],      # north
+			[Vector2(-hx, hz), Vector2.RIGHT, Vector2(0, -1), hx * 2.0, 180.0],    # south
+			[Vector2(-hx, -hz), Vector2(0, 1), Vector2(1, 0), hz * 2.0, 90.0],     # west
+			[Vector2(hx, -hz), Vector2(0, 1), Vector2(-1, 0), hz * 2.0, -90.0],    # east
 		]
 		for s in sides:
 			_fill_side(s[0], s[1], s[2], s[3], s[4])
@@ -146,7 +146,7 @@ class _Gen:
 				add(p[0], next_name(kind), Vector3(mid.x, 0, mid.y), yaw + float(p[5]), p[4])
 				taken.append([mid, r])
 
-			# Touch the next one, or leave a real lane.
+			# touch the next one, or leave a real lane
 			if rng.randf() < 0.55:
 				t += w + TOUCH_GAP
 			else:
@@ -164,7 +164,7 @@ class _Gen:
 
 
 	func islands() -> void:
-		# A wreck and a scrap pile with drums, each with a 3 m lane all round.
+		# a wreck and a scrap pile with drums, each with a 3 m lane all round
 		var a := _open_spot(2.2, Vector2(hx - 5.0, hz - 5.0), LANE)
 		if a != Vector2.INF:
 			add("car_shell", next_name("Car"), Vector3(a.x, 0, a.y), rng.randf_range(0, 360))
@@ -182,13 +182,13 @@ class _Gen:
 
 
 	func middle() -> void:
-		# One low crate for cover.
+		# one low crate for cover
 		var c := _open_spot(0.6, Vector2(hx - 4.0, hz - 4.0), 2.0)
 		if c != Vector2.INF:
 			add("crate", "Crate_A", Vector3(c.x, 0, c.y), rng.randf_range(-20, 20))
 			taken.append([c, 0.6])
 
-		# Pushable drums and tyres.
+		# pushable drums and tyres
 		for i in 3:
 			var p := _open_spot(0.4, Vector2(hx - 3.0, hz - 3.0), 1.5)
 			if p != Vector2.INF:
@@ -205,7 +205,7 @@ class _Gen:
 
 
 	func poles() -> void:
-		# A light pole near each corner, arm pointing into the yard.
+		# a light pole near each corner, arm pointing into the yard
 		var corners := [Vector2(-1, -1), Vector2(1, -1), Vector2(-1, 1), Vector2(1, 1)]
 		for k in corners.size():
 			var cn: Vector2 = corners[k]

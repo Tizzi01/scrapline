@@ -1,14 +1,14 @@
 class_name PropArt
 extends RefCounted
-# Reads the modelled props (art/props/*.glb) and pours them into a MeshKit with theme colours.
-# Glbs carry no colours, only slot / rust / shade / edge light per corner in UV and UV2.
+# reads the modelled props (art/props/*.glb) and pours them into a MeshKit with theme colours
+# glbs carry no colours, only slot / rust / shade / edge light per corner in UV + UV2
 
 enum { MAIN, MAIN_DARK, RUST, RUST_DARK, RUST_LIGHT, STEEL, STEEL_DARK, RUBBER, GLASS, WOOD, WOOD_DARK,
 	OIL, CONCRETE, PAINT2, DIRT, SHEEN }
 const SLOT_COUNT := 16
 const DIR := "res://art/props/"
 
-# File to { part to {p, and (per tri), slot, rust, shade, hl, aabb} }, per corner, triangle list.
+# file -> { part -> {p, n (per tri), slot, rust, shade, hl, aabb} }, per corner, triangle list
 static var _cache := {}
 
 
@@ -22,7 +22,7 @@ static func parts(file: String) -> Dictionary:
 		_cache[file] = out
 		return out
 
-	# Walk the scene, read every mesh node as a part.
+	# walk the scene, read every mesh node as a part
 	var root := ps.instantiate()
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
@@ -61,7 +61,7 @@ static func _read(m: Mesh) -> Dictionary:
 	var shade := PackedFloat32Array()
 	var hl := PackedFloat32Array()
 
-	# Flatten every surface into one triangle list.
+	# flatten every surface into one triangle list
 	for s in m.get_surface_count():
 		var a := m.surface_get_arrays(s)
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
@@ -76,12 +76,12 @@ static func _read(m: Mesh) -> Dictionary:
 			p.append(v[i])
 			if k % 3 == 0:
 				n.append(nn[i])
-			slot.append(clampi(int(floor(uv[i].x * SLOT_COUNT)), 0, SLOT_COUNT - 1))  # Uv.x = slot.
-			rust.append(clampf(uv[i].y, 0.0, 1.0))  # Uv.y = rust mask.
-			shade.append(uv2[i].x * 2.0)  # Uv2.x = painted shade.
-			hl.append(clampf(uv2[i].y, 0.0, 1.0))  # Uv2.y = edge light.
+			slot.append(clampi(int(floor(uv[i].x * SLOT_COUNT)), 0, SLOT_COUNT - 1))  # uv.x = slot
+			rust.append(clampf(uv[i].y, 0.0, 1.0))  # uv.y = rust mask
+			shade.append(uv2[i].x * 2.0)  # uv2.x = painted shade
+			hl.append(clampf(uv2[i].y, 0.0, 1.0))  # uv2.y = edge light
 
-	# Bounds.
+	# bounds
 	var box := AABB()
 	if not p.is_empty():
 		box = AABB(p[0], Vector3.ZERO)
@@ -90,7 +90,7 @@ static func _read(m: Mesh) -> Dictionary:
 	return {"p": p, "n": n, "slot": slot, "rust": rust, "shade": shade, "hl": hl, "aabb": box}
 
 
-# The 16 slot colours for a prop, main already has the prop's tint.
+# the 16 slot colours for a prop, main already has the prop's tint
 static func palette(th: JunkTheme, main: Color, paint2: Color) -> PackedColorArray:
 	var c := PackedColorArray()
 	c.resize(SLOT_COUNT)
@@ -113,7 +113,7 @@ static func palette(th: JunkTheme, main: Color, paint2: Color) -> PackedColorArr
 	return c
 
 
-# Pour a part into kit at xf, rusty spots blend toward theme rust by rust_amt (0..1).
+# pour a part into kit at xf, rusty spots blend toward theme rust by rust_amt (0..1)
 static func add(kit: MeshKit, file: String, part_name: String, xf: Transform3D, cols: PackedColorArray,
 		rust_amt: float, th: JunkTheme, edge_light := 1.0) -> void:
 	var d := part(file, part_name)
@@ -134,14 +134,14 @@ static func add(kit: MeshKit, file: String, part_name: String, xf: Transform3D, 
 			var i := t + k
 			var c: Color = cols[slot[i]]
 
-			# Rust: light to mid to dark as it gets heavier.
+			# rust: light -> mid -> dark as it gets heavier
 			var r := rust[i] * rk
 			if r > 0.0:
 				var rc := (th.rust_light.lerp(th.rust, smoothstep(0.0, 0.5, r))
 						.lerp(th.rust_dark, smoothstep(0.55, 1.4, r)))
 				c = c.lerp(rc, clampf(r * 1.1, 0.0, 1.0))
 
-			# Painted shade and edge light.
+			# painted shade + edge light
 			var s := shade[i]
 			c = Color(c.r * s, c.g * s, c.b * s)
 			var h := hl[i] * edge_light
@@ -151,7 +151,7 @@ static func add(kit: MeshKit, file: String, part_name: String, xf: Transform3D, 
 		kit.tri_cols(xf * p[t], xf * p[t + 1], xf * p[t + 2], cc[0], cc[1], cc[2], nb * nrm[t / 3])
 
 
-# Box around a part after xf (collision helper).
+# box around a part after xf (collision helper)
 static func aabb_of(file: String, part_name: String, xf := Transform3D()) -> AABB:
 	var d := part(file, part_name)
 	if d.is_empty():

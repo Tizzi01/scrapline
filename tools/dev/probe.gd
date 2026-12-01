@@ -1,14 +1,14 @@
 extends SceneTree
-# Dev probe: engine classes and rig numbers. Godot --headless --path . -s res://tools/dev/probe.gd.
+# dev probe: engine classes + rig numbers. godot --headless --path . -s res://tools/dev/probe.gd
 func _init() -> void:
-	# Which IK classes this engine has.
+	# which IK classes this engine has
 	for c in [
 		"TwoBoneIK3D", "FABRIK3D", "CCDIK3D", "LookAtModifier3D",
 		"AimModifier3D", "JacobianIK3D", "SplineIK3D"
 	]:
 		print(c, " ", ClassDB.class_exists(c))
 
-	# Hinge rest pose of the bones we care about.
+	# hinge rest pose of the bones we care about
 	var root := (load("res://art/hero/hinge.glb") as PackedScene).instantiate()
 	var sk := root.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	print("sk xf ", sk.transform, " path ", root.get_path_to(sk))
@@ -19,7 +19,7 @@ func _init() -> void:
 		var i := sk.find_bone(b)
 		print(b, " ", sk.get_bone_global_rest(i).origin, " basisY ", sk.get_bone_global_rest(i).basis.y)
 
-	# Katana surfaces: emission, vertex count, centroid.
+	# katana surfaces: emission, vertex count, centroid
 	var k := (load("res://art/hero/katana_A.glb") as PackedScene).instantiate()
 	for n in k.find_children("*", "MeshInstance3D", true, false):
 		var mi := n as MeshInstance3D

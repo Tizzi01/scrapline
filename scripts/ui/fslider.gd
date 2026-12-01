@@ -1,6 +1,6 @@
 class_name FSlider
 extends Control
-# Thumb-sized slider, godot's HSlider is tiny on a phone.
+# thumb-sized slider, godot's HSlider is tiny on a phone
 
 signal changed(v: float)
 
@@ -19,7 +19,7 @@ func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
 
 
-# Set without firing changed.
+# set without firing changed
 func set_value_silent(v: float) -> void:
 	value = clampf(v, min_v, max_v)
 	queue_redraw()
@@ -53,7 +53,7 @@ func _draw() -> void:
 	var r := clampf((value - min_v) / maxf(0.0001, max_v - min_v), 0.0, 1.0)
 	var x := PAD + r * (size.x - PAD * 2.0)
 
-	# Track, filled part, thumb.
+	# track, filled part, thumb
 	draw_line(Vector2(PAD, y), Vector2(size.x - PAD, y), Color(1, 1, 1, 0.14), 8.0, true)
 	draw_line(Vector2(PAD, y), Vector2(x, y), UIStyle.accent(), 8.0, true)
 	draw_circle(Vector2(x, y), 24.0, UIStyle.INK)

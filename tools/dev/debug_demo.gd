@@ -1,5 +1,5 @@
 extends SceneTree
-# Dev: plays the ?demo=slash stroke headless, prints the trail state when it freezes.
+# dev: plays the ?demo=slash stroke headless, prints the trail state when it freezes
 var main: Node
 var f := 0
 
@@ -17,7 +17,7 @@ func _process(_d: float) -> bool:
 	if f == 2:
 		main.call("_demo_slash")
 
-	# Every 5 frames: trail dump.
+	# every 5 frames: trail dump
 	if f > 2 and f % 5 == 0:
 		var am := sl.trail.am
 		var ages := str(sl.trail.samples.map(func(s): return snappedf(float(s[2]), 0.001)).slice(0, 6))

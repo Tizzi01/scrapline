@@ -1,14 +1,14 @@
 @tool
 class_name JunkProp
 extends Node3D
-# Base for every junkyard prop, each prop is its own scene in res://props/.
-# Rebuilds mesh and collision from its exports, colours come from the theme.
+# base for every junkyard prop, each prop is its own scene in res://props/
+# rebuilds mesh + collision from its exports, colours come from the theme
 
-@export var palette: JunkTheme: ## Empty = res://themes/junkyard.tres.
+@export var palette: JunkTheme: ## empty = res://themes/junkyard.tres
 	set(v):
 		palette = v
 		_changed()
-@export var variation := 0: ## 0 = picked from the position, so copies differ.
+@export var variation := 0: ## 0 = picked from the position, so copies differ
 	set(v):
 		variation = v
 		_changed()
@@ -16,7 +16,7 @@ extends Node3D
 	set(v):
 		rust = v
 		_changed()
-@export var tint := Color(1, 1, 1, 1): ## Multiplies the main colour.
+@export var tint := Color(1, 1, 1, 1): ## multiplies the main colour
 	set(v):
 		tint = v
 		_changed()
@@ -24,8 +24,8 @@ extends Node3D
 	set(v):
 		pushable = v
 		_changed()
-@export_range(0.0, 2.0) var ground_stain := 1.0 ## How much the ground darkens under it (0 = none).
-@export_range(0.0, 2.0, 0.05) var outline_scale := 1.0: ## Multiplies the theme outline width.
+@export_range(0.0, 2.0) var ground_stain := 1.0 ## how much the ground darkens under it (0 = none)
+@export_range(0.0, 2.0, 0.05) var outline_scale := 1.0: ## multiplies the theme outline width
 	set(v):
 		outline_scale = v
 		_changed()
@@ -37,11 +37,11 @@ var _built := false
 
 func _ready() -> void:
 	if _chapter_builds_me():
-		return  # The chapter builds props in slices during the loading screen.
+		return  # the chapter builds props in slices during the loading screen
 	rebuild()
 
 
-# True in the game while our chapter is still loading (it calls rebuild() on us itself).
+# true in the game while our chapter is still loading (it calls rebuild() on us itself)
 func _chapter_builds_me() -> bool:
 	if Engine.is_editor_hint():
 		return false
@@ -67,7 +67,7 @@ func make_rng() -> RandomNumberGenerator:
 	if variation != 0:
 		r.seed = variation
 	else:
-		# Seed from the position (10 cm grid) and name.
+		# seed from the position (10 cm grid) + name
 		var p := position
 		var cell := Vector3i(roundi(p.x * 10.0), roundi(p.y * 10.0), roundi(p.z * 10.0))
 		r.seed = hash(cell) + hash(name)
@@ -80,17 +80,17 @@ func main_col(c: Color) -> Color:
 
 # ---- overrides
 
-# Fill `kit` with parts and `shapes` with [Shape3D, Transform3D] pairs.
+# fill `kit` with parts and `shapes` with [Shape3D, Transform3D] pairs
 func _build(_kit: MeshKit, _shapes: Array, _rng: RandomNumberGenerator, _th: JunkTheme) -> void:
 	pass
 
 
-# True if this prop can be a RigidBody3D.
+# true if this prop can be a RigidBody3D
 func can_push() -> bool:
 	return false
 
 
-# False for low props, their shadow is too small to matter (saves a draw call).
+# false for low props, their shadow is too small to matter (saves a draw call)
 func casts_shadow() -> bool:
 	return true
 
@@ -99,7 +99,7 @@ func push_mass() -> float:
 	return 15.0
 
 
-# Radius of the ground stain under the prop.
+# radius of the ground stain under the prop
 func footprint() -> float:
 	return 0.8
 
@@ -112,7 +112,7 @@ func rebuild() -> void:
 			remove_child(c)
 			c.queue_free()
 
-	# Mesh parts and shapes from the prop.
+	# mesh parts + shapes from the prop
 	var th := theme_res()
 	var rng := make_rng()
 	var kit := MeshKit.new(rng, th)
@@ -120,7 +120,7 @@ func rebuild() -> void:
 	var shapes := []
 	_build(kit, shapes, rng, th)
 
-	# Body, rigid only if pushable and the prop allows it.
+	# body, rigid only if pushable and the prop allows it
 	var rigid := pushable and can_push()
 	if rigid:
 		var rb := RigidBody3D.new()
@@ -143,7 +143,7 @@ func rebuild() -> void:
 		body.add_to_group("pushable")
 	add_child(body)
 
-	# The one mesh.
+	# the one mesh
 	mesh_instance = MeshInstance3D.new()
 	mesh_instance.name = "Mesh"
 	mesh_instance.mesh = kit.commit()
@@ -153,7 +153,7 @@ func rebuild() -> void:
 	body.add_child(mesh_instance)
 	_extra_meshes(body, rng, th)
 
-	# Collision.
+	# collision
 	for s in shapes:
 		var cs := CollisionShape3D.new()
 		cs.shape = s[0]
@@ -162,24 +162,24 @@ func rebuild() -> void:
 	_built = true
 
 
-# Override to add meshes with other materials (lamp glass, oil).
+# override to add meshes with other materials (lamp glass, oil)
 func _extra_meshes(_parent: Node3D, _rng: RandomNumberGenerator, _th: JunkTheme) -> void:
 	pass
 
 
 # ---- helpers for the prop scripts
 
-# Pour a modelled part (res://art/props/<file>.glb) into the kit with our rust and theme.
+# pour a modelled part (res://art/props/<file>.glb) into the kit with our rust + theme
 func art(kit: MeshKit, file: String, part: String, xf: Transform3D, cols: PackedColorArray) -> void:
 	PropArt.add(kit, file, part, xf, cols, rust, theme_res())
 
 
-# Slot palette: tinted main colour and a second paint.
+# slot palette: tinted main colour + a second paint
 func art_palette(th: JunkTheme, main: Color, paint2: Color) -> PackedColorArray:
 	return PropArt.palette(th, main_col(main), paint2)
 
 
-# Box shape that fits an AABB, shrunk by `inset` on x / z so the outline hugs it.
+# box shape that fits an AABB, shrunk by `inset` on x / z so the outline hugs it
 static func aabb_shape(box: AABB, inset := 0.04) -> Array:
 	var s := BoxShape3D.new()
 	var sx := maxf(0.1, box.size.x - inset * 2.0)

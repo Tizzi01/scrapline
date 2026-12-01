@@ -1,7 +1,7 @@
 class_name RobotAttack
 extends Node
-# Makes a junk robot chase Hinge and swing at him.
-# Lives as a child of a CyborgDummy, the AttackDirector adds it.
+# makes a junk robot chase hinge and swing at him
+# lives as a child of a CyborgDummy, the AttackDirector adds it
 
 enum State { IDLE, CHASE, WINDUP, SWING, RECOVER }
 
@@ -22,9 +22,9 @@ var circle_sign := 1.0
 func _ready() -> void:
 	robot = get_parent() as CyborgDummy
 	robot.walking = false
-	circle_sign = 1.0 if randf() < 0.5 else -1.0   # Which way it circles while waiting.
+	circle_sign = 1.0 if randf() < 0.5 else -1.0   # which way it circles while waiting
 
-	# Red glow on the head, this is the "watch out" tell.
+	# red glow on the head, this is the "watch out" tell
 	tell_light = OmniLight3D.new()
 	tell_light.light_color = Color(1.0, 0.25, 0.15)
 	tell_light.omni_range = 2.2
@@ -64,13 +64,13 @@ func _go(next: State) -> void:
 
 
 
-# Just chilling until Hinge gets close.
+# just chilling until hinge gets close
 func _idle(dist: float) -> void:
 	if dist < settings.notice_range and health.alive:
 		_go(State.CHASE)
 
 
-# Walk at Hinge, stop when close enough to swing.
+# walk at hinge, stop when close enough to swing
 func _chase(delta: float, to: Vector3, dist: float) -> void:
 	if dist > settings.notice_range * 1.3 or not health.alive:
 		robot.velocity = Vector3.ZERO
@@ -86,7 +86,7 @@ func _chase(delta: float, to: Vector3, dist: float) -> void:
 		_go(State.WINDUP)
 		return
 
-	# Do not stack on the other robots, nudge away from anyone too close.
+	# dont stack on the other robots, nudge away from anyone too close
 	var push := Vector3.ZERO
 	for o in get_tree().get_nodes_in_group("enemy"):
 		if o == robot or not (o is Node3D):
@@ -97,7 +97,7 @@ func _chase(delta: float, to: Vector3, dist: float) -> void:
 		if d > 0.01 and d < 1.5:
 			push += away / d * (1.5 - d)
 
-	# Walk in, or if its not my turn yet, circle around him.
+	# walk in, or if its not my turn yet, circle around him
 	var dir := to.normalized()
 	if close:
 		dir = Vector3(-dir.z, 0.0, dir.x) * circle_sign * 0.5
@@ -105,20 +105,20 @@ func _chase(delta: float, to: Vector3, dist: float) -> void:
 	robot.move_and_slide()
 	robot.position.y = 0.0
 
-	# Little bounce so it looks like walking.
+	# little bounce so it looks like walking
 	robot.model.position.y = absf(sin(Time.get_ticks_msec() * 0.012)) * 0.06
 
 
-# The tell: leans back, arm goes up, head glows red.
+# the tell: leans back, arm goes up, head glows red
 func _windup(delta: float, to: Vector3) -> void:
 	_face(delta, to, 4.0)
 
 	var t := clampf(timer / settings.windup_time, 0.0, 1.0)
 	tell_light.light_energy = t * 3.0
-	_lean(-0.35 * t)            # Lean back.
-	_arm(1.3 * t, 0.0)          # Arm goes up.
+	_lean(-0.35 * t)            # lean back
+	_arm(1.3 * t, 0.0)          # arm goes up
 
-	# Shake right before it swings so you know its coming.
+	# shake right before it swings so u know its coming
 	if t > 0.75:
 		robot.model.position.x = sin(timer * 90.0) * 0.03
 
@@ -128,14 +128,14 @@ func _windup(delta: float, to: Vector3) -> void:
 		_go(State.SWING)
 
 
-# The actual hit, arm slams forward and down.
+# the actual hit, arm slams forward and down
 func _swing(to: Vector3, dist: float) -> void:
 	var t := clampf(timer / settings.swing_time, 0.0, 1.0)
-	_lean(0.45 * t)                         # Lean into it.
-	_arm(1.3 - 1.7 * t, -1.2 * t)           # Arm slams down in front.
+	_lean(0.45 * t)                         # lean into it
+	_arm(1.3 - 1.7 * t, -1.2 * t)           # arm slams down in front
 	tell_light.light_energy = 3.0 * (1.0 - t)
 
-	# Hit lands halfway through the swing.
+	# hit lands halfway through the swing
 	if not hit_done and t >= 0.5:
 		hit_done = true
 		var in_front := to.normalized().dot(_forward()) > 0.3
@@ -147,7 +147,7 @@ func _swing(to: Vector3, dist: float) -> void:
 		_go(State.RECOVER)
 
 
-# Open window, this is when you punish it.
+# open window, this is when u punish it
 func _recover() -> void:
 	var t := clampf(timer / settings.recover_time, 0.0, 1.0)
 	_lean(0.45 * (1.0 - t))
@@ -159,7 +159,7 @@ func _recover() -> void:
 		_go(State.CHASE)
 
 
-# Turn the robot toward Hinge.
+# turn the robot toward hinge
 func _face(delta: float, to: Vector3, speed: float) -> void:
 	if to.length() < 0.05:
 		return
@@ -171,13 +171,13 @@ func _forward() -> Vector3:
 	return Vector3(sin(robot.rotation.y), 0.0, cos(robot.rotation.y))
 
 
-# Tilt the torso (the robot's wobble spring takes it from here).
+# tilt the torso (the robot's wobble spring takes it from here)
 func _lean(x: float) -> void:
 	robot._wobble = Vector2(x, 0.0)
 	robot._wobble_v = Vector2.ZERO
 
 
-# Right arm angles, skip if it got cut off.
+# right arm angles, skip if it got cut off
 func _arm(up: float, fwd: float) -> void:
 	var arm: Dictionary = robot.parts.get("arm_r", {})
 	if arm.get("attached", false):

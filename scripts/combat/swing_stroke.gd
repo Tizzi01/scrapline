@@ -1,23 +1,23 @@
 class_name SwingStroke
 extends RefCounted
-# One drawn stroke, pure data (no nodes so the tests can poke it directly).
-# Points are flat offsets from Hinge, ink and winding caps live here.
+# one drawn stroke, pure data (no nodes so the tests can poke it directly)
+# points are flat offsets from HINGE, ink + winding caps live here
 
-const MIN_STEP := 0.04      # Points closer than this (m) get skipped.
-const SUB_STEP := 0.12      # Long finger jumps get split into steps this long (m).
-const CENTRE := 0.12        # Points this close to Hinge do not count toward the rotation.
+const MIN_STEP := 0.04      # points closer than this (m) get skipped
+const SUB_STEP := 0.12      # long finger jumps get split into steps this long (m)
+const CENTRE := 0.12        # points this close to HINGE dont count toward the rotation
 
 var pts := PackedVector3Array()
-var cum := PackedFloat32Array()   # Arc length at each point.
+var cum := PackedFloat32Array()   # arc length at each point
 var length := 0.0
 var radius := 2.6
 var ink := 12.0
 var max_rot := TAU * 0.75
-var rot := 0.0                     # Winding so far (rad, signed, around Hinge).
+var rot := 0.0                     # winding so far (rad, signed, around HINGE)
 var rot_min := 0.0
 var rot_max := 0.0
-var full := false                  # Ink or rotation used up.
-var clamped := 0                   # Points pulled back onto the ring edge.
+var full := false                  # ink or rotation used up
+var clamped := 0                   # points pulled back onto the ring edge
 var out_of_ink := false
 var out_of_turn := false
 
@@ -35,7 +35,7 @@ func reset() -> void:
 	out_of_turn = false
 
 
-# Start at `p`, false (and empty) if it starts outside the ring.
+# start at `p`, false (and empty) if it starts outside the ring
 func begin(p: Vector3, ring_radius: float, ink_len: float, max_rotation: float) -> bool:
 	reset()
 	radius = ring_radius
@@ -66,12 +66,12 @@ func sweep() -> float:
 	return rot_max - rot_min
 
 
-# Next finger point, true if the line grew.
+# next finger point, true if the line grew
 func add(p: Vector3) -> bool:
 	if pts.is_empty() or full:
 		return false
 
-	# Pull it back onto the ring edge.
+	# pull it back onto the ring edge
 	p.y = 0.0
 	if p.length() > radius:
 		p = p.normalized() * radius * 0.999
@@ -82,7 +82,7 @@ func add(p: Vector3) -> bool:
 	if d < MIN_STEP:
 		return false
 
-	# Big jump, feed it in small steps.
+	# big jump, feed it in small steps
 	var n := maxi(1, ceili(d / SUB_STEP))
 	var grew := false
 	for i in n:
@@ -99,7 +99,7 @@ func _push(q: Vector3) -> bool:
 		return false
 	var k := 1.0
 
-	# The winding around Hinge.
+	# the winding around HINGE
 	if prev.length() > CENTRE and q.length() > CENTRE:
 		var da := wrapf(atan2(q.z, q.x) - atan2(prev.z, prev.x), -PI, PI)
 		var nr := rot + da
@@ -109,20 +109,20 @@ func _push(q: Vector3) -> bool:
 			out_of_turn = true
 			full = true
 
-	# The ink.
+	# the ink
 	if length + d * k > ink:
 		k = minf(k, clampf((ink - length) / d, 0.0, 1.0))
 		out_of_ink = true
 		full = true
 
-	# Cut the step short if we ran out.
+	# cut the step short if we ran out
 	if k < 1.0:
 		q = prev.lerp(q, k)
 		d *= k
 	if d < 1e-4:
 		return false
 
-	# Acceptable commit it.
+	# ok commit it
 	if prev.length() > CENTRE and q.length() > CENTRE:
 		rot += wrapf(atan2(q.z, q.x) - atan2(prev.z, prev.x), -PI, PI)
 		rot_min = minf(rot_min, rot)
@@ -134,7 +134,7 @@ func _push(q: Vector3) -> bool:
 
 
 func _index(s: float) -> int:
-	# Last point with cum <= s (binary search).
+	# last point with cum <= s (binary search)
 	var lo := 0
 	var hi := cum.size() - 1
 	while lo < hi:
@@ -146,7 +146,7 @@ func _index(s: float) -> int:
 	return mini(lo, maxi(0, pts.size() - 2))
 
 
-# Point `s` metres along the line (clamped to the ends).
+# point `s` metres along the line (clamped to the ends)
 func at(s: float) -> Vector3:
 	if pts.size() == 1:
 		return pts[0]
@@ -156,7 +156,7 @@ func at(s: float) -> Vector3:
 	return pts[i].lerp(pts[i + 1], (s - cum[i]) / maxf(seg, 1e-5))
 
 
-# Line direction at `s` (unit, flat), smoothed over a few cm.
+# line direction at `s` (unit, flat), smoothed over a few cm
 func tangent(s: float) -> Vector3:
 	if pts.size() < 2:
 		return Vector3.ZERO
@@ -164,11 +164,11 @@ func tangent(s: float) -> Vector3:
 	var b := at(s + 0.08)
 	var t := b - a
 	if t.length() < 1e-4:
-		t = pts[pts.size() - 1] - pts[0]  # Too short, use the whole line.
+		t = pts[pts.size() - 1] - pts[0]  # too short, use the whole line
 	return t.normalized() if t.length() > 1e-4 else Vector3.ZERO
 
 
-# Point closest to Hinge (for the step back).
+# point closest to HINGE (for the step back)
 func closest() -> Vector3:
 	var best := pts[0] if not pts.is_empty() else Vector3.ZERO
 	for p in pts:
@@ -177,7 +177,7 @@ func closest() -> Vector3:
 	return best
 
 
-# Distance from a flat offset to the line (tests).
+# distance from a flat offset to the line (tests)
 func distance_to(p: Vector3) -> float:
 	p.y = 0.0
 	if pts.size() == 1:

@@ -1,7 +1,7 @@
 class_name AttackDirector
 extends Node
-# Turns on robots fighting back: every robot gets a RobotAttack and Hinge gets hearts.
-# This node sits in main.tscn, tweak the knobs on settings in the inspector.
+# turns on robots fighting back: every robot gets a RobotAttack and hinge gets hearts
+# this node sits in main.tscn, tweak the knobs on settings in the inspector
 
 @export var settings: AttackSettings
 @export var enabled := true
@@ -18,7 +18,7 @@ var _attackers: Array = []
 
 
 func _ready() -> void:
-	# Only when main is the real game (tests load main inside their own scene).
+	# only when main is the real game (tests load main inside their own scene)
 	if not enabled or get_tree().current_scene != get_parent():
 		return
 	if settings == null:
@@ -27,7 +27,7 @@ func _ready() -> void:
 	player = get_node(player_path) as Player
 	var spawner := get_node(spawner_path)
 
-	# Hinge gets hearts.
+	# hinge gets hearts
 	health = HingeHealth.new()
 	health.name = "HingeHealth"
 	health.settings = settings
@@ -36,7 +36,7 @@ func _ready() -> void:
 	_build_bar()
 	health.changed.connect(_on_hp)
 
-	# Every robot, now and later, can fight back.
+	# every robot, now and later, can fight back
 	spawner.spawned.connect(_arm_robot)
 	for r in get_tree().get_nodes_in_group("enemy"):
 		_arm_robot(r)
@@ -55,7 +55,7 @@ func _arm_robot(r: Node) -> void:
 	r.add_child(a)
 
 
-# Hearts in the top left: uses HUD/Combat/Hearts if its in the scene, else builds its own.
+# hearts in the top left: uses HUD/Combat/Hearts if its in the scene, else builds its own
 func _build_bar() -> void:
 	var in_hud := get_tree().current_scene.get_node_or_null("HUD/Combat/Hearts") as HBoxContainer
 	if in_hud != null:
@@ -77,7 +77,7 @@ func _build_bar() -> void:
 		bar.add_child(c)
 
 
-# Robots ask for a turn before winding up, keeps it fair when there is a crowd.
+# robots ask for a turn before winding up, keeps it fair when theres a crowd
 func try_attack(r: RobotAttack) -> bool:
 	_attackers = _attackers.filter(func(x): return is_instance_valid(x) and x.robot != null and x.robot.alive and x.state in [RobotAttack.State.WINDUP, RobotAttack.State.SWING])
 	if r in _attackers:

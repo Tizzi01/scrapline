@@ -1,8 +1,8 @@
 @tool
 class_name SwingRing
 extends MeshInstance3D
-# The dotted swing range circle under Hinge, plus the ink meter arc and the recovery refill.
-# Slasher keeps it under him and drives the meter / ready values.
+# the dotted swing range circle under HINGE, plus the ink meter arc and the recovery refill
+# Slasher keeps it under him and drives the meter / ready values
 
 var radius := 2.6
 var mat: ShaderMaterial
@@ -22,7 +22,7 @@ func _ready() -> void:
 	mat.shader = shader()
 	mat.render_priority = 1
 
-	# Colours.
+	# colours
 	var th := JunkTheme.get_default()
 	mat.set_shader_parameter("meter_color", Color(th.slash_trail.lightened(0.2), 0.8))
 	mat.set_shader_parameter("dot_color", Color(1.0, 0.98, 0.94, 1.0))
@@ -33,7 +33,7 @@ func _ready() -> void:
 	set_radius(radius)
 
 
-# The mesh and material are made in code, so the editor never saves them into the scene.
+# the mesh + material are made in code, so the editor never saves them into the scene
 func _validate_property(p: Dictionary) -> void:
 	if p.name == "mesh" or p.name == "material_override":
 		p.usage &= ~PROPERTY_USAGE_STORAGE
@@ -48,7 +48,7 @@ func set_radius(r: float) -> void:
 		mat.set_shader_parameter("radius", r)
 
 
-# The shader's angle for a flat offset, atan2(z, x).
+# the shader's angle for a flat offset, atan2(z, x)
 static func angle_of(v: Vector3) -> float:
 	return atan2(v.z, v.x)
 
@@ -57,7 +57,7 @@ func follow(p: Vector3) -> void:
 	global_position = Vector3(p.x, 0.022, p.z)
 
 
-# Used = 0..1 of the allowed stroke, start = angle it began at, dir = +1 / -1.
+# used = 0..1 of the allowed stroke, start = angle it began at, dir = +1 / -1
 func set_meter(on: bool, used: float, start: float, dir: float, span: float) -> void:
 	mat.set_shader_parameter("meter_on", 1.0 if on else 0.0)
 	mat.set_shader_parameter("meter", clampf(used, 0.0, 1.0))
@@ -66,7 +66,7 @@ func set_meter(on: bool, used: float, start: float, dir: float, span: float) -> 
 	mat.set_shader_parameter("meter_span", span)
 
 
-# Overall opacity 0..1, eased in _process so it never pops.
+# overall opacity 0..1, eased in _process so it never pops
 func set_alpha(a: float) -> void:
 	_alpha_want = clampf(a, 0.0, 1.0)
 

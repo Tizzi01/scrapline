@@ -1,17 +1,17 @@
 @tool
 extends Node3D
-# Flat ground decal from ground_decals.glb: oily stain, drip trail or tyre tracks.
-# Ground material (matte, no outline), no collision, no shadow, one draw call.
+# flat ground decal from ground_decals.glb: oily stain, drip trail or tyre tracks
+# ground material (matte, no outline), no collision, no shadow, one draw call
 
 @export_enum("stain_a", "stain_b", "tracks") var kind := "stain_a":
 	set(v):
 		kind = v
 		_rebuild()
-@export_range(0.2, 4.0) var size := 1.0: ## Scale (tracks: 1 = 4 m long, 1.6 m gauge).
+@export_range(0.2, 4.0) var size := 1.0: ## scale (tracks: 1 = 4 m long, 1.6 m gauge)
 	set(v):
 		size = v
 		_rebuild()
-@export_range(0.0, 1.0) var strength := 0.6: ## 0 = same as the ground, 1 = full dark dirt.
+@export_range(0.0, 1.0) var strength := 0.6: ## 0 = same as the ground, 1 = full dark dirt
 	set(v):
 		strength = v
 		_rebuild()
@@ -42,14 +42,14 @@ func _rebuild() -> void:
 		else hash(Vector2i(roundi(position.x * 10.0), roundi(position.z * 10.0)))
 	)
 
-	# Dirt colour between ground and dark dirt.
+	# dirt colour between ground and dark dirt
 	var cols := PropArt.palette(th, th.dirt_dark, th.dirt_dark)
 	cols[PropArt.DIRT] = th.ground_b.lerp(th.dirt_dark, strength)
 	var kit := MeshKit.new(rng)
 	kit.ao_h = 0.0
 	kit.face_jitter = 0.0
 
-	# Stains get a random turn, tracks keep the node's direction.
+	# stains get a random turn, tracks keep the node's direction
 	var b := Basis.from_scale(Vector3.ONE * size)
 	if kind != "tracks":
 		b = Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * b

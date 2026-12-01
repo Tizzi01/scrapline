@@ -1,7 +1,7 @@
 @tool
 extends JunkProp
-# A run of corrugated fence panels along local +X, centred on the node, yard side is local +Z.
-# The wall's inner face sits exactly at local z = 0, optional gate is welded shut (still solid).
+# a run of corrugated fence panels along local +X, centred on the node, yard side is local +Z
+# the wall's inner face sits exactly at local z = 0, optional gate is welded shut (still solid)
 
 @export var length := 22.0:
 	set(v):
@@ -23,7 +23,7 @@ extends JunkProp
 	set(v):
 		panel_max = v
 		_changed()
-@export var gate_at := -999.0: ## Local x of the gate centre (-999 = no gate).
+@export var gate_at := -999.0: ## local x of the gate centre (-999 = no gate)
 	set(v):
 		gate_at = v
 		_changed()
@@ -48,7 +48,7 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 	var g0 := gate_at - gate_width * 0.5
 	var g1 := gate_at + gate_width * 0.5
 
-	# Walk along x, panel by panel, gate drops in where it sits.
+	# walk along x, panel by panel, gate drops in where it sits
 	while x < end - 0.05:
 		if has_gate and x >= g0 - 0.05 and x < g1:
 			_gate(kit, g0, g1, rng, th)
@@ -59,17 +59,17 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 		if has_gate and x < g0:
 			stop = g0
 		if x + w > stop - 0.6:
-			w = stop - x  # Stretch to the end, no tiny last panel.
+			w = stop - x  # stretch to the end, no tiny last panel
 		_panel(kit, x, w, rng.randf_range(height_min, height_max), rng, th)
 		x += w
 
-	# One wall for the whole run.
+	# one wall for the whole run
 	var hh := maxf(height_max, 1.0) + 1.0
 	shapes.append(box_shape(Vector3(length + 0.4, hh, 0.3), Vector3(0, hh * 0.5, -0.15)))
 
 
 func _panel(kit: MeshKit, x0: float, w: float, h: float, rng: RandomNumberGenerator, th: JunkTheme) -> void:
-	# Colour: mostly rust shades, sometimes paint.
+	# colour: mostly rust shades, sometimes paint
 	var pick := rng.randf()
 	var base := (
 		th.rust if pick < 0.45
@@ -82,7 +82,7 @@ func _panel(kit: MeshKit, x0: float, w: float, h: float, rng: RandomNumberGenera
 	var v := rng.randf()
 	var part := "fence_a" if v < 0.5 else ("fence_b" if v < 0.75 else "fence_c")
 
-	# Panels are modelled 2.2 m wide, 2.5 m tall, from x = 0, sheet just behind z = 0.
+	# panels are modelled 2.2 m wide, 2.5 m tall, from x = 0, sheet just behind z = 0
 	var b := Basis(Vector3.RIGHT, deg_to_rad(lean)) * Basis.from_scale(Vector3(w / 2.2, h / 2.5, 1.0))
 	art(kit, "fence_panel", part, Transform3D(b, Vector3(x0, 0, 0)), cols)
 
@@ -91,20 +91,20 @@ func _gate(kit: MeshKit, g0: float, g1: float, rng: RandomNumberGenerator, th: J
 	var h := clampf(height_max * 0.95, 1.4, 2.4)
 	var steel := JunkTheme.vary(th.steel, rng)
 
-	# Posts and rails.
+	# posts + rails
 	for x in [g0, (g0 + g1) * 0.5, g1]:
 		kit.cyl(0.08, 0.08, h + 0.3, 6, MeshKit.xf(Vector3(x, (h + 0.3) * 0.5, -0.05)), th.steel_dark)
 	for yy in [0.2, h * 0.55, h]:
 		kit.box(Vector3(g1 - g0, 0.07, 0.07), MeshKit.xf(Vector3((g0 + g1) * 0.5, yy, -0.05)), steel)
 
-	# Bars.
+	# bars
 	var bars := int((g1 - g0) / 0.22)
 	for i in bars:
 		var x := g0 + (g1 - g0) * (i + 0.5) / bars
 		var bar_at := MeshKit.xf(Vector3(x, h * 0.5 + 0.1, -0.05))
 		kit.box(Vector3(0.03, h - 0.2, 0.03), bar_at, steel.darkened(0.1))
 
-	# Diagonal braces.
+	# diagonal braces
 	var half := (g1 - g0) * 0.5
 	var ang := rad_to_deg(atan2(h - 0.2, half))
 	kit.box(
@@ -116,6 +116,6 @@ func _gate(kit: MeshKit, g0: float, g1: float, rng: RandomNumberGenerator, th: J
 		MeshKit.xf(Vector3(g1 - half * 0.5, h * 0.5 + 0.1, -0.03), Vector3(0, 0, -ang)), steel
 	)
 
-	# Chain and lock in the middle.
+	# chain and lock in the middle
 	var lock_at := MeshKit.xf(Vector3((g0 + g1) * 0.5 + 0.12, h * 0.55, 0.02))
 	kit.box(Vector3(0.16, 0.2, 0.08), lock_at, th.rust_dark)
