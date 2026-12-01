@@ -1,8 +1,13 @@
 class_name ComboSystem
 extends Node
-# detects two-power combos fired within WINDOW seconds and fires a bonus burst
+# detects combos: two powers within WINDOW seconds (COMBOS), or three in a row, each within
+# WINDOW of the one before (TRIPLES, checked first). Fires a bonus burst.
 
 const WINDOW := 3.0
+
+const TRIPLES := {
+	"TimeStop+ShadowStep+WarpStrike": "Zero Hour",
+}
 
 const COMBOS := {
 	"TimeStop+WarpStrike": "Ghost Strike",
@@ -22,11 +27,15 @@ const COMBO_COLORS := {
 	"Shadow Bolt": Color(0.5, 0.3, 1.0),
 	"Singularity": Color(1.0, 1.0, 1.0),
 	"Iron Maiden": Color(0.4, 0.85, 1.0),
+	"Zero Hour": Color(0.85, 0.95, 1.0),
 }
 
 var combos_fired := 0   # shown in the help panel
+var landed := {}        # combo name -> true once landed this session (help panel checklist)
 var _last_power := ""
 var _last_time := 0.0
+var _prev_power := ""   # the one before _last_power, for three-power combos
+var _prev_time := 0.0
 
 
 func _ready() -> void:
@@ -37,16 +46,45 @@ func _ready() -> void:
 
 func _on_activated(power_name: String) -> void:
 	var now := Time.get_ticks_msec() / 1000.0
-	if _last_power != "" and now - _last_time <= WINDOW:
-		var combo_key := _last_power + "+" + power_name
-		if combo_key in COMBOS:
-			combos_fired += 1
-			var od := get_parent().get_node_or_null("Overdrive") as Overdrive
-			if od != null:
-				od.add_charge(2.0)   # a combo is worth two kills on the overdrive meter
-			_fire(COMBOS[combo_key])
+	var chained := _last_power != "" and now - _last_time <= WINDOW
+	var chained3 := chained and _prev_power != "" and _last_time - _prev_time <= WINDOW
+
+	var triple_key := _prev_power + "+" + _last_power + "+" + power_name
+	var pair_key := _last_power + "+" + power_name
+	if chained3 and triple_key in TRIPLES:
+		_landed(TRIPLES[triple_key], 4.0)   # three in a row is worth four kills on the overdrive meter
+		_fire(TRIPLES[triple_key])
+	elif chained and pair_key in COMBOS:
+		_landed(COMBOS[pair_key], 2.0)   # a combo is worth two kills on the overdrive meter
+		_fire(COMBOS[pair_key])
+
+	_prev_power = _last_power
+	_prev_time = _last_time
 	_last_power = power_name
 	_last_time = now
+
+
+# power node names that would land a combo if used next (pairs after the last power,
+# plus the third power of a three-in-a-row). The combo bar and the button glow both use this.
+func next_options() -> Array[String]:
+	var out: Array[String] = []
+	for k in COMBOS:
+		var pair := String(k).split("+")
+		if pair[0] == _last_power and not out.has(pair[1]):
+			out.append(pair[1])
+	for k in TRIPLES:
+		var t := String(k).split("+")
+		if t[0] == _prev_power and t[1] == _last_power and not out.has(t[2]):
+			out.append(t[2])
+	return out
+
+
+func _landed(combo_name: String, overdrive_kills: float) -> void:
+	combos_fired += 1
+	landed[combo_name] = true
+	var od := get_parent().get_node_or_null("Overdrive") as Overdrive
+	if od != null:
+		od.add_charge(overdrive_kills)
 
 
 func _fire(combo_name: String) -> void:
@@ -128,6 +166,14 @@ func _fire(combo_name: String) -> void:
 				if flat.length() <= 3.0:
 					e.apply_cut(["torso", "head", "arm_l", "arm_r"], flat.normalized() + Vector3.UP * 0.6, 2.4)
 			_ring_burst(player.global_position, COMBO_COLORS["Iron Maiden"])
+
+		"Zero Hour":
+			# TimeStop, ShadowStep, WarpStrike: every robot on the map shatters at once in slow motion
+			if juice != null:
+				juice.slowmo(0.3, 0.8)
+			for e in spawner.all():
+				var dir := (e.global_position - player.global_position).normalized()
+				e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir + Vector3.UP * 0.7, 2.6)
 
 
 # flat ring of sparks racing outward along the ground from hinge

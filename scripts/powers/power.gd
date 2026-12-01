@@ -1,6 +1,8 @@
 class_name Power
 extends Node
-# base for all sandbox powers: cooldown, activate, hud button ref
+# base for all sandbox powers: cooldown, target check, activate, optional sound, hud button ref.
+# A new power overrides _activate (and has_target / on_maxed when it needs them).
+# Shared helpers for the power scripts: scene_of, watch_kills, fx_amount, enemy_within.
 
 signal activated
 signal refused   # pressed while ready, but there was nothing to hit (cooldown kept)

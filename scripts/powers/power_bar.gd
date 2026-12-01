@@ -141,6 +141,7 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	cnt.name = "Btn_" + p.name
 	cnt.custom_minimum_size = Vector2(w, h)
 	cnt.mouse_filter = Control.MOUSE_FILTER_STOP
+	cnt.tooltip_text = p.description   # mouse hover on PC shows what the power does
 
 	# background circle (dark, semi-transparent)
 	var bg := ColorRect.new()

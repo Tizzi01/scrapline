@@ -14,13 +14,14 @@ func _ready() -> void:
 			c.activated.connect(_on_power.bind(c))
 
 
-func _on_power(fired: Power) -> void:
+func _on_power(_fired: Power) -> void:
 	_clear()
-	for combo_key in ComboSystem.COMBOS:
-		var pair := String(combo_key).split("+")
-		if pair[0] != fired.name:
-			continue
-		var follow := get_parent().get_node_or_null(pair[1]) as Power
+	# ComboSystem is an earlier sibling, so it has already counted this power: ask it what comes next
+	var combos := get_parent().get_node_or_null("ComboSystem") as ComboSystem
+	if combos == null:
+		return
+	for node_name in combos.next_options():
+		var follow := get_parent().get_node_or_null(node_name) as Power
 		if follow != null and follow.btn != null:
 			_set_glow(follow, true)
 			_glowing.append(follow)
