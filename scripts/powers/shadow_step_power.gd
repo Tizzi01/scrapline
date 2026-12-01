@@ -9,6 +9,7 @@ extends Power
 func _ready() -> void:
 	label = "STEP"
 	description = "blink through every robot nearby, cutting each one, then snap back"
+	max_note = "blinks between robots 3 m further apart"
 	cooldown_time = 8.0
 	key = 2
 

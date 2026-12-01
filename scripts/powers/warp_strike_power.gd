@@ -8,6 +8,7 @@ extends Power
 func _ready() -> void:
 	label = "WARP"
 	description = "teleport behind the furthest robot and cut everything on the way back"
+	max_note = "can warp to robots 10 m further away"
 	cooldown_time = 12.0
 	key = 8
 

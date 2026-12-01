@@ -9,6 +9,7 @@ extends Power
 func _ready() -> void:
 	label = "BOLT"
 	description = "lightning jumps through up to 4 robots, knocking arms off"
+	max_note = "jumps through 2 more robots"
 	cooldown_time = 10.0
 	key = 6
 

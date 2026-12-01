@@ -1,6 +1,7 @@
 class_name PowerHelp
 extends Node
-# H (or the ? button, for phones) toggles a panel listing every power and every combo
+# H (or the ? button, for phones) toggles a panel listing every power and every combo.
+# The game pauses while it is open (this node, the panel and the ? button keep running to close it).
 
 var _panel: PanelContainer = null
 var _text: Label = null
@@ -9,6 +10,7 @@ var _seen: Dictionary = {}   # Power -> true once its first-use tip was shown
 
 
 func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS   # H must still close the panel while the game is paused
 	for c in get_parent().get_children():
 		if c is Power:
 			c.activated.connect(_first_use_tip.bind(c))
@@ -90,6 +92,7 @@ func _try_build_button() -> void:
 	btn.add_theme_stylebox_override("hover", box)
 	btn.add_theme_stylebox_override("pressed", box)
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.process_mode = Node.PROCESS_MODE_ALWAYS   # still tappable while the game is paused
 	btn.pressed.connect(_toggle)
 	layer.add_child(btn)
 	var bar := get_parent() as PowerBar
@@ -103,6 +106,14 @@ func _toggle() -> void:
 	if _panel == null:
 		return
 	_panel.visible = not _panel.visible
+	get_tree().paused = _panel.visible   # robots wait while you read
+	if _panel.visible:
+		_text.text = _build_text()
+
+
+func _exit_tree() -> void:
+	if _panel != null and _panel.visible:
+		get_tree().paused = false   # never leave the game paused behind a closed scene
 
 
 func _build_panel() -> void:
@@ -118,8 +129,8 @@ func _build_panel() -> void:
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.offset_left = -310.0
 	_panel.offset_right = 310.0
-	_panel.offset_top = -430.0
-	_panel.offset_bottom = 430.0
+	_panel.offset_top = -500.0   # about 50 lines of text
+	_panel.offset_bottom = 500.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.06, 0.05, 0.04, 0.88)
@@ -131,7 +142,7 @@ func _build_panel() -> void:
 	layer.add_child(_panel)
 
 	_text = Label.new()
-	_text.add_theme_font_size_override("font_size", 15)
+	_text.add_theme_font_size_override("font_size", 14)
 	_text.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_text)
@@ -153,6 +164,8 @@ func _build_text() -> String:
 			lines.append("%d   %-6s  LV %d   cd %.1fs   %-5s  used %d  kills %d" % [p.key % 10, p.label, lv, p.cooldown_time, cd, p.uses, kills])
 			if p.description != "":
 				lines.append("      " + p.description)
+			if p.max_note != "":
+				lines.append("      at MAX: " + p.max_note)
 	var combos := get_parent().get_node_or_null("ComboSystem") as ComboSystem
 	lines.append("")
 	if streaks != null:
@@ -173,6 +186,6 @@ func _build_text() -> String:
 			lines.append("%s  =  %s%s" % [String(combo_key).replace("+", " then "), combo_name, done])
 	lines.append("")
 	lines.append("E spawn 4   X clear yard   R reset cooldowns   C free cooldowns   M slow motion")
-	lines.append("Q overdrive")
+	lines.append("Q overdrive   G fill the overdrive meter   P hide the HUD for clean footage")
 	lines.append("T rush: 30 seconds, robots keep coming, count your kills")
 	return "\n".join(lines)

@@ -28,10 +28,7 @@ func _on_activated(power_name: String) -> void:
 
 
 func _flash(col: Color) -> void:
-	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
-	if hud == null:
-		return
-	var layer := hud.get_node_or_null("Controls") as CanvasLayer
+	var layer := Power.fx_layer(self)   # the HUD's effects layer: over the world, under buttons and text
 	if layer == null:
 		return
 
@@ -39,9 +36,7 @@ func _flash(col: Color) -> void:
 	rect.color = col
 	rect.set_anchors_preset(Control.PRESET_FULL_RECT)
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# render behind combo label but above gameplay
 	layer.add_child(rect)
-	layer.move_child(rect, 0)
 
 	var tw := create_tween()
 	tw.tween_property(rect, "color:a", 0.0, 0.28)

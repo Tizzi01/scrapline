@@ -1,7 +1,8 @@
 class_name SandboxTools
 extends Node
 # test keys for the powers sandbox: E spawns 4 walkers around hinge, R resets every cooldown,
-# C toggles free cooldowns, X kills every robot, M toggles slow motion
+# C toggles free cooldowns, X kills every robot, M toggles slow motion, P hides the HUD,
+# G fills the overdrive meter
 
 @export var spawn_count: int = 4
 @export var ring_radius: float = 4.5
@@ -56,6 +57,35 @@ func _unhandled_input(ev: InputEvent) -> void:
 		KEY_M:
 			toggle_slow()
 			get_viewport().set_input_as_handled()
+		KEY_P:
+			toggle_photo()
+			get_viewport().set_input_as_handled()
+		KEY_G:
+			fill_overdrive()
+			get_viewport().set_input_as_handled()
+
+
+# G: fill the overdrive meter at once, to test overdrive without earning 8 kills first
+func fill_overdrive() -> void:
+	var od := get_parent().get_node_or_null("Overdrive") as Overdrive
+	if od != null:
+		od.add_charge(float(od.kills_to_fill))
+
+
+# P: hide every button, number and panel (the HUD's Controls and Combat layers) for clean footage;
+# the Fx layer (vignette) stays, it is part of the look
+var photo := false
+
+
+func toggle_photo() -> void:
+	photo = not photo
+	var hud := Power.scene_of(self).get_node_or_null("HUD")
+	if hud == null:
+		return
+	for layer_name in ["Controls", "Combat"]:
+		var layer := hud.get_node_or_null(layer_name) as CanvasLayer
+		if layer != null:
+			layer.visible = not photo
 
 
 # M: quarter speed to study the effects; off again, the slowmo just runs out in 0.2 s
@@ -85,7 +115,7 @@ func toggle_free_cooldowns() -> void:
 func _hint_text() -> String:
 	var free := "ON" if Power.free_cooldowns else "off"
 	var slo := "ON" if slow else "off"
-	return "E spawn 4   X clear   R reset   C free cooldowns %s   M slow %s   Q overdrive   T rush   H help" % [free, slo]
+	return "E spawn 4   X clear   R reset   C free cooldowns %s   M slow %s   P hide HUD   G fill overdrive   Q overdrive   T rush   H help" % [free, slo]
 
 
 func _exit_tree() -> void:
@@ -125,7 +155,8 @@ func _build_hint(layer: CanvasLayer) -> void:
 	lbl.offset_left = 84.0
 	lbl.offset_top = 178.0
 	lbl.offset_right = 760.0
-	lbl.offset_bottom = 202.0
+	lbl.offset_bottom = 226.0   # room for two lines, the key list wraps
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	lbl.add_theme_font_size_override("font_size", 14)
 	lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85, 0.75))

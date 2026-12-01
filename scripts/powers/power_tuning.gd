@@ -33,6 +33,7 @@ const SYSTEMS := {
 		["spawn_every", "SPAWN EVERY", 5.0, 60.0, 1.0, "%.0f s"],
 		["cut_fraction", "COOLDOWN CUT", 0.1, 1.0, 0.05, "%.2f"],
 		["max_orbs", "MAX ORBS", 0.0, 6.0, 1.0, "%d"],
+		["magnet_radius", "MAGNET", 0.0, 8.0, 0.5, "%.1f m"],
 	]],
 }
 
