@@ -17,6 +17,12 @@ var _cd := 0.0
 var btn: Control = null   # set by PowerBar after hud is built
 
 
+# particle count for power effects: fewer on weaker phones, same LOW / MED / HIGH tier the goo uses
+static func fx_amount(base: int) -> int:
+	var k: float = [0.4, 0.7, 1.0][clampi(Quality.tier, 0, 2)]
+	return maxi(4, roundi(base * k))
+
+
 # the scene these nodes were saved in (main2), so lookups like "HUD" or "Dummies" still work
 # when main2 is placed inside another scene, like the tests do. Falls back to the current scene.
 static func scene_of(n: Node) -> Node:

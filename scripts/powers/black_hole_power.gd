@@ -94,7 +94,7 @@ func _spawn_ring(player: Player) -> void:
 	p.name = "VortexRing"
 	p.emitting = true
 	p.one_shot = true
-	p.amount = 40
+	p.amount = Power.fx_amount(40)
 	p.lifetime = pull_duration + 0.3
 	p.explosiveness = 0.0
 	# spiral in: pulled toward the center while pushed sideways (a zero direction left them frozen in place)

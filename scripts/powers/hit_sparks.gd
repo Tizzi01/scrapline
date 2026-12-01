@@ -55,7 +55,7 @@ func _burst(pos: Vector3, col: Color) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.emitting = true
-	p.amount = 16
+	p.amount = Power.fx_amount(16)
 	p.lifetime = 0.35
 	p.explosiveness = 1.0
 	p.direction = Vector3.UP

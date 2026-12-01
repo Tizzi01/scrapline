@@ -10,6 +10,7 @@ var _powers: Array[Power] = []
 var _hud_ready := false
 var _ctx := {}
 var _was_ready: Dictionary = {}   # Power → bool, tracks prev frame state
+var _was_overdrive := false
 
 
 func _ready() -> void:
@@ -79,6 +80,7 @@ func _inject_buttons() -> void:
 	wrap.offset_bottom = -20.0
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(wrap)
+	add_blocker(wrap)   # tapping a power must not also swing the blade
 
 	var grid := GridContainer.new()
 	grid.name = "Grid"
@@ -192,6 +194,14 @@ func _update_buttons() -> void:
 			if not is_ready:
 				cd_lbl.text = "%.1f" % (frac * p.cooldown_time)
 
+		# overdrive: every button pulses gold so it is obvious everything is free right now
+		var od_bg := p.btn.get_node_or_null("BG") as ColorRect
+		if od_bg != null and Power.overdrive:
+			var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 90.0)
+			od_bg.color = Color(0.1, 0.07, 0.05, 0.78).lerp(Color(0.95, 0.75, 0.2, 0.9), pulse)
+		elif od_bg != null and _was_overdrive:
+			od_bg.color = Color(0.1, 0.07, 0.05, 0.78)   # back to normal the frame overdrive ends
+
 		var prev: bool = _was_ready.get(p, true)
 		if is_ready and not prev:
 			var bg := p.btn.get_node_or_null("BG") as ColorRect
@@ -200,6 +210,17 @@ func _update_buttons() -> void:
 				tw.tween_property(bg, "color", Color(0.95, 0.9, 0.4, 0.95), 0.1)
 				tw.tween_property(bg, "color", Color(0.1, 0.07, 0.05, 0.78), 0.35)
 		_was_ready[p] = is_ready
+	_was_overdrive = Power.overdrive
+
+
+# touches that start on `c` never draw a slash or grab the move stick
+# (SlashInput reads touches in _input, before buttons get them; same list the debug panels use)
+func add_blocker(c: Control) -> void:
+	var scene := Power.scene_of(self)
+	for path in ["HUD/Controls/SlashInput", "HUD/Controls/Stick"]:
+		var n := scene.get_node_or_null(path)
+		if n != null and n.get("blockers") is Array:
+			(n.get("blockers") as Array).append(c)
 
 
 # pressed with nothing in range: red flash and a short "NO TARGET" so it does not feel broken

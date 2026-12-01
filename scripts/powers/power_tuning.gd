@@ -1,0 +1,294 @@
+class_name PowerTuning
+extends Node
+# POWERS toggle next to SLASH and CAMERA: live sliders for every power's cooldown and its main number.
+# Built like the SLASH panel (same look, tap a value to reset it, COPY VALUES for pasting back)
+
+# power node name -> [property, row name, min, max, step, value format]
+const STATS := {
+	"TimeStop": ["duration", "FREEZE TIME", 1.0, 8.0, 0.5, "%.1f s"],
+	"ShadowStep": ["reach", "BLINK REACH", 3.0, 16.0, 0.5, "%.1f m"],
+	"BlackHole": ["kill_radius", "KILL RADIUS", 0.5, 5.0, 0.1, "%.1f m"],
+	"GroundSlam": ["radius", "RADIUS", 2.0, 12.0, 0.5, "%.1f m"],
+	"ChainLightning": ["max_chains", "JUMPS", 1.0, 10.0, 1.0, "%d"],
+	"Berserker": ["duration", "RAGE TIME", 2.0, 15.0, 0.5, "%.1f s"],
+	"WarpStrike": ["reach", "WARP REACH", 5.0, 40.0, 1.0, "%.0f m"],
+	"VoidPull": ["kill_radius", "SHATTER RADIUS", 0.5, 5.0, 0.1, "%.1f m"],
+	"Shield": ["duration", "SHIELD TIME", 1.0, 10.0, 0.5, "%.1f s"],
+}
+const CD_ROW := ["cooldown_time", "COOLDOWN", 1.0, 30.0, 0.5, "%.1f s"]
+
+# the systems around the powers: node name under Powers -> [heading, rows]
+const SYSTEMS := {
+	"Overdrive": ["OVERDRIVE", [
+		["kills_to_fill", "KILLS TO FILL", 2.0, 20.0, 1.0, "%d"],
+		["duration", "OVERDRIVE TIME", 2.0, 15.0, 0.5, "%.1f s"],
+	]],
+	"CooldownOrbs": ["COOLDOWN ORBS", [
+		["spawn_every", "SPAWN EVERY", 5.0, 60.0, 1.0, "%.0f s"],
+		["cut_fraction", "COOLDOWN CUT", 0.1, 1.0, 0.05, "%.2f"],
+		["max_orbs", "MAX ORBS", 0.0, 6.0, 1.0, "%d"],
+	]],
+}
+
+var _toggle: Button = null
+var _panel: PanelContainer = null
+var _copy_box: TextEdit = null
+var _built := false
+
+# one entry per slider: {power (or system node), prop, fmt, default, slider, value}
+var _rows: Array[Dictionary] = []
+
+
+func _process(_d: float) -> void:
+	if _built:
+		return
+	var scene := Power.scene_of(self)
+	if scene == null or scene.get("boot_done") != true:
+		return
+	var layer := scene.get_node_or_null("HUD/Controls") as CanvasLayer
+	if layer == null:
+		return
+	_built = true
+	_build(layer)
+
+
+func _build(layer: CanvasLayer) -> void:
+	var top := UIStyle.top_inset(layer.get_viewport().get_visible_rect().size)
+
+	# toggle, sits left of SLASH (CAMERA 230 wide, SLASH 200 wide, 16 gaps, 24 margin)
+	_toggle = Button.new()
+	_toggle.name = "PowersToggle"
+	_toggle.text = "POWERS"
+	_toggle.focus_mode = Control.FOCUS_NONE
+	_toggle.anchor_left = 1.0
+	_toggle.anchor_right = 1.0
+	_toggle.offset_left = -24 - 230 - 16 - 200 - 16 - 200
+	_toggle.offset_right = -24 - 230 - 16 - 200 - 16
+	_toggle.offset_top = top
+	_toggle.offset_bottom = top + 112
+	_toggle.pressed.connect(func() -> void: set_open(not _panel.visible))
+	layer.add_child(_toggle)
+
+	# panel, same box as the SLASH one
+	_panel = PanelContainer.new()
+	_panel.name = "PowersPanel"
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.05, 0.045, 0.045, 0.86)
+	sb.set_corner_radius_all(26)
+	sb.content_margin_left = 24
+	sb.content_margin_right = 24
+	sb.content_margin_top = 16
+	sb.content_margin_bottom = 18
+	_panel.add_theme_stylebox_override("panel", sb)
+	_panel.anchor_right = 1.0
+	_panel.anchor_bottom = 1.0
+	_panel.offset_left = 24
+	_panel.offset_right = -24
+	_panel.offset_top = top + 112 + 14
+	_panel.offset_bottom = -160
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	layer.add_child(_panel)
+
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_panel.add_child(scroll)
+	var v := VBoxContainer.new()
+	v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 4)
+	scroll.add_child(v)
+
+	# copy / reset row + copy box
+	var bh := HBoxContainer.new()
+	bh.add_theme_constant_override("separation", 12)
+	bh.add_child(_wide_button("COPY VALUES", _on_copy))
+	bh.add_child(_wide_button("RESET", reset_all))
+	v.add_child(bh)
+	_copy_box = TextEdit.new()
+	_copy_box.editable = false
+	_copy_box.custom_minimum_size = Vector2(0, 150)
+	_copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	v.add_child(_copy_box)
+
+	# one block per power: heading, cooldown row, main number row
+	for c in get_parent().get_children():
+		if not (c is Power):
+			continue
+		var p := c as Power
+		v.add_child(_heading("%s   %s" % [p.label, p.description]))
+		v.add_child(_row(p, CD_ROW))
+		if STATS.has(String(p.name)):
+			v.add_child(_row(p, STATS[String(p.name)]))
+
+	for node_name in SYSTEMS:
+		var n := get_parent().get_node_or_null(String(node_name))
+		if n == null:
+			continue
+		v.add_child(_heading(SYSTEMS[node_name][0]))
+		for spec in SYSTEMS[node_name][1]:
+			v.add_child(_row(n, spec))
+
+	_panel.visible = false
+
+	# touches on the toggle or panel never swing the blade or move the stick
+	var bar := get_parent() as PowerBar
+	if bar != null:
+		bar.add_blocker(_toggle)
+		bar.add_blocker(_panel)
+
+	# opening CAMERA or SLASH closes this one, and the other way round (see set_open)
+	var dbg := Power.scene_of(self).get_node_or_null("HUD/Controls/DebugPanel") as DebugPanel
+	if dbg != null:
+		if dbg.toggle != null:
+			dbg.toggle.pressed.connect(func() -> void: set_open(false))
+		if dbg.slash_toggle != null:
+			dbg.slash_toggle.pressed.connect(func() -> void: set_open(false))
+
+
+func set_open(on: bool) -> void:
+	if _panel == null:
+		return
+	_panel.visible = on
+	if on:
+		var dbg := Power.scene_of(self).get_node_or_null("HUD/Controls/DebugPanel") as DebugPanel
+		if dbg != null:
+			dbg.set_open(false)
+			dbg.set_slash_open(false)
+		_sync()
+
+
+# name + value on top, slider under it (same layout as a SLASH row); p is a power or a system node
+func _row(p: Node, spec: Array) -> VBoxContainer:
+	var prop: String = spec[0]
+	var start: float = float(p.get(prop))
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 0)
+
+	var head := HBoxContainer.new()
+	var l := Label.new()
+	l.text = spec[1]
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_font_override("font", UIStyle.bold(1))
+	l.add_theme_font_size_override("font_size", 28)
+	head.add_child(l)
+	var val := Button.new()
+	val.flat = true
+	val.focus_mode = Control.FOCUS_NONE
+	val.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	val.custom_minimum_size = Vector2(0, 52)
+	val.add_theme_font_size_override("font_size", 26)
+	head.add_child(val)
+	box.add_child(head)
+
+	var sl := FSlider.new()
+	sl.custom_minimum_size = Vector2(0, 70)
+	sl.min_v = spec[2]
+	sl.max_v = spec[3]
+	sl.step = spec[4]
+	box.add_child(sl)
+
+	var gap := Control.new()
+	gap.custom_minimum_size = Vector2(0, 10)
+	box.add_child(gap)
+
+	var entry := {"power": p, "prop": prop, "fmt": spec[5], "default": start, "slider": sl, "value": val}
+	_rows.append(entry)
+	sl.changed.connect(func(x: float) -> void: _apply(entry, x))
+	val.pressed.connect(func() -> void: _apply(entry, entry["default"]))
+	return box
+
+
+func _apply(entry: Dictionary, x: float) -> void:
+	var p: Node = entry["power"]
+	var prop: String = entry["prop"]
+	# max_chains is a whole number, everything else is a float
+	if typeof(p.get(prop)) == TYPE_INT:
+		p.set(prop, roundi(x))
+	else:
+		p.set(prop, x)
+	_sync_row(entry)
+	if prop in ["radius", "kill_radius", "reach"]:
+		_preview_ring(x)
+
+
+# flat ring on the ground around hinge at the size being tuned, fades after a moment
+var _ring: MeshInstance3D = null
+var _ring_tw: Tween = null
+
+
+func _preview_ring(r: float) -> void:
+	var player := Power.scene_of(self).get_node_or_null("Player") as Node3D
+	if player == null:
+		return
+	if _ring == null or not is_instance_valid(_ring):
+		_ring = MeshInstance3D.new()
+		var torus := TorusMesh.new()
+		torus.inner_radius = 0.96
+		torus.outer_radius = 1.0
+		torus.rings = 48
+		_ring.mesh = torus
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.albedo_color = Color(1.0, 0.85, 0.3, 0.8)
+		_ring.material_override = mat
+		_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		player.add_child(_ring)
+		_ring.position = Vector3(0, 0.05, 0)
+	# the torus has a 1 m radius, so scaling x and z by r gives a ring of radius r (flat on y)
+	_ring.scale = Vector3(r, 1.0, r)
+	var mat := _ring.material_override as StandardMaterial3D
+	mat.albedo_color.a = 0.8
+	if _ring_tw != null and _ring_tw.is_valid():
+		_ring_tw.kill()
+	_ring_tw = create_tween()
+	_ring_tw.tween_interval(1.0)
+	_ring_tw.tween_property(mat, "albedo_color:a", 0.0, 0.4)
+
+
+func reset_all() -> void:
+	for entry in _rows:
+		_apply(entry, entry["default"])
+
+
+func _sync() -> void:
+	for entry in _rows:
+		_sync_row(entry)
+
+
+# slider + value text follow the power (levels and MAX bonuses change these too)
+func _sync_row(entry: Dictionary) -> void:
+	var p: Node = entry["power"]
+	var now := float(p.get(entry["prop"]))
+	(entry["slider"] as FSlider).set_value_silent(now)
+	var b := entry["value"] as Button
+	b.text = DebugPanel.value_text(entry["fmt"], now, entry["default"])
+	DebugPanel._style_value(b, not is_equal_approx(now, entry["default"]))
+
+
+func _on_copy() -> void:
+	var lines: Array[String] = []
+	for entry in _rows:
+		var p: Node = entry["power"]
+		lines.append("%s.%s = %s" % [p.name, entry["prop"], str(p.get(entry["prop"]))])
+	_copy_box.text = "\n".join(lines)
+	DisplayServer.clipboard_set(_copy_box.text)
+
+
+func _heading(text: String) -> Label:
+	var h := Label.new()
+	h.text = text
+	h.autowrap_mode = TextServer.AUTOWRAP_WORD
+	h.add_theme_font_override("font", UIStyle.bold(2))
+	h.add_theme_font_size_override("font_size", 28)
+	h.add_theme_color_override("font_color", UIStyle.accent())
+	return h
+
+
+func _wide_button(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.focus_mode = Control.FOCUS_NONE
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.custom_minimum_size = Vector2(0, 104)
+	b.pressed.connect(on_press)
+	return b

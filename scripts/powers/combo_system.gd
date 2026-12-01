@@ -41,6 +41,9 @@ func _on_activated(power_name: String) -> void:
 		var combo_key := _last_power + "+" + power_name
 		if combo_key in COMBOS:
 			combos_fired += 1
+			var od := get_parent().get_node_or_null("Overdrive") as Overdrive
+			if od != null:
+				od.add_charge(2.0)   # a combo is worth two kills on the overdrive meter
 			_fire(COMBOS[combo_key])
 	_last_power = power_name
 	_last_time = now
@@ -132,7 +135,7 @@ func _ring_burst(pos: Vector3, col: Color) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.emitting = true
-	p.amount = 64
+	p.amount = Power.fx_amount(64)
 	p.lifetime = 0.6
 	p.explosiveness = 1.0
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING

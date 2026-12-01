@@ -53,6 +53,9 @@ func _try_build_button() -> void:
 	btn.focus_mode = Control.FOCUS_NONE
 	btn.pressed.connect(_toggle)
 	layer.add_child(btn)
+	var bar := get_parent() as PowerBar
+	if bar != null:
+		bar.add_blocker(btn)   # tapping ? must not also swing the blade
 
 
 func _toggle() -> void:
@@ -117,10 +120,14 @@ func _build_text() -> String:
 		lines.append("best kill streak: %d" % streaks.best_chain)
 	if combos != null:
 		lines.append("combos landed: %d" % combos.combos_fired)
+	var rush := get_parent().get_node_or_null("RushMode") as RushMode
+	if rush != null:
+		lines.append("best rush: %d kills" % rush.best)
 	lines.append("")
 	lines.append("COMBOS   (second power within 3 seconds)")
 	for combo_key in ComboSystem.COMBOS:
 		lines.append("%s  =  %s" % [String(combo_key).replace("+", " then "), ComboSystem.COMBOS[combo_key]])
 	lines.append("")
 	lines.append("E spawn 4   X clear yard   R reset cooldowns   C free cooldowns   Q overdrive")
+	lines.append("T rush: 30 seconds, robots keep coming, count your kills")
 	return "\n".join(lines)
