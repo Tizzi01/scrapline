@@ -43,7 +43,8 @@ func _activate(ctx: Dictionary) -> void:
 	_show_aura(player)
 
 
-func _end(player: Player) -> void:
+# untyped on purpose: this runs from a 7 s timer and hinge may be freed by then (scene change)
+func _end(player) -> void:
 	# an older timer firing while a newer rage is still running
 	if _now() < _ends_at - 0.05:
 		return

@@ -47,10 +47,15 @@ const SYSTEMS := {
 	]],
 }
 
+## remember SHOW and BUTTON SIZE between sessions (phone layout); tests turn this off
+@export var keep_layout := true
+const SAVE_PATH := "user://powers_sandbox.cfg"   # shared with RushMode's best score
+
 var _toggle: Button = null
 var _panel: PanelContainer = null
 var _copy_box: TextEdit = null
 var _built := false
+var _loading := false
 
 # one entry per slider: {power (or system node), prop, fmt, default, slider, value}
 var _rows: Array[Dictionary] = []
@@ -66,7 +71,48 @@ func _process(_d: float) -> void:
 	if layer == null:
 		return
 	_built = true
+	var saved := _read_layout()
+	# hidden powers first, so the SHOW switches are built in the right state
+	for node_name in saved.get("hidden", []):
+		var p := get_parent().get_node_or_null(String(node_name)) as Power
+		if p != null:
+			p.enabled = false
+	(get_parent() as PowerBar).relayout()
 	_build(layer)
+	# button size after, so its slider default (and RESET) stays the code default
+	if saved.has("button_scale"):
+		_loading = true
+		for e in _rows:
+			if e["prop"] == "button_scale":
+				_apply(e, float(saved["button_scale"]))
+		_loading = false
+
+
+func _read_layout() -> Dictionary:
+	var out := {}
+	if not keep_layout:
+		return out
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return out
+	out["hidden"] = cfg.get_value("layout", "hidden", [])
+	if cfg.has_section_key("layout", "button_scale"):
+		out["button_scale"] = cfg.get_value("layout", "button_scale")
+	return out
+
+
+func _save_layout() -> void:
+	if not keep_layout or _loading:
+		return
+	var hidden := []
+	for c in get_parent().get_children():
+		if c is Power and not (c as Power).enabled:
+			hidden.append(String(c.name))
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)   # keep the rush best score and anything else in the file
+	cfg.set_value("layout", "hidden", hidden)
+	cfg.set_value("layout", "button_scale", (get_parent() as PowerBar).button_scale)
+	cfg.save(SAVE_PATH)
 
 
 func _build(layer: CanvasLayer) -> void:
@@ -140,6 +186,7 @@ func _build(layer: CanvasLayer) -> void:
 			continue
 		var p := c as Power
 		v.add_child(_heading("%s   %s" % [p.label, p.description]))
+		v.add_child(_show_switch(p))
 		v.add_child(_row(p, CD_ROW))
 		if STATS.has(String(p.name)):
 			v.add_child(_row(p, STATS[String(p.name)]))
@@ -237,6 +284,8 @@ func _apply(entry: Dictionary, x: float) -> void:
 	_sync_row(entry)
 	if prop in ["radius", "kill_radius", "reach"]:
 		_preview_ring(x)
+	if prop == "button_scale":
+		_save_layout()
 
 
 # flat ring on the ground around hinge at the size being tuned, fades after a moment
@@ -312,6 +361,23 @@ func _on_copy() -> void:
 		lines.append("%s.%s = %s" % [p.name, entry["prop"], str(p.get(entry["prop"]))])
 	_copy_box.text = "\n".join(lines)
 	DisplayServer.clipboard_set(_copy_box.text)
+
+
+# SHOW on / off: a hidden power has no button and no key, and the grid shrinks (fewer rows)
+func _show_switch(p: Power) -> CheckButton:
+	var cb := CheckButton.new()
+	cb.text = "SHOW ON SCREEN"
+	cb.button_pressed = p.enabled
+	cb.focus_mode = Control.FOCUS_NONE
+	cb.custom_minimum_size = Vector2(0, 64)
+	cb.add_theme_font_size_override("font_size", 24)
+	cb.toggled.connect(func(on: bool) -> void:
+		p.enabled = on
+		var bar := get_parent() as PowerBar
+		if bar != null:
+			bar.relayout()
+		_save_layout())
+	return cb
 
 
 func _heading(text: String) -> Label:

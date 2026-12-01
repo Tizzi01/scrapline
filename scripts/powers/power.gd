@@ -13,6 +13,7 @@ signal refused   # pressed while ready, but there was nothing to hit (cooldown k
 @export var sound: AudioStream          # optional: drop a sound in the Inspector and it plays on use
 @export var cooldown_time: float = 5.0
 @export var key: int = 1   # maps to keyboard 1-9, 10 maps to 0
+@export var enabled := true   # false = no button and no key (SHOW switch in the POWERS panel)
 
 static var overdrive := false        # while true every power skips its cooldown (overdrive meter)
 static var free_cooldowns := false   # same, but toggled by hand in the sandbox (C key)
@@ -61,7 +62,7 @@ func can_use() -> bool:
 
 
 func use(ctx: Dictionary) -> void:
-	if not can_use():
+	if not enabled or not can_use():
 		return
 	if not has_target(ctx):
 		refused.emit()
@@ -76,11 +77,17 @@ func use(ctx: Dictionary) -> void:
 
 # plays `sound` once if one is set (none yet, so powers are silent until sounds are picked)
 func _play_sound() -> void:
-	if sound == null:
+	Power.play_once(self, sound)
+
+
+# one-shot sound under `owner_node`, freed when done; does nothing for an empty slot.
+# Every power system has an empty sound slot in the Inspector that goes through this.
+static func play_once(owner_node: Node, stream: AudioStream) -> void:
+	if stream == null:
 		return
 	var p := AudioStreamPlayer.new()
-	p.stream = sound
-	add_child(p)
+	p.stream = stream
+	owner_node.add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
 

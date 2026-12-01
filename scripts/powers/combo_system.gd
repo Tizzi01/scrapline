@@ -32,6 +32,8 @@ const COMBO_COLORS := {
 	"Thunder God": Color(0.5, 0.85, 1.0),
 }
 
+@export var combo_sound: AudioStream   # optional, plays when any combo lands (empty = silent)
+
 var combos_fired := 0   # shown in the help panel
 var landed := {}        # combo name -> true once landed this session (help panel checklist)
 var _last_power := ""
@@ -55,9 +57,11 @@ func _on_activated(power_name: String) -> void:
 	var pair_key := _last_power + "+" + power_name
 	if chained3 and triple_key in TRIPLES:
 		_landed(TRIPLES[triple_key], 4.0)   # three in a row is worth four kills on the overdrive meter
+		_flash_buttons(triple_key.split("+"))
 		_fire(TRIPLES[triple_key])
 	elif chained and pair_key in COMBOS:
 		_landed(COMBOS[pair_key], 2.0)   # a combo is worth two kills on the overdrive meter
+		_flash_buttons(pair_key.split("+"))
 		_fire(COMBOS[pair_key])
 
 	_prev_power = _last_power
@@ -90,9 +94,24 @@ func next_combos() -> Array:
 	return out
 
 
+# the buttons of the powers that made the combo flash gold together
+func _flash_buttons(power_names: PackedStringArray) -> void:
+	for pn in power_names:
+		var p := get_parent().get_node_or_null(pn) as Power
+		if p == null or p.btn == null:
+			continue
+		var bg := p.btn.get_node_or_null("BG") as ColorRect
+		if bg == null:
+			continue
+		var tw := create_tween()
+		tw.tween_property(bg, "color", Color(1.0, 0.85, 0.25, 0.95), 0.06)
+		tw.tween_property(bg, "color", Color(0.1, 0.07, 0.05, 0.78), 0.45)
+
+
 func _landed(combo_name: String, overdrive_kills: float) -> void:
 	combos_fired += 1
 	landed[combo_name] = true
+	Power.play_once(self, combo_sound)
 	var od := get_parent().get_node_or_null("Overdrive") as Overdrive
 	if od != null:
 		od.add_charge(overdrive_kills)

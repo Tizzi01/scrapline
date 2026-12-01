@@ -30,6 +30,17 @@ func _ready() -> void:
 
 	powers = main.get_node_or_null("Powers") as PowerBar
 
+	# tests never write to (or depend on) the real save file's layout: every power shown, size 1
+	if powers != null:
+		var tuning0 := powers.get_node_or_null("PowerTuning") as PowerTuning
+		if tuning0 != null:
+			tuning0.keep_layout = false
+		for c in powers.get_children():
+			if c is Power:
+				(c as Power).enabled = true
+		powers.button_scale = 1.0
+		powers.relayout()
+
 	await _test_power_bar_exists()
 	await _test_powers_registered()
 	await _test_cooldown_blocks_reuse()
@@ -252,7 +263,7 @@ func _test_ground_slam_kills_nearby() -> void:
 	slam._cd = 0.0
 	slam.use(_ctx())
 	await get_tree().physics_frame
-	check("ground slam: nearby enemy dies", not d.alive)
+	check("ground slam: nearby enemy dies", _dead(d))
 
 
 func _test_chain_lightning_takes_arm() -> void:
@@ -478,6 +489,30 @@ func _test_hud_buttons() -> void:
 			check("hud: combo bar does not cover the joystick",
 				not chain.get_global_rect().intersects(stick_rect),
 				"bar=%s stick=%s" % [chain.get_global_rect(), stick_rect])
+	# SHOW switch: hiding 4 powers leaves 6 buttons in 2 rows, the key does nothing, grid still clears the stick
+	if grid_wrap != null:
+		var h_before := grid_wrap.offset_bottom - grid_wrap.offset_top
+		var hidden: Array[Power] = []
+		for name_ in ["Nuke", "Shield", "VoidPull", "WarpStrike"]:
+			var hp := powers.get_node(name_) as Power
+			hp.enabled = false
+			hidden.append(hp)
+		powers.relayout()
+		var visible_btns := 0
+		for b in grid_wrap.get_node("Grid").get_children():
+			if (b as Control).visible:
+				visible_btns += 1
+		check("show: hiding 4 powers leaves 6 buttons", visible_btns == 6, "visible=%d" % visible_btns)
+		check("show: the grid gets shorter", grid_wrap.offset_bottom - grid_wrap.offset_top < h_before)
+		var nuke := powers.get_node("Nuke") as NukePower
+		nuke._cd = 0.0
+		var uses_before := nuke.uses
+		nuke.use(_ctx())
+		check("show: a hidden power cannot be used", nuke.uses == uses_before)
+		for hp in hidden:
+			hp.enabled = true
+		powers.relayout()
+
 	# BUTTON SIZE: bigger buttons grow upward, never over the joystick, and the meter follows
 	if stick != null and grid_wrap != null:
 		var meter := layer.get_node_or_null("OverdriveMeter") as Control
@@ -641,6 +676,15 @@ func _test_combo_charges_overdrive() -> void:
 		check("help: closing it unpauses", not get_tree().paused)
 	(main.get_node("Slash/Juice") as Juice).reset()   # Zero Hour's slow-mo must not leak into later tests
 
+	# a sound in the combo slot plays when a combo lands (silent slots do nothing)
+	combos.combo_sound = AudioStreamWAV.new()
+	combos._on_activated("Nuke")   # break the chain
+	combos._on_activated("Shield")
+	combos._on_activated("VoidPull")   # Iron Maiden
+	var players := combos.find_children("*", "AudioStreamPlayer", false, false)
+	check("sound: a filled combo sound slot plays on a combo", players.size() > 0)
+	combos.combo_sound = null
+
 	combos._on_activated("Nuke")   # break the chain
 	combos._on_activated("Berserker")
 	combos._on_activated("ChainLightning")
@@ -650,6 +694,12 @@ func _test_combo_charges_overdrive() -> void:
 	# at least two kills worth: the combo's own hits may kill robots and add more on top (see below)
 	check("combo charge: a combo fills the overdrive meter by two kills",
 		od._charge >= 2.0 / float(od.kills_to_fill) - 0.001, "charge=%.3f" % od._charge)
+
+
+# a robot that died and was already cleaned up (freed) also counts as dead
+# (untyped on purpose: a typed parameter refuses a freed object before we can check it)
+func _dead(d) -> bool:
+	return not is_instance_valid(d) or not d.alive
 
 
 # wait this many seconds of game time (powers time themselves with timers that ignore time_scale)
@@ -690,7 +740,7 @@ func _test_void_pull_shatters() -> void:
 	void_p._cd = 0.0
 	void_p.use(_ctx())
 	await _wait(void_p.pull_duration + 0.4)
-	check("void: pulled in robot shatters", not d.alive)
+	check("void: pulled in robot shatters", _dead(d))
 
 
 func _test_black_hole_detonates() -> void:
@@ -707,8 +757,7 @@ func _test_black_hole_detonates() -> void:
 	while bh._pulling and Time.get_ticks_msec() - t0 < 5000:
 		await get_tree().process_frame
 	await get_tree().physics_frame
-	check("black hole: robot close to you blows up", not d.alive,
-		"dist=%.2f kill_radius=%.2f" % [d.global_position.distance_to(player.global_position), bh.kill_radius])
+	check("black hole: robot close to you blows up", _dead(d))
 
 
 func _test_first_use_tip_once() -> void:
@@ -750,7 +799,7 @@ func _test_shield_push_and_kill_badge() -> void:
 	var badge: Label = null
 	if slam.btn != null:
 		badge = slam.btn.get_node_or_null("KillBadge") as Label
-	check("kill badge: slam kill counted", tracker != null and tracker.kills_of(slam) > before and d2 != null and not d2.alive)
+	check("kill badge: slam kill counted", tracker != null and tracker.kills_of(slam) > before and _dead(d2))
 	check("kill badge: button shows the count", badge != null and badge.text == str(tracker.kills_of(slam)),
 		"badge=%s" % (badge.text if badge != null else "none"))
 
