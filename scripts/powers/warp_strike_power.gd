@@ -90,18 +90,17 @@ func _ghost(player: Player) -> void:
 	Power.scene_of(self).add_child(ghost)
 	ghost.global_transform = pivot.global_transform
 
-	var mats: Array[StandardMaterial3D] = []
+	# one shared see-through purple material for the whole ghost, faded once
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.6, 0.0, 0.9, 0.5)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.6, 0.0, 0.9, 0.5)
-		mat.flags_unshaded = true
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		(mi as MeshInstance3D).material_override = mat
-		mats.append(mat)
 
-	for mat in mats:
-		create_tween().tween_property(mat, "albedo_color:a", 0.0, 0.4)
-	get_tree().create_timer(0.45, true, false, true).timeout.connect(ghost.queue_free)
+	var tw := create_tween()
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.4)
+	tw.tween_callback(ghost.queue_free)
 
 
 func _slash_line(from_pos: Vector3, to_pos: Vector3) -> void:
@@ -109,7 +108,8 @@ func _slash_line(from_pos: Vector3, to_pos: Vector3) -> void:
 	var length := diff.length()
 	if length < 0.1:
 		return
-	var mid := (from_pos + to_pos) * 0.5
+	# waist height: at foot height half of the line sat inside the floor
+	var mid := (from_pos + to_pos) * 0.5 + Vector3.UP * 0.8
 
 	var mesh_inst := MeshInstance3D.new()
 	var box := BoxMesh.new()
@@ -127,7 +127,7 @@ func _slash_line(from_pos: Vector3, to_pos: Vector3) -> void:
 	mat.emission_enabled = true
 	mat.emission = Color(0.6, 0.0, 0.9)
 	mat.emission_energy_multiplier = 4.0
-	mat.flags_unshaded = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh_inst.material_override = mat

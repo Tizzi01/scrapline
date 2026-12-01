@@ -73,6 +73,9 @@ func _spawn_afterimages(player: Player, count: int) -> void:
 	var model: Node3D = player.get_node_or_null("ModelPivot") as Node3D
 	if model == null:
 		return
+	# each copy is a whole player model, so weaker phones (LOW quality) get at most 2
+	if Quality.tier == Quality.LOW:
+		count = mini(count, 2)
 	for i in count:
 		_one_afterimage(model, float(i))
 
@@ -84,21 +87,17 @@ func _one_afterimage(model: Node3D, idx: float) -> void:
 	Power.scene_of(self).add_child(ghost)
 	ghost.global_transform = model.global_transform
 
-	var init_a := 0.45 - idx * 0.07
-	var mats: Array[StandardMaterial3D] = []
+	# one shared blue see-through material per afterimage, each later one a little fainter
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.24, 0.45, 1.0, 0.45 - idx * 0.07)
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
-		var m := mi as MeshInstance3D
-		var mat := StandardMaterial3D.new()
-		mat.albedo_color = Color(0.24, 0.45, 1.0, init_a)
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		m.material_override = mat
-		mats.append(mat)
+		(mi as MeshInstance3D).material_override = mat
 
-	# tween material alpha (Node3D has no modulate)
-	for mat in mats:
-		var t := create_tween()
-		t.tween_interval(idx * 0.05)
-		t.tween_property(mat, "albedo_color:a", 0.0, 0.3)
-	get_tree().create_timer(idx * 0.05 + 0.35, true, false, true).timeout.connect(ghost.queue_free)
+	# fade the material (Node3D has no modulate), later afterimages start fading a bit later
+	var tw := create_tween()
+	tw.tween_interval(idx * 0.05)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.3)
+	tw.tween_callback(ghost.queue_free)

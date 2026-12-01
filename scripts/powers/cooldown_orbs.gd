@@ -93,7 +93,7 @@ func _spawn(avoid: Vector3) -> void:
 	orb.add_child(ring)
 
 	var sparkle := CPUParticles3D.new()
-	sparkle.amount = 10
+	sparkle.amount = Power.fx_amount(10)
 	sparkle.lifetime = 0.9
 	sparkle.direction = Vector3.UP
 	sparkle.spread = 30.0
@@ -143,7 +143,7 @@ func _burst(pos: Vector3) -> void:
 	var p := CPUParticles3D.new()
 	p.one_shot = true
 	p.emitting = true
-	p.amount = 28
+	p.amount = Power.fx_amount(28)
 	p.lifetime = 0.5
 	p.explosiveness = 1.0
 	p.direction = Vector3.UP

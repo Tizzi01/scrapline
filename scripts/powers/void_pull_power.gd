@@ -61,6 +61,7 @@ func _activate(ctx: Dictionary) -> void:
 		juice.shake(0.4, 0.5)
 
 	var center := player.global_position
+	var shattered := 0
 	for e in enemies:
 		if not e.alive:
 			continue
@@ -69,15 +70,19 @@ func _activate(ctx: Dictionary) -> void:
 		dir.y = 0.4
 		if dist <= kill_radius:
 			e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir, 2.0)
+			shattered += 1
 		else:
 			e.apply_cut(["arm_l"], dir, 1.2)
+
+	if juice != null and shattered > 0:
+		juice.hitstop(70.0)   # short freeze-frame so the shatter lands
 
 
 func _vortex(center: Vector3) -> void:
 	var p := CPUParticles3D.new()
 	p.emitting = true
 	p.one_shot = false
-	p.amount = 60
+	p.amount = Power.fx_amount(60)
 	p.lifetime = pull_duration + 0.3
 	p.spread = 180.0
 	p.direction = Vector3.UP

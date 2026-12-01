@@ -34,6 +34,7 @@ func _activate(ctx: Dictionary) -> void:
 
 	await get_tree().physics_frame
 
+	var hit := 0
 	for e in spawner.all():
 		if not e.alive:
 			continue
@@ -44,13 +45,17 @@ func _activate(ctx: Dictionary) -> void:
 		var dir := diff.normalized() if diff.length() > 0.01 else Vector3(1, 0, 0)
 		dir.y = 0.3
 		e.apply_cut(["torso", "arm_l", "arm_r"], dir, 1.8)
+		hit += 1
+
+	if juice != null and hit > 0:
+		juice.hitstop(60.0)   # short freeze-frame so the slam lands
 
 
 func _ring(origin: Vector3) -> void:
 	var p := CPUParticles3D.new()
 	p.emitting = true
 	p.one_shot = true
-	p.amount = 48
+	p.amount = Power.fx_amount(48)
 	p.lifetime = 0.5
 	p.explosiveness = 1.0
 	# outward along the ground (a zero direction would leave every particle standing still)

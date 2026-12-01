@@ -67,7 +67,7 @@ func toggle_free_cooldowns() -> void:
 
 func _hint_text() -> String:
 	var free := "ON" if Power.free_cooldowns else "off"
-	return "E spawn 4   X clear   R reset   C free cooldowns %s   Q overdrive   H help" % free
+	return "E spawn 4   X clear   R reset   C free cooldowns %s   Q overdrive   T rush   H help" % free
 
 
 func _exit_tree() -> void:
