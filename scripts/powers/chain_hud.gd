@@ -22,9 +22,9 @@ func _on_power(_fired: Power) -> void:
 	if combos == null:
 		return
 	var follows: Array[String] = []
-	for node_name in combos.next_options():
-		var p := get_parent().get_node_or_null(node_name) as Power
-		follows.append(p.label if p != null else node_name)
+	for option in combos.next_combos():
+		var p := get_parent().get_node_or_null(String(option[0])) as Power
+		follows.append("%s (%s)" % [p.label if p != null else option[0], option[1]])
 	if follows.is_empty():
 		return
 
@@ -33,7 +33,7 @@ func _on_power(_fired: Power) -> void:
 		_active = true
 		_build_ui()
 	if _lbl != null:
-		_lbl.text = "COMBO: then " + " or ".join(follows)
+		_lbl.text = "then " + " or ".join(follows)
 
 
 func _build_ui() -> void:
@@ -53,8 +53,8 @@ func _build_ui() -> void:
 	wrap.anchor_bottom = 1.0
 	wrap.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	wrap.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	wrap.offset_left = -160.0
-	wrap.offset_right = 160.0
+	wrap.offset_left = -240.0   # fits "then WARP (Ghost Strike) or BOLT (Shadow Bolt)"
+	wrap.offset_right = 240.0
 	wrap.offset_top = -560.0
 	wrap.offset_bottom = -522.0
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE

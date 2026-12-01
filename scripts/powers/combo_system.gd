@@ -67,14 +67,23 @@ func _on_activated(power_name: String) -> void:
 
 func next_options() -> Array[String]:
 	var out: Array[String] = []
+	for option in next_combos():
+		if not out.has(option[0]):
+			out.append(option[0])
+	return out
+
+
+# [[power node name, combo name], ...]
+func next_combos() -> Array:
+	var out := []
 	for k in COMBOS:
 		var pair := String(k).split("+")
-		if pair[0] == _last_power and not out.has(pair[1]):
-			out.append(pair[1])
+		if pair[0] == _last_power:
+			out.append([pair[1], COMBOS[k]])
 	for k in TRIPLES:
 		var t := String(k).split("+")
-		if t[0] == _prev_power and t[1] == _last_power and not out.has(t[2]):
-			out.append(t[2])
+		if t[0] == _prev_power and t[1] == _last_power:
+			out.append([t[2], TRIPLES[k]])
 	return out
 
 

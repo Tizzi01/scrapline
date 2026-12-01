@@ -29,7 +29,8 @@ func _process(_d: float) -> void:
 	if layer == null:
 		return
 	_hint_built = true
-	_build_hint(layer)
+	if not OS.has_feature("mobile"):
+		_build_hint(layer)
 
 
 func _unhandled_input(ev: InputEvent) -> void:

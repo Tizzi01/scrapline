@@ -126,8 +126,11 @@ func _spawn_wave() -> void:
 				spots.append(center + Vector3(sin(b), 0.0, cos(b)) * 5.0)
 	_wave += 1
 
+	# same cap as the E key
+	var tools := get_parent().get_node_or_null("SandboxTools") as SandboxTools
+	var cap := tools.max_walkers if tools != null else 16
 	for at in spots:
-		if spawner.walkers.size() >= 16:
+		if spawner.walkers.size() >= cap:
 			return
 		# spawn_walker shifts 4 m toward -z, undo it
 		spawner.spawn_walker(at + Vector3(0, 0, 4.0))

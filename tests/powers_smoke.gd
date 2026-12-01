@@ -64,8 +64,25 @@ func _process(_delta: float) -> bool:
 		_wait = 60   # iron maiden waits for the pull
 		return false
 
+	var chaos_steps := 120
+	var k := _step - singles - combo_keys.size()
+	if k == 0:
+		var env_seed := OS.get_environment("SMOKE_SEED")
+		var chaos_seed := int(env_seed) if env_seed != "" else 1234
+		seed(chaos_seed)
+		print("SMOKE: chaos seed %d" % chaos_seed)
+		(_bar.get_node("RushMode") as RushMode).keep_best = false
+		(_bar.get_node("RushMode") as RushMode).start()
+		print("SMOKE: chaos round")
+	if k < chaos_steps:
+		_powers[randi() % _powers.size()].use(_bar._ctx)
+		_step += 1
+		_wait = 10
+		return false
+
 	Power.free_cooldowns = false
 	var combos := _bar.get_node("ComboSystem") as ComboSystem
-	print("SMOKE: done, combos landed %d of %d" % [combos.combos_fired, combo_keys.size()])
+	# landed can beat the combo count, chaos lands some by chance
+	print("SMOKE: done, all %d combos tried, %d landed in total, chaos fired %d powers" % [combo_keys.size(), combos.combos_fired, chaos_steps])
 	quit(0)
 	return true
