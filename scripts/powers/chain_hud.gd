@@ -16,13 +16,15 @@ func _ready() -> void:
 			c.activated.connect(_on_power.bind(c))
 
 
-func _on_power(fired: Power) -> void:
+func _on_power(_fired: Power) -> void:
+	# ComboSystem sits before us in the tree, already counted this press
+	var combos := get_parent().get_node_or_null("ComboSystem") as ComboSystem
+	if combos == null:
+		return
 	var follows: Array[String] = []
-	for combo_key in ComboSystem.COMBOS:
-		var pair := String(combo_key).split("+")
-		if pair[0] == fired.name:
-			var p := get_parent().get_node_or_null(pair[1]) as Power
-			follows.append(p.label if p != null else pair[1])
+	for node_name in combos.next_options():
+		var p := get_parent().get_node_or_null(node_name) as Power
+		follows.append(p.label if p != null else node_name)
 	if follows.is_empty():
 		return
 

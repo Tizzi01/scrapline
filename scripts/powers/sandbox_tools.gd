@@ -4,12 +4,19 @@ extends Node
 @export var spawn_count: int = 4
 @export var ring_radius: float = 4.5
 @export var max_walkers: int = 16
+@export var slow_scale: float = 0.25
 
+var slow := false
 var _hint_built := false
 var _hint: Label = null
 
 
 func _process(_d: float) -> void:
+	# juice owns time_scale, slowmo runs out so ask every frame
+	if slow:
+		var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
+		if juice != null:
+			juice.slowmo(slow_scale, 0.2)
 	if _hint_built:
 		return
 	var scene := Power.scene_of(self)
@@ -44,6 +51,15 @@ func _unhandled_input(ev: InputEvent) -> void:
 		KEY_X:
 			clear_yard()
 			get_viewport().set_input_as_handled()
+		KEY_M:
+			toggle_slow()
+			get_viewport().set_input_as_handled()
+
+
+func toggle_slow() -> void:
+	slow = not slow
+	if _hint != null:
+		_hint.text = _hint_text()
 
 
 func clear_yard() -> void:
@@ -64,7 +80,8 @@ func toggle_free_cooldowns() -> void:
 
 func _hint_text() -> String:
 	var free := "ON" if Power.free_cooldowns else "off"
-	return "E spawn 4   X clear   R reset   C free cooldowns %s   Q overdrive   T rush   H help" % free
+	var slo := "ON" if slow else "off"
+	return "E spawn 4   X clear   R reset   C free cooldowns %s   M slow %s   Q overdrive   T rush   H help" % [free, slo]
 
 
 func _exit_tree() -> void:

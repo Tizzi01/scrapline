@@ -356,6 +356,14 @@ func _test_free_cooldowns_toggle() -> void:
 	check("free cooldowns: off again, cooldown back", not nuke.can_use())
 	nuke._cd = 0.0
 
+	tools.toggle_slow()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("slow motion: on slows the game", Engine.time_scale < 0.5, "time_scale=%.2f" % Engine.time_scale)
+	tools.toggle_slow()
+	await _wait_real(400)
+	check("slow motion: off brings full speed back", Engine.time_scale > 0.9, "time_scale=%.2f" % Engine.time_scale)
+
 
 func _test_max_level_bonus() -> void:
 	# levels need 3, 6, 9 then 12 kills, 30 gets to max
@@ -492,9 +500,20 @@ func _test_rush_mode() -> void:
 	var alive := spawner.all()
 	if not alive.is_empty():
 		alive[0].apply_cut(["torso"], Vector3.UP, 1.0)
+	var slam := powers.get_node_or_null("GroundSlam") as GroundSlamPower
+	if slam != null:
+		await _fresh_dummy_near_player(Vector3(2.0, 0, 0))
+		slam._cd = 0.0
+		slam.use(_ctx())
+		await get_tree().physics_frame
+		await get_tree().physics_frame
 	rush._left = 0.0
+	# from a physics frame, process_frame fires before the rush _process runs
+	await get_tree().process_frame
 	await get_tree().process_frame
 	check("rush: ends and counts the kill", not rush._running and rush.best >= 1, "best=%d" % rush.best)
+	check("rush: result names the top power", rush._label != null and rush._label.text.contains("top power"),
+		"text=%s" % (rush._label.text if rush._label != null else "none"))
 
 
 func _test_fx_amount_follows_quality() -> void:
@@ -517,6 +536,22 @@ func _test_combo_charges_overdrive() -> void:
 	od._charge = 0.0
 	combos._on_activated("TimeStop")
 	combos._on_activated("WarpStrike")
+	var before := combos.combos_fired
+	combos._on_activated("Nuke")
+	combos._on_activated("TimeStop")
+	combos._on_activated("ShadowStep")
+	var nexts := combos.next_options()
+	check("combo: after STOP then STEP, both BOLT (pair) and WARP (Zero Hour) are offered",
+		nexts.has("ChainLightning") and nexts.has("WarpStrike"), "next=%s" % str(nexts))
+	combos._on_activated("WarpStrike")
+	check("combo: three powers in a row land Zero Hour once", combos.combos_fired - before == 1,
+		"landed %d" % (combos.combos_fired - before))
+	check("combo: Zero Hour is ticked off in the checklist", combos.landed.has("Zero Hour"))
+	var help := powers.get_node_or_null("PowerHelp") as PowerHelp
+	if help != null:
+		check("combo: help panel marks it landed", help._build_text().contains("Zero Hour   (landed)"))
+	(main.get_node("Slash/Juice") as Juice).reset()   # zero hour slow-mo must not leak into later tests
+
 	# at least two kills worth, the combo's own hits may add more
 	check("combo charge: a combo fills the overdrive meter by two kills",
 		od._charge >= 2.0 / float(od.kills_to_fill) - 0.001, "charge=%.3f" % od._charge)
@@ -524,6 +559,13 @@ func _test_combo_charges_overdrive() -> void:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds, true, false, true).timeout
+
+
+# headless frames run faster than real time
+func _wait_real(ms: int) -> void:
+	var t0 := Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < ms:
+		await get_tree().process_frame
 
 
 func _test_warp_lands_next_to_target() -> void:

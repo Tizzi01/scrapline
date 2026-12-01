@@ -308,7 +308,8 @@ POWERS (the sandbox in scenes/main2.tscn, scripts/powers)
   AROUND THEM (also children of Powers):
     power_bar.gd      keys, the button grid on the left just above the joystick (never over it),
                       cooldown fill and seconds, touch blockers (a tap on a power never also swings)
-    combo_system.gd   second power within 3 s = combo (7 of them, COMBOS), charges overdrive
+    combo_system.gd   second power within 3 s = combo (7 pairs in COMBOS), three in a row = TRIPLES
+                      (Zero Hour: STOP, STEP, WARP), combos charge overdrive
     chain_hud.gd / combo_hints.gd   the combo window bar and the gold glow on the finishing buttons
     kill_tracker.gd / power_levels.gd   kills credited to the last power, levels 1 to MAX, MAX bonus
     overdrive.gd      8 kills fill the meter, Q = 6 s of no cooldowns
@@ -318,7 +319,7 @@ POWERS (the sandbox in scenes/main2.tscn, scripts/powers)
     power_tuning.gd   the POWERS panel next to SLASH and CAMERA: live sliders, WEAK / NORMAL / CRAZY,
                       COPY VALUES, a ring on the ground shows the size being tuned, BUTTON SIZE
                       (PowerBar.button_scale: the buttons are 72 px, small for a phone, try it on one)
-    sandbox_tools.gd  E spawn 4, X clear, R reset cooldowns, C free cooldowns
+    sandbox_tools.gd  E spawn 4, X clear, R reset cooldowns, C free cooldowns, M slow motion (via Juice)
     rush_mode.gd      T = 30 s rush, waves in a line, a cluster or a ring, best score kept in
                       user://powers_sandbox.cfg
 

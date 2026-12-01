@@ -51,14 +51,15 @@ func _process(_delta: float) -> bool:
 		_step += 1
 		return false
 
-	var combo_keys := ComboSystem.COMBOS.keys()
+	var combo_keys := ComboSystem.COMBOS.keys() + ComboSystem.TRIPLES.keys()
 	var c := _step - singles
 	if c < combo_keys.size():
 		tools.spawn_ring()
-		var pair := String(combo_keys[c]).split("+")
-		print("SMOKE: combo %s" % ComboSystem.COMBOS[combo_keys[c]])
-		(_bar.get_node(pair[0]) as Power).use(_bar._ctx)
-		(_bar.get_node(pair[1]) as Power).use(_bar._ctx)
+		var key := String(combo_keys[c])
+		var name: String = ComboSystem.COMBOS.get(key, ComboSystem.TRIPLES.get(key, "?"))
+		print("SMOKE: combo %s" % name)
+		for part in key.split("+"):
+			(_bar.get_node(part) as Power).use(_bar._ctx)
 		_step += 1
 		_wait = 60   # iron maiden waits for the pull
 		return false

@@ -1,5 +1,6 @@
 class_name Power
 extends Node
+# base for all the powers
 
 signal activated
 signal refused   # nothing to hit, cooldown kept
