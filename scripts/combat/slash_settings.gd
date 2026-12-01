@@ -7,6 +7,9 @@ extends Resource
 @export_enum("STICK + DRAW", "ONE FINGER") var mode := 0  ## A = stick + draw the swing, B = draw a dash line
 @export_enum("DRAW THEN RELEASE", "LIVE") var draw_style := 0  ## 0 = go on lift, 1 = follow the finger
 @export_range(1.0, 5.0, 0.05) var ring_radius := 2.6  ## swing range (m), cut anywhere in it, no walking
+@export var dash_return := true  ## lines started past the ring: he ninja dashes over, cuts, then dashes back
+@export_range(0.0, 6.0, 0.1) var dash_reach := 3.0  ## how far past the ring he will dash for a cut (m)
+@export_range(0.0, 1.0, 0.05) var return_delay := 0.15  ## pause after a far cut before he dashes back (s)
 @export_range(0.25, 1.0, 0.05) var stroke_turns := 0.75  ## ink = this x circumference, also caps the turn
 @export_range(0.0, 40.0, 1.0) var arm_px := 10.0  ## finger travel (px) before a ONE FINGER dash starts
 @export_range(0.0, 1.0, 0.05) var min_stroke := 0.3  ## shorter lines (m) do nothing on release
@@ -166,6 +169,8 @@ const SLIDERS := [
 		"how hard cut-off parts fly away", false],
 	["body_twist", "BODY TWIST", 0.0, 1.5, 0.05, "%.2f",
 		"how much his hips, waist and chest turn into the swing", false],
+	["dash_reach", "DASH REACH", 0.0, 6.0, 0.1, "%.1f m",
+		"how far past the ring he dashes out for a cut (then dashes back)", false],
 	["stroke_follow", "STROKE FOLLOW", 0.0, 1.5, 0.05, "%.2f",
 		"how much the blade goes up and down with the shape you draw", false],
 	["waist_turn", "WAIST TURN", 30.0, 180.0, 5.0, "%d deg",
