@@ -41,7 +41,10 @@ func _activate(ctx: Dictionary) -> void:
 	# chain through enemies within reach
 	var prev := origin
 	for e in enemies:
-		if not e.alive:
+		# we wait a frame between hops, so robots (or hinge) may have been freed meanwhile
+		if not is_instance_valid(player):
+			return
+		if not is_instance_valid(e) or not e.alive:
 			continue
 		if e.global_position.distance_to(prev) > reach:
 			continue
@@ -64,6 +67,8 @@ func _activate(ctx: Dictionary) -> void:
 
 	# snap back after a short pause
 	await get_tree().create_timer(0.12, true, false, true).timeout
+	if not is_instance_valid(player):
+		return
 	_spawn_afterimages(player, afterimage_count)
 	player.teleport(origin)
 
@@ -81,7 +86,9 @@ func _spawn_afterimages(player: Player, count: int) -> void:
 
 
 func _one_afterimage(model: Node3D, idx: float) -> void:
-	var ghost := model.duplicate() as Node3D
+	# copy without scripts: the model's own scripts rebuild or remove children on start,
+	# which breaks the copy ("Child node disappeared while duplicating"), and a ghost needs none
+	var ghost := model.duplicate(Node.DUPLICATE_GROUPS) as Node3D
 	if ghost == null:
 		return
 	Power.scene_of(self).add_child(ghost)

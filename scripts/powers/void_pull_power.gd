@@ -42,10 +42,13 @@ func _activate(ctx: Dictionary) -> void:
 		var dt := get_process_delta_time()
 		elapsed += dt
 		var t := elapsed / pull_duration
+		# robots (or hinge, on a scene change) can be freed during the pull
+		if not is_instance_valid(player):
+			return
 		var center := player.global_position
 
 		for e in enemies:
-			if not e.alive:
+			if not is_instance_valid(e) or not e.alive:
 				continue
 			var diff := center - e.global_position
 			diff.y = 0.0
@@ -63,7 +66,7 @@ func _activate(ctx: Dictionary) -> void:
 	var center := player.global_position
 	var shattered := 0
 	for e in enemies:
-		if not e.alive:
+		if not is_instance_valid(e) or not e.alive:
 			continue
 		var dist := e.global_position.distance_to(center)
 		var dir := (e.global_position - center).normalized()

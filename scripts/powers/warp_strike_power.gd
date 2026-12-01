@@ -65,7 +65,7 @@ func _activate(ctx: Dictionary) -> void:
 	# slash through every enemy between land and original origin
 	var slash_dir := (origin - land).normalized()
 	for e in enemies:
-		if not e.alive:
+		if not is_instance_valid(e) or not e.alive:   # a frame passed, it may be gone
 			continue
 		# check if enemy is roughly on the line from land back to origin
 		var to_e := e.global_position - land
@@ -84,7 +84,9 @@ func _ghost(player: Player) -> void:
 	var pivot := player.get_node_or_null("ModelPivot") as Node3D
 	if pivot == null:
 		return
-	var ghost := pivot.duplicate() as Node3D
+	# copy without scripts: the model's own scripts rebuild or remove children on start,
+	# which breaks the copy ("Child node disappeared while duplicating"), and a ghost needs none
+	var ghost := pivot.duplicate(Node.DUPLICATE_GROUPS) as Node3D
 	if ghost == null:
 		return
 	Power.scene_of(self).add_child(ghost)

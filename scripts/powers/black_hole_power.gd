@@ -1,6 +1,6 @@
 class_name BlackHolePower
 extends Power
-# pull all robots toward hinge, then detonate — kills the ones that reach
+# pull all robots toward hinge, then detonate: kills the ones that reach him
 
 @export var pull_duration: float = 1.2   ## how long they get sucked in
 @export var pull_force: float = 18.0     ## pull speed (m/s, scales with distance)
@@ -43,6 +43,9 @@ func _activate(ctx: Dictionary) -> void:
 		var dt := float(now - prev_t) / 1000.0
 		prev_t = now
 		elapsed += dt
+		if not is_instance_valid(player):   # scene changed during the pull
+			_pulling = false
+			return
 
 		# move each live target toward hinge
 		var center := player.global_position
