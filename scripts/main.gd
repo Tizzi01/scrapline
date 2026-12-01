@@ -1,7 +1,7 @@
 extends Node3D
 # boot: loading screen, build the yard, go
-
 @onready var chapter: JunkyardChapter = $Junkyard
+
 @onready var player: Player = $Player
 @onready var rig: CamRig = $CamRig
 @onready var spawner: DummySpawner = $Dummies
