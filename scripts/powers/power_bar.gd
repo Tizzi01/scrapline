@@ -26,7 +26,7 @@ func _process(_d: float) -> void:
 
 
 func _try_setup() -> void:
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	if scene == null or scene.get("boot_done") != true:
 		return
 	_hud_ready = true
@@ -35,7 +35,7 @@ func _try_setup() -> void:
 
 
 func _build_ctx() -> void:
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	_ctx = {
 		"player": get_node_or_null(player_path) as Player,
 		"spawner": scene.get_node_or_null("Dummies") as DummySpawner,
@@ -46,7 +46,7 @@ func _build_ctx() -> void:
 
 
 func _inject_buttons() -> void:
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	var hud := scene.get_node_or_null("HUD") as Node
 	if hud == null:
 		return
@@ -93,6 +93,7 @@ func _inject_buttons() -> void:
 		var btn := _make_btn(p, BTN_W, BTN_H)
 		p.btn = btn
 		grid.add_child(btn)
+		p.refused.connect(_on_refused.bind(p))
 
 
 func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
@@ -199,6 +200,23 @@ func _update_buttons() -> void:
 				tw.tween_property(bg, "color", Color(0.95, 0.9, 0.4, 0.95), 0.1)
 				tw.tween_property(bg, "color", Color(0.1, 0.07, 0.05, 0.78), 0.35)
 		_was_ready[p] = is_ready
+
+
+# pressed with nothing in range: red flash and a short "NO TARGET" so it does not feel broken
+func _on_refused(p: Power) -> void:
+	if p.btn == null:
+		return
+	var bg := p.btn.get_node_or_null("BG") as ColorRect
+	if bg != null:
+		var tw := create_tween()
+		tw.tween_property(bg, "color", Color(0.8, 0.15, 0.1, 0.9), 0.06)
+		tw.tween_property(bg, "color", Color(0.1, 0.07, 0.05, 0.78), 0.3)
+	var name_lbl := p.btn.get_node_or_null("NameLbl") as Label
+	if name_lbl != null and name_lbl.text == p.label:
+		name_lbl.text = "NO\nTARGET"
+		get_tree().create_timer(0.6, true, false, true).timeout.connect(func() -> void:
+			if is_instance_valid(name_lbl):
+				name_lbl.text = p.label)
 
 
 # power key 1-9 maps to the number row, power key 10 maps to 0

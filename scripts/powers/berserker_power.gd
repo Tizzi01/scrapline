@@ -4,14 +4,20 @@ extends Power
 
 @export var duration: float = 7.0
 
-var _active_scene: Node = null
 var _overlay: ColorRect = null
+var _aura: CPUParticles3D = null
+var _ends_at := 0.0   # real seconds; using rage again while active just extends this
 
 
 func _ready() -> void:
 	label = "RAGE"
+	description = "for 7 seconds every slash hits twice as hard"
 	cooldown_time = 20.0
 	key = 7
+
+
+func on_maxed() -> void:
+	duration += 3.0   # MAX: rage lasts 3 seconds longer
 
 
 func _activate(ctx: Dictionary) -> void:
@@ -20,25 +26,67 @@ func _activate(ctx: Dictionary) -> void:
 	if player == null:
 		return
 
-	# set a flag on the player node so slasher can read it
-	player.set_meta("berserker_active", true)
-
 	if juice != null:
 		juice.shake(0.3, 0.3)
 
-	_show_overlay()
-
+	_ends_at = _now() + duration
 	get_tree().create_timer(duration, true, false, true).timeout.connect(_end.bind(player))
+
+	# already raging (overdrive lets you spam it): only the end time moves
+	if player.has_meta("berserker_active"):
+		return
+
+	# set a flag on the player node so slasher can read it
+	player.set_meta("berserker_active", true)
+	_show_overlay()
+	_show_aura(player)
 
 
 func _end(player: Player) -> void:
+	# an older timer firing while a newer rage is still running
+	if _now() < _ends_at - 0.05:
+		return
 	if is_instance_valid(player):
 		player.remove_meta("berserker_active")
 	_hide_overlay()
+	_hide_aura()
+
+
+func _now() -> float:
+	return Time.get_ticks_msec() / 1000.0
+
+
+# red embers rising off hinge while rage is on
+func _show_aura(player: Player) -> void:
+	_aura = CPUParticles3D.new()
+	_aura.name = "RageAura"
+	_aura.amount = 24
+	_aura.lifetime = 0.7
+	_aura.direction = Vector3.UP
+	_aura.spread = 25.0
+	_aura.gravity = Vector3(0, 1.5, 0)
+	_aura.initial_velocity_min = 0.8
+	_aura.initial_velocity_max = 1.6
+	_aura.scale_amount_min = 0.05
+	_aura.scale_amount_max = 0.1
+	_aura.color = Color(1.0, 0.2, 0.1, 0.9)
+	_aura.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	_aura.emission_sphere_radius = 0.6
+	player.add_child(_aura)
+	_aura.position = Vector3(0, 0.8, 0)
+
+
+func _hide_aura() -> void:
+	if _aura == null or not is_instance_valid(_aura):
+		return
+	# stop emitting, let the last embers finish rising, then remove
+	_aura.emitting = false
+	get_tree().create_timer(_aura.lifetime + 0.1, true, false, true).timeout.connect(_aura.queue_free)
+	_aura = null
 
 
 func _show_overlay() -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer

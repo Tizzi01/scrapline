@@ -24,7 +24,7 @@ func _on_power(power_name: String) -> void:
 func _process(_d: float) -> void:
 	if _hooked:
 		return
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	if scene == null or scene.get("boot_done") != true:
 		return
 	var spawner := scene.get_node_or_null("Dummies") as DummySpawner
@@ -66,6 +66,6 @@ func _burst(pos: Vector3, col: Color) -> void:
 	p.scale_amount_min = 0.03
 	p.scale_amount_max = 0.07
 	p.color = col
-	get_tree().current_scene.add_child(p)
+	Power.scene_of(self).add_child(p)
 	p.global_position = pos
 	get_tree().create_timer(0.7, true, false, true).timeout.connect(p.queue_free)
