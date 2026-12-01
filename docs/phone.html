@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scrapline (phone view)</title>
+<style>
+  /* Plays the web build inside a phone-sized frame on the PC.
+     The game sees a 412 x 915 screen (a typical 20:9 Android phone in CSS pixels), so buttons and the HUD are laid out
+     exactly as on a phone. Mouse = one finger. WASD / arrows = movement thumb. Copy of tools/phone.html; served from build/web. */
+  :root { --bg:#0e0e12; --ink:#e9e8f2; --muted:#9897a8; --bezel:#1b1b22; --edge:#2c2c36; }
+  html, body { height:100%; margin:0; background:var(--bg); color:var(--ink); font:14px/1.4 system-ui, sans-serif; }
+  body { display:flex; align-items:center; justify-content:center; gap:32px; padding:16px; box-sizing:border-box; }
+  .phone { position:relative; background:var(--bezel); border:1px solid var(--edge); border-radius:44px; padding:14px;
+           box-shadow:0 30px 80px -30px #000; transform-origin:center; }
+  .screen { position:relative; width:412px; height:915px; border-radius:32px; overflow:hidden; background:#000; }
+  iframe { display:block; width:412px; height:915px; border:0; }
+  .hole { position:absolute; top:14px; left:50%; width:12px; height:12px; margin-left:-6px; border-radius:50%;
+          background:#050507; box-shadow:0 0 0 2px #0b0b10; pointer-events:none; z-index:2; }
+  .side { max-width:260px; color:var(--muted); }
+  .side h1 { color:var(--ink); font-size:18px; margin:0 0 10px; }
+  .side kbd { background:#24242d; border:1px solid #34343f; border-radius:5px; padding:1px 6px; color:var(--ink); font:12px ui-monospace, monospace; }
+  .side p { margin:0 0 8px; }
+  label { display:flex; gap:8px; align-items:center; margin-top:14px; cursor:pointer; }
+  @media (max-width:800px) { .side { display:none; } }
+</style>
+</head>
+<body>
+  <div class="phone" id="phone">
+    <div class="screen">
+      <div class="hole" id="hole" hidden></div>
+      <iframe id="game" src="index.html" title="Scrapline" allow="autoplay; fullscreen"></iframe>
+    </div>
+  </div>
+  <div class="side">
+    <h1>Scrapline, phone view</h1>
+    <p>Click the screen once, then play.</p>
+    <p><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or arrows: move</p>
+    <p>Hold the mouse and drag: swing</p>
+    <p><kbd>U</kbd> or <kbd>Space</kbd>: upgrade &nbsp; <kbd>Esc</kbd>: pause</p>
+    <p>The game has sound. Right-click this tab and pick "Mute site" if you want it quiet.</p>
+    <label><input type="checkbox" id="showHole"> Show a camera hole (to check the HUD)</label>
+  </div>
+<script>
+  // Scale the whole phone to fit the window height, keeping the game's own resolution (no blur, no layout change).
+  function fit() {
+    var p = document.getElementById("phone");
+    var h = 915 + 28, w = 412 + 28;
+    var s = Math.min(1, (window.innerHeight - 32) / h, (window.innerWidth - 32) / w);
+    p.style.transform = "scale(" + s + ")";
+  }
+  window.addEventListener("resize", fit); fit();
+  // phone.html?sandbox opens the game straight in the sandbox (the query is passed on to the game).
+  if (location.search) document.getElementById("game").src = "index.html" + location.search;
+  document.getElementById("showHole").addEventListener("change", function (e) {
+    document.getElementById("hole").hidden = !e.target.checked;
+  });
+  // Give keyboard focus to the game whenever the frame is clicked.
+  document.getElementById("phone").addEventListener("pointerdown", function () {
+    try { document.getElementById("game").contentWindow.focus(); } catch (err) { /* same origin, should work */ }
+  });
+</script>
+</body>
+</html>
