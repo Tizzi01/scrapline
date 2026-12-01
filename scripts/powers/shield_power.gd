@@ -10,6 +10,7 @@ var _bubble: MeshInstance3D = null
 func _ready() -> void:
 	label = "SHIELD"
 	description = "4 seconds of no damage, robots right next to you lose their arms"
+	max_note = "the bubble lasts 2 seconds longer"
 	cooldown_time = 12.0
 	key = 10   # the 0 key
 

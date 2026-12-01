@@ -9,6 +9,7 @@ extends Power
 func _ready() -> void:
 	label = "SLAM"
 	description = "shockwave that kills every robot close to you"
+	max_note = "the shockwave reaches 30% further"
 	cooldown_time = 9.0
 	key = 5
 

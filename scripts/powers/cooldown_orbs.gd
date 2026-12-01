@@ -6,6 +6,8 @@ extends Node
 @export var orb_life: float = 14.0
 @export var pickup_radius: float = 1.3
 @export var cut_fraction: float = 0.5
+@export var magnet_radius: float = 3.0   # orb drifts to the player inside this, easier on a phone
+@export var magnet_speed: float = 5.0   # m/s
 
 const YARD_X := 7.0
 const YARD_Z := 8.0
@@ -45,6 +47,8 @@ func _process(delta: float) -> void:
 			_collect(orb)
 		elif age >= orb_life:
 			_expire(orb)
+		elif flat.length() <= magnet_radius:
+			orb.global_position -= flat.normalized() * minf(magnet_speed * delta, flat.length())
 
 
 func _spawn(avoid: Vector3) -> void:

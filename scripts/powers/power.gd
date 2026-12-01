@@ -7,6 +7,7 @@ signal refused   # nothing to hit, cooldown kept
 
 @export var label: String = "POWER"
 @export var description: String = ""
+@export var max_note: String = ""
 @export var sound: AudioStream
 @export var cooldown_time: float = 5.0
 @export var key: int = 1   # 10 is the 0 key
@@ -37,6 +38,11 @@ static func _watch_one(n: Node, on_kill: Callable) -> void:
 static func fx_amount(base: int) -> int:
 	var k: float = [0.4, 0.7, 1.0][clampi(Quality.tier, 0, 2)]
 	return maxi(4, roundi(base * k))
+
+
+# under the buttons, still shows in P photo mode
+static func fx_layer(n: Node) -> CanvasLayer:
+	return scene_of(n).get_node_or_null("HUD/Fx") as CanvasLayer
 
 
 # main2 may sit inside another scene (tests)

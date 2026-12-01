@@ -1,5 +1,6 @@
 class_name PowerHelp
 extends Node
+# H or the ? button, game pauses while open
 
 var _panel: PanelContainer = null
 var _text: Label = null
@@ -7,40 +8,7 @@ var _button_built := false
 
 
 func _ready() -> void:
-	for c in get_parent().get_children():
-		if c is Power:
-			c.activated.connect(_first_use_tip.bind(c))
-
-
-func _first_use_tip(p: Power) -> void:
-	if _seen.has(p) or p.description == "":
-		return
-	_seen[p] = true
-	var layer := Power.scene_of(self).get_node_or_null("HUD/Controls") as CanvasLayer
-	if layer == null:
-		return
-	var tip := Label.new()
-	tip.text = "%s: %s" % [p.label, p.description]
-	tip.anchor_left = 0.5
-	tip.anchor_right = 0.5
-	tip.anchor_top = 1.0
-	tip.anchor_bottom = 1.0
-	tip.offset_left = -290.0
-	tip.offset_right = 290.0
-	tip.offset_top = -620.0
-	tip.offset_bottom = -580.0
-	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tip.autowrap_mode = TextServer.AUTOWRAP_WORD
-	tip.add_theme_font_size_override("font_size", 20)
-	tip.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
-	tip.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05))
-	tip.add_theme_constant_override("outline_size", 6)
-	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	layer.add_child(tip)
-	var tw := tip.create_tween()
-	tw.tween_interval(2.0)
-	tw.tween_property(tip, "modulate:a", 0.0, 0.5)
-	tw.tween_callback(tip.queue_free)
+	process_mode = Node.PROCESS_MODE_ALWAYS   # H must still work while paused
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -86,6 +54,7 @@ func _try_build_button() -> void:
 	btn.add_theme_stylebox_override("hover", box)
 	btn.add_theme_stylebox_override("pressed", box)
 	btn.focus_mode = Control.FOCUS_NONE
+	btn.process_mode = Node.PROCESS_MODE_ALWAYS
 	btn.pressed.connect(_toggle)
 	layer.add_child(btn)
 	var bar := get_parent() as PowerBar
@@ -99,6 +68,14 @@ func _toggle() -> void:
 	if _panel == null:
 		return
 	_panel.visible = not _panel.visible
+	get_tree().paused = _panel.visible
+	if _panel.visible:
+		_text.text = _build_text()
+
+
+func _exit_tree() -> void:
+	if _panel != null and _panel.visible:
+		get_tree().paused = false   # dont leave the game paused on scene change
 
 
 func _build_panel() -> void:
@@ -114,8 +91,8 @@ func _build_panel() -> void:
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
 	_panel.offset_left = -310.0
 	_panel.offset_right = 310.0
-	_panel.offset_top = -430.0
-	_panel.offset_bottom = 430.0
+	_panel.offset_top = -500.0   # about 50 lines of text
+	_panel.offset_bottom = 500.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.06, 0.05, 0.04, 0.88)
@@ -127,7 +104,7 @@ func _build_panel() -> void:
 	layer.add_child(_panel)
 
 	_text = Label.new()
-	_text.add_theme_font_size_override("font_size", 15)
+	_text.add_theme_font_size_override("font_size", 14)
 	_text.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_text)
@@ -149,6 +126,8 @@ func _build_text() -> String:
 			lines.append("%d   %-6s  LV %d   cd %.1fs   %-5s  used %d  kills %d" % [p.key % 10, p.label, lv, p.cooldown_time, cd, p.uses, kills])
 			if p.description != "":
 				lines.append("      " + p.description)
+			if p.max_note != "":
+				lines.append("      at MAX: " + p.max_note)
 	var combos := get_parent().get_node_or_null("ComboSystem") as ComboSystem
 	lines.append("")
 	if streaks != null:
@@ -169,6 +148,6 @@ func _build_text() -> String:
 			lines.append("%s  =  %s%s" % [String(combo_key).replace("+", " then "), combo_name, done])
 	lines.append("")
 	lines.append("E spawn 4   X clear yard   R reset cooldowns   C free cooldowns   M slow motion")
-	lines.append("Q overdrive")
+	lines.append("Q overdrive   G fill the overdrive meter   P hide the HUD for clean footage")
 	lines.append("T rush: 30 seconds, robots keep coming, count your kills")
 	return "\n".join(lines)

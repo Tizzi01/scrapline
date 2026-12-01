@@ -324,6 +324,21 @@ func _test_orb_halves_cooldowns() -> void:
 	check("orbs: pickup halves cooldowns", is_equal_approx(slam._cd, 4.0), "cd=%.2f" % slam._cd)
 	slam._cd = 0.0
 
+	slam._cd = 8.0
+	orbs._spawn(player.global_position + Vector3(50, 0, 50))
+	var near_orb: Node3D = orbs._orbs.back()
+	near_orb.global_position = player.global_position + Vector3(2.5, 0.7, 0)
+	# a picked up orb is freed, check is_instance_valid before the typed list
+	var picked := false
+	for i in 120:
+		await get_tree().process_frame
+		if not is_instance_valid(near_orb) or not orbs._orbs.has(near_orb):
+			picked = true
+			break
+	# under 5: waiting alone takes at most 2 s off the 8, only a pickup halves it
+	check("orbs: a near orb drifts in and is picked up", picked and slam._cd < 5.0, "cd=%.2f" % slam._cd)
+	slam._cd = 0.0
+
 
 func _test_no_target_keeps_cooldown() -> void:
 	# warp strike reaches 25 m
@@ -355,6 +370,23 @@ func _test_free_cooldowns_toggle() -> void:
 	nuke.use(_ctx())
 	check("free cooldowns: off again, cooldown back", not nuke.can_use())
 	nuke._cd = 0.0
+
+	var od := powers.get_node_or_null("Overdrive") as Overdrive
+	if od != null:
+		od._active = false
+		od._charge = 0.0
+		tools.fill_overdrive()
+		check("sandbox: G fills the overdrive meter", od._charge >= 1.0, "charge=%.2f" % od._charge)
+		check("sandbox: a full meter fires", od.fire())
+		od._end()
+
+	tools.toggle_photo()
+	var controls := main.get_node_or_null("HUD/Controls") as CanvasLayer
+	check("photo mode: HUD hidden", controls != null and not controls.visible)
+	var fx := main.get_node_or_null("HUD/Fx") as CanvasLayer
+	check("photo mode: power effects layer stays visible", fx != null and fx.visible)
+	tools.toggle_photo()
+	check("photo mode: HUD back", controls != null and controls.visible)
 
 	tools.toggle_slow()
 	await get_tree().process_frame
@@ -438,7 +470,7 @@ func _test_hud_buttons() -> void:
 		rage._cd = 0.0
 		rage.use(_ctx())
 		var overlays := 0
-		for c in layer.get_children():
+		for c in main.get_node("HUD/Fx").get_children():
 			if String(c.name).begins_with("BerserkerFX"):
 				overlays += 1
 		check("hud: double rage keeps one red overlay", overlays == 1, "overlays=%d" % overlays)
@@ -550,7 +582,17 @@ func _test_combo_charges_overdrive() -> void:
 	var help := powers.get_node_or_null("PowerHelp") as PowerHelp
 	if help != null:
 		check("combo: help panel marks it landed", help._build_text().contains("Zero Hour   (landed)"))
+		help._toggle()
+		check("help: opening the panel pauses the game", get_tree().paused)
+		help._toggle()
+		check("help: closing it unpauses", not get_tree().paused)
 	(main.get_node("Slash/Juice") as Juice).reset()   # zero hour slow-mo must not leak into later tests
+
+	combos._on_activated("Nuke")
+	combos._on_activated("Berserker")
+	combos._on_activated("ChainLightning")
+	combos._on_activated("GroundSlam")
+	check("combo: RAGE, BOLT, SLAM lands Thunder God", combos.landed.has("Thunder God"))
 
 	# at least two kills worth, the combo's own hits may add more
 	check("combo charge: a combo fills the overdrive meter by two kills",

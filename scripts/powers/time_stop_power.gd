@@ -25,6 +25,7 @@ var _ends_at := 0.0   # stopping again while stopped just extends this
 func _ready() -> void:
 	label = "STOP"
 	description = "freeze every robot for 3 seconds, you keep moving"
+	max_note = "time stays stopped 1.5 seconds longer"
 	cooldown_time = 6.0
 	key = 1
 
@@ -98,10 +99,7 @@ func _set_ice(n: Node, on: bool) -> void:
 func _show_overlay() -> void:
 	if _overlay != null and is_instance_valid(_overlay):
 		return
-	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
-	if hud == null:
-		return
-	var layer := hud.get_node_or_null("Controls") as CanvasLayer
+	var layer := Power.fx_layer(self)
 	if layer == null:
 		return
 
@@ -116,6 +114,7 @@ func _show_overlay() -> void:
 	_mat.shader = sh
 	_overlay.material = _mat
 
+	# first child so it greys the world under the vignette
 	layer.add_child(_overlay)
 	layer.move_child(_overlay, 0)
 
