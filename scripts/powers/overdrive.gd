@@ -200,7 +200,8 @@ func _refresh() -> void:
 		var pulse := 0.75 + 0.25 * sin(Time.get_ticks_msec() / 80.0)
 		_fill.color = Color(1.0, 0.85 * pulse + 0.1, 0.2)
 	elif _charge >= 1.0:
-		_lbl.text = "OVERDRIVE READY  Q"
+		# phones have no Q key: the meter itself is the button there
+		_lbl.text = "OVERDRIVE READY  TAP" if OS.has_feature("mobile") else "OVERDRIVE READY  Q"
 		var blink := 0.7 + 0.3 * sin(Time.get_ticks_msec() / 120.0)
 		_fill.color = Color(1.0, 0.8, 0.2) * blink
 	else:

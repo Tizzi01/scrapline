@@ -1,6 +1,6 @@
 extends SceneTree
-# smoke run: loads main2 as the real main scene, then fires every power in turn
-# (free cooldowns on, robots spawned around hinge) and quits. Read the output for errors.
+# smoke run: loads main2 as the real main scene, fires every power twice, every combo, then a
+# chaos round of random powers during a rush (free cooldowns on) and quits. Read the output for errors.
 # run: "<godot console>" --headless --path . --fixed-fps 60 -s res://tests/powers_smoke.gd
 
 var _main: Node = null
@@ -69,8 +69,28 @@ func _process(_delta: float) -> bool:
 		_wait = 60   # Iron Maiden waits for the pull, give it time
 		return false
 
+	# part 3: chaos, a random power every few frames while rush keeps robots coming (fixed seed,
+	# so a failure can be replayed); catches crashes from powers overlapping in odd orders
+	var chaos_steps := 120
+	var k := _step - singles - combo_keys.size()
+	if k == 0:
+		# SMOKE_SEED=... in the environment tries a different chaos order (default 1234)
+		var env_seed := OS.get_environment("SMOKE_SEED")
+		var chaos_seed := int(env_seed) if env_seed != "" else 1234
+		seed(chaos_seed)
+		print("SMOKE: chaos seed %d" % chaos_seed)
+		(_bar.get_node("RushMode") as RushMode).keep_best = false
+		(_bar.get_node("RushMode") as RushMode).start()
+		print("SMOKE: chaos round")
+	if k < chaos_steps:
+		_powers[randi() % _powers.size()].use(_bar._ctx)
+		_step += 1
+		_wait = 10
+		return false
+
 	Power.free_cooldowns = false
 	var combos := _bar.get_node("ComboSystem") as ComboSystem
-	print("SMOKE: done, combos landed %d of %d" % [combos.combos_fired, combo_keys.size()])
+	# landed can be more than the number of combos: the chaos round lands some by chance
+	print("SMOKE: done, all %d combos tried, %d landed in total, chaos fired %d powers" % [combo_keys.size(), combos.combos_fired, chaos_steps])
 	quit(0)
 	return true

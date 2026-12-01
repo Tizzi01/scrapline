@@ -319,7 +319,8 @@ POWERS (the sandbox in scenes/main2.tscn, scripts/powers)
     power_flash.gd / hit_sparks.gd / multi_kill.gd   screen tint, coloured sparks, DOUBLE KILL...
     power_help.gd     H or the ? button: every power, its numbers and stats, the combo checklist
                       (the game pauses while it is open); first-use tips
-    power_tuning.gd   the POWERS panel next to SLASH and CAMERA: live sliders, WEAK / NORMAL / CRAZY,
+    power_tuning.gd   the POWERS panel next to SLASH and CAMERA: live sliders for every power and for
+                      overdrive, orbs, the sandbox spawner and rush (SYSTEMS), WEAK / NORMAL / CRAZY,
                       COPY VALUES, a ring on the ground shows the size being tuned, BUTTON SIZE
                       (PowerBar.button_scale: the buttons are 72 px, small for a phone, try it on one)
     sandbox_tools.gd  E spawn 4, X clear, R reset cooldowns, C free cooldowns, M slow motion (via Juice),
@@ -332,8 +333,10 @@ TESTS
   tests/tests.tscn (headless):
   "D:\The app\tools\godot\Godot_v4.7.2-stable_win64_console.exe" --headless --path . --fixed-fps 60 res://tests/tests.tscn
   tests/powers_tests.tscn: every power, combo, level, HUD piece and sandbox tool (same command, that scene).
-  tests/powers_smoke.gd: loads main2 as the real main scene and fires every power and combo:
-  ... --headless --path . --fixed-fps 60 -s res://tests/powers_smoke.gd   (read the output for errors)
+  tests/powers_smoke.gd: loads main2 as the real main scene, fires every power and combo, then a
+  chaos round of 120 random powers during a rush:
+  ... --headless --path . --fixed-fps 60 -s res://tests/powers_smoke.gd   (read the output for errors;
+  set SMOKE_SEED=<number> in the environment for a different chaos order, default 1234)
   Do not run these on the project folder while the editor has it open: run them on a copy.
 
 DEV TOOLS (tools/dev)
