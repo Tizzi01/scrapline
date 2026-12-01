@@ -1,17 +1,24 @@
 class_name SandboxTools
 extends Node
 # test keys for the powers sandbox: E spawns 4 walkers around hinge, R resets every cooldown,
-# C toggles free cooldowns, X kills every robot
+# C toggles free cooldowns, X kills every robot, M toggles slow motion
 
 @export var spawn_count: int = 4
 @export var ring_radius: float = 4.5
 @export var max_walkers: int = 16   # stop spawning past this so the yard stays playable
+@export var slow_scale: float = 0.25   # game speed while M slow motion is on
 
+var slow := false
 var _hint_built := false
 var _hint: Label = null
 
 
 func _process(_d: float) -> void:
+	# slow motion goes through Juice (the only owner of time_scale); asking every frame keeps it on
+	if slow:
+		var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
+		if juice != null:
+			juice.slowmo(slow_scale, 0.2)
 	if _hint_built:
 		return
 	var scene := Power.scene_of(self)
@@ -46,6 +53,16 @@ func _unhandled_input(ev: InputEvent) -> void:
 		KEY_X:
 			clear_yard()
 			get_viewport().set_input_as_handled()
+		KEY_M:
+			toggle_slow()
+			get_viewport().set_input_as_handled()
+
+
+# M: quarter speed to study the effects; off again, the slowmo just runs out in 0.2 s
+func toggle_slow() -> void:
+	slow = not slow
+	if _hint != null:
+		_hint.text = _hint_text()
 
 
 # kill every robot so a test starts from an empty yard
@@ -67,7 +84,8 @@ func toggle_free_cooldowns() -> void:
 
 func _hint_text() -> String:
 	var free := "ON" if Power.free_cooldowns else "off"
-	return "E spawn 4   X clear   R reset   C free cooldowns %s   Q overdrive   T rush   H help" % free
+	var slo := "ON" if slow else "off"
+	return "E spawn 4   X clear   R reset   C free cooldowns %s   M slow %s   Q overdrive   T rush   H help" % [free, slo]
 
 
 func _exit_tree() -> void:

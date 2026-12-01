@@ -54,7 +54,36 @@ func start() -> void:
 	_spawn_t = 0.0
 	_kills = 0
 	_wave = 0
+	_kills_at_start = _power_kills()
 	_show("RUSH  %d" % ceili(_left))
+
+
+# kills per power so far (KillTracker), to find this round's best power at the end
+var _kills_at_start: Dictionary = {}
+
+
+func _power_kills() -> Dictionary:
+	var out := {}
+	var tracker := get_parent().get_node_or_null("KillTracker") as KillTracker
+	if tracker == null:
+		return out
+	for c in get_parent().get_children():
+		if c is Power:
+			out[c] = tracker.kills_of(c as Power)
+	return out
+
+
+# "   top power SLAM (9)", or "" when no power got a kill this round
+func _top_power_text() -> String:
+	var now := _power_kills()
+	var top: Power = null
+	var top_n := 0
+	for p in now:
+		var n: int = int(now[p]) - int(_kills_at_start.get(p, 0))
+		if n > top_n:
+			top_n = n
+			top = p
+	return "" if top == null else "   top power %s (%d)" % [top.label, top_n]
 
 
 func _process(delta: float) -> void:
@@ -114,7 +143,7 @@ func _finish() -> void:
 	best = maxi(best, _kills)
 	if record:
 		_save_best()
-	_show("RUSH OVER   %d kills%s" % [_kills, "   NEW BEST" if record else "   best %d" % best])
+	_show("RUSH OVER   %d kills%s%s" % [_kills, "   NEW BEST" if record else "   best %d" % best, _top_power_text()])
 	_fade = _label.create_tween()
 	_fade.tween_interval(3.0)
 	_fade.tween_property(_label, "modulate:a", 0.0, 0.6)

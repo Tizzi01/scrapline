@@ -163,10 +163,16 @@ func _build_text() -> String:
 	if rush != null:
 		lines.append("best rush: %d kills" % rush.best)
 	lines.append("")
-	lines.append("COMBOS   (second power within 3 seconds)")
-	for combo_key in ComboSystem.COMBOS:
-		lines.append("%s  =  %s" % [String(combo_key).replace("+", " then "), ComboSystem.COMBOS[combo_key]])
+	var found := combos.landed.size() if combos != null else 0
+	var total := ComboSystem.COMBOS.size() + ComboSystem.TRIPLES.size()
+	lines.append("COMBOS   (next power within 3 seconds)   found %d of %d" % [found, total])
+	for table in [ComboSystem.COMBOS, ComboSystem.TRIPLES]:
+		for combo_key in table:
+			var combo_name: String = table[combo_key]
+			var done := "   (landed)" if combos != null and combos.landed.has(combo_name) else ""
+			lines.append("%s  =  %s%s" % [String(combo_key).replace("+", " then "), combo_name, done])
 	lines.append("")
-	lines.append("E spawn 4   X clear yard   R reset cooldowns   C free cooldowns   Q overdrive")
+	lines.append("E spawn 4   X clear yard   R reset cooldowns   C free cooldowns   M slow motion")
+	lines.append("Q overdrive")
 	lines.append("T rush: 30 seconds, robots keep coming, count your kills")
 	return "\n".join(lines)
