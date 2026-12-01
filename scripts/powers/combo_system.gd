@@ -10,8 +10,20 @@ const COMBOS := {
 	"Berserker+GroundSlam": "Rage Slam",
 	"ShadowStep+ChainLightning": "Shadow Bolt",
 	"Nuke+BlackHole": "Singularity",
+	"Shield+VoidPull": "Iron Maiden",
 }
 
+const COMBO_COLORS := {
+	"Ghost Strike": Color(0.7, 0.4, 1.0),
+	"Crush": Color(1.0, 0.6, 0.2),
+	"Storm Vortex": Color(0.4, 0.9, 1.0),
+	"Rage Slam": Color(1.0, 0.2, 0.15),
+	"Shadow Bolt": Color(0.5, 0.3, 1.0),
+	"Singularity": Color(1.0, 1.0, 1.0),
+	"Iron Maiden": Color(0.4, 0.85, 1.0),
+}
+
+var combos_fired := 0
 var _last_power := ""
 var _last_time := 0.0
 
@@ -27,13 +39,14 @@ func _on_activated(power_name: String) -> void:
 	if _last_power != "" and now - _last_time <= WINDOW:
 		var combo_key := _last_power + "+" + power_name
 		if combo_key in COMBOS:
+			combos_fired += 1
 			_fire(COMBOS[combo_key])
 	_last_power = power_name
 	_last_time = now
 
 
 func _fire(combo_name: String) -> void:
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	var spawner := scene.get_node_or_null("Dummies") as DummySpawner
 	var player := scene.get_node_or_null("Player") as Player
 	var juice := scene.get_node_or_null("Slash/Juice") as Juice
@@ -41,6 +54,7 @@ func _fire(combo_name: String) -> void:
 		return
 
 	_show_label(combo_name)
+	_ring_burst(player.global_position, COMBO_COLORS.get(combo_name, Color.WHITE))
 	if juice != null:
 		juice.shake(0.45, 0.6)
 
@@ -93,9 +107,49 @@ func _fire(combo_name: String) -> void:
 				var dir := (e.global_position - player.global_position).normalized()
 				e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir + Vector3.UP * 0.8, 2.6)
 
+		"Iron Maiden":
+			# wait for the pull to finish
+			await get_tree().create_timer(0.85, true, false, true).timeout
+			if not is_instance_valid(player):
+				return
+			for e in spawner.all():
+				var flat := e.global_position - player.global_position
+				flat.y = 0.0
+				if flat.length() <= 3.0:
+					e.apply_cut(["torso", "head", "arm_l", "arm_r"], flat.normalized() + Vector3.UP * 0.6, 2.4)
+			_ring_burst(player.global_position, COMBO_COLORS["Iron Maiden"])
+
+
+func _ring_burst(pos: Vector3, col: Color) -> void:
+	var p := CPUParticles3D.new()
+	p.one_shot = true
+	p.emitting = true
+	p.amount = 64
+	p.lifetime = 0.6
+	p.explosiveness = 1.0
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_axis = Vector3.UP
+	p.emission_ring_radius = 0.5
+	p.emission_ring_inner_radius = 0.4
+	p.emission_ring_height = 0.0
+	p.direction = Vector3(1, 0, 0)
+	p.spread = 180.0
+	p.flatness = 1.0
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 9.0
+	p.initial_velocity_max = 12.0
+	p.damping_min = 8.0
+	p.damping_max = 10.0
+	p.scale_amount_min = 0.08
+	p.scale_amount_max = 0.15
+	p.color = col
+	Power.scene_of(self).add_child(p)
+	p.global_position = pos + Vector3.UP * 0.3
+	get_tree().create_timer(1.0, true, false, true).timeout.connect(p.queue_free)
+
 
 func _show_label(combo_name: String) -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer

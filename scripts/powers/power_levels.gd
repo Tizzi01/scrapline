@@ -1,5 +1,6 @@
 class_name PowerLevels
 extends Node
+# kills level a power up, MAX fires its on_maxed
 
 const KILLS_PER_LEVEL := 3
 const MAX_LEVEL := 5
@@ -37,6 +38,8 @@ func _on_kill(p: Power) -> void:
 	_level[p] = lv
 	var base: float = _base_cd[p]
 	p.cooldown_time = base * pow(1.0 - CD_CUT_PER_LEVEL, float(lv - 1))
+	if lv >= MAX_LEVEL:
+		p.on_maxed()
 	_tag(p, lv)
 	_announce(p, lv)
 
@@ -70,7 +73,7 @@ func _tag(p: Power, lv: int) -> void:
 
 
 func _announce(p: Power, lv: int) -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer
@@ -81,8 +84,8 @@ func _announce(p: Power, lv: int) -> void:
 	lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	lbl.offset_left = -220.0
 	lbl.offset_right = 220.0
-	lbl.offset_top = 190.0
-	lbl.offset_bottom = 225.0
+	lbl.offset_top = 280.0   # below the WAVE banner and the orb popup
+	lbl.offset_bottom = 315.0
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", 24)
 	lbl.add_theme_color_override("font_color", Color(0.6, 1.0, 0.6))

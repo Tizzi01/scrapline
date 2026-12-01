@@ -16,7 +16,7 @@ var _born: Dictionary = {}
 
 
 func _process(delta: float) -> void:
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	if scene == null or scene.get("boot_done") != true:
 		return
 	var player := scene.get_node_or_null("Player") as Node3D
@@ -56,7 +56,7 @@ func _spawn(avoid: Vector3) -> void:
 
 	var orb := Node3D.new()
 	orb.name = "CooldownOrb"
-	get_tree().current_scene.add_child(orb)
+	Power.scene_of(self).add_child(orb)
 	orb.global_position = pos
 
 	var mesh := MeshInstance3D.new()
@@ -123,7 +123,7 @@ func _collect(orb: Node3D) -> void:
 
 	_burst(orb.global_position)
 	_popup("COOLDOWNS HALVED")
-	var juice := get_tree().current_scene.get_node_or_null("Slash/Juice") as Juice
+	var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
 	if juice != null:
 		juice.shake(0.12, 0.2)
 	orb.queue_free()
@@ -152,13 +152,13 @@ func _burst(pos: Vector3) -> void:
 	p.scale_amount_min = 0.05
 	p.scale_amount_max = 0.12
 	p.color = Color(0.5, 1.0, 1.0, 1.0)
-	get_tree().current_scene.add_child(p)
+	Power.scene_of(self).add_child(p)
 	p.global_position = pos
 	get_tree().create_timer(0.9, true, false, true).timeout.connect(p.queue_free)
 
 
 func _popup(text: String) -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer
@@ -169,8 +169,8 @@ func _popup(text: String) -> void:
 	lbl.set_anchors_preset(Control.PRESET_CENTER_TOP)
 	lbl.offset_left = -200.0
 	lbl.offset_right = 200.0
-	lbl.offset_top = 140.0
-	lbl.offset_bottom = 180.0
+	lbl.offset_top = 230.0   # below the WAVE banner (130 to 210)
+	lbl.offset_bottom = 270.0
 	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl.add_theme_font_size_override("font_size", 26)
 	lbl.add_theme_color_override("font_color", Color(0.55, 1.0, 1.0))
@@ -179,6 +179,6 @@ func _popup(text: String) -> void:
 	lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(lbl)
 	var tw := create_tween()
-	tw.tween_property(lbl, "offset_top", 110.0, 0.9)
+	tw.tween_property(lbl, "offset_top", 200.0, 0.9)
 	tw.parallel().tween_property(lbl, "modulate:a", 0.0, 0.9).set_delay(0.3)
 	tw.tween_callback(lbl.queue_free)

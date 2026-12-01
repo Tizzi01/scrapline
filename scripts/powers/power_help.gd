@@ -3,6 +3,7 @@ extends Node
 
 var _panel: PanelContainer = null
 var _text: Label = null
+var _button_built := false
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -15,8 +16,41 @@ func _unhandled_input(ev: InputEvent) -> void:
 
 
 func _process(_d: float) -> void:
+	if not _button_built:
+		_try_build_button()
 	if _panel != null and _panel.visible:
 		_text.text = _build_text()
+
+
+# top right belongs to the CAMERA and SLASH toggles
+func _try_build_button() -> void:
+	var scene := Power.scene_of(self)
+	if scene == null or scene.get("boot_done") != true:
+		return
+	var layer := scene.get_node_or_null("HUD/Controls") as CanvasLayer
+	if layer == null:
+		return
+	_button_built = true
+
+	var btn := Button.new()
+	btn.name = "HelpButton"
+	btn.text = "?"
+	btn.offset_left = 16.0
+	btn.offset_right = 72.0
+	btn.offset_top = 162.0
+	btn.offset_bottom = 218.0
+	btn.add_theme_font_size_override("font_size", 30)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.1, 0.07, 0.05, 0.78)
+	box.border_color = Color(1.0, 0.85, 0.3, 0.8)
+	box.set_border_width_all(2)
+	box.set_corner_radius_all(28)
+	btn.add_theme_stylebox_override("normal", box)
+	btn.add_theme_stylebox_override("hover", box)
+	btn.add_theme_stylebox_override("pressed", box)
+	btn.focus_mode = Control.FOCUS_NONE
+	btn.pressed.connect(_toggle)
+	layer.add_child(btn)
 
 
 func _toggle() -> void:
@@ -28,7 +62,7 @@ func _toggle() -> void:
 
 
 func _build_panel() -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer
@@ -38,10 +72,10 @@ func _build_panel() -> void:
 	_panel = PanelContainer.new()
 	_panel.name = "PowerHelp"
 	_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_panel.offset_left = -230.0
-	_panel.offset_right = 230.0
-	_panel.offset_top = -260.0
-	_panel.offset_bottom = 260.0
+	_panel.offset_left = -310.0
+	_panel.offset_right = 310.0
+	_panel.offset_top = -430.0
+	_panel.offset_bottom = 430.0
 	_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(0.06, 0.05, 0.04, 0.88)
@@ -53,7 +87,7 @@ func _build_panel() -> void:
 	layer.add_child(_panel)
 
 	_text = Label.new()
-	_text.add_theme_font_size_override("font_size", 16)
+	_text.add_theme_font_size_override("font_size", 15)
 	_text.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
 	_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_panel.add_child(_text)
@@ -61,16 +95,30 @@ func _build_panel() -> void:
 
 
 func _build_text() -> String:
+	var tracker := get_parent().get_node_or_null("KillTracker") as KillTracker
+	var levels := get_parent().get_node_or_null("PowerLevels") as PowerLevels
+	var streaks := get_parent().get_node_or_null("MultiKill") as MultiKill
+
 	var lines: Array[String] = ["POWERS   (H to close)", ""]
 	for c in get_parent().get_children():
 		if c is Power:
 			var p := c as Power
 			var cd := "ready" if p.cd_frac() <= 0.0 else "%.1fs" % (p.cd_frac() * p.cooldown_time)
-			lines.append("%d   %-6s  cooldown %.1fs   %s" % [p.key % 10, p.label, p.cooldown_time, cd])
+			var kills := tracker.kills_of(p) if tracker != null else 0
+			var lv := levels.level_of(p) if levels != null else 1
+			lines.append("%d   %-6s  LV %d   cd %.1fs   %-5s  kills %d" % [p.key % 10, p.label, lv, p.cooldown_time, cd, kills])
+			if p.description != "":
+				lines.append("      " + p.description)
+	var combos := get_parent().get_node_or_null("ComboSystem") as ComboSystem
+	lines.append("")
+	if streaks != null:
+		lines.append("best kill streak: %d" % streaks.best_chain)
+	if combos != null:
+		lines.append("combos landed: %d" % combos.combos_fired)
 	lines.append("")
 	lines.append("COMBOS   (second power within 3 seconds)")
 	for combo_key in ComboSystem.COMBOS:
 		lines.append("%s  =  %s" % [String(combo_key).replace("+", " then "), ComboSystem.COMBOS[combo_key]])
 	lines.append("")
-	lines.append("E spawn 4   R reset cooldowns   Q overdrive")
+	lines.append("E spawn 4   X clear yard   R reset cooldowns   C free cooldowns   Q overdrive")
 	return "\n".join(lines)

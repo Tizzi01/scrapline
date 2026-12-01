@@ -43,7 +43,7 @@ func _process(delta: float) -> void:
 
 
 func _try_hook() -> void:
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	if scene == null or scene.get("boot_done") != true:
 		return
 	var spawner := scene.get_node_or_null("Dummies") as DummySpawner
@@ -93,7 +93,7 @@ func fire() -> bool:
 		if c is Power:
 			(c as Power).reset_cooldown()
 
-	var juice := get_tree().current_scene.get_node_or_null("Slash/Juice") as Juice
+	var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
 	if juice != null:
 		juice.shake(0.5, 0.6)
 	_banner()
@@ -197,7 +197,7 @@ func _refresh() -> void:
 
 
 func _banner() -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer

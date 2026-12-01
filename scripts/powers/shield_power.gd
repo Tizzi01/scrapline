@@ -9,8 +9,13 @@ var _bubble: MeshInstance3D = null
 
 func _ready() -> void:
 	label = "SHIELD"
+	description = "4 seconds of no damage, robots right next to you lose their arms"
 	cooldown_time = 12.0
 	key = 10   # the 0 key
+
+
+func on_maxed() -> void:
+	duration += 2.0
 
 
 func _activate(ctx: Dictionary) -> void:

@@ -8,8 +8,13 @@ extends Power
 
 func _ready() -> void:
 	label = "SLAM"
+	description = "shockwave that kills every robot close to you"
 	cooldown_time = 9.0
 	key = 5
+
+
+func on_maxed() -> void:
+	radius *= 1.3
 
 
 func _activate(ctx: Dictionary) -> void:
@@ -47,8 +52,10 @@ func _ring(origin: Vector3) -> void:
 	p.amount = 48
 	p.lifetime = 0.5
 	p.explosiveness = 1.0
-	p.spread = 5.0
-	p.direction = Vector3.ZERO
+	# zero direction leaves them standing still
+	p.direction = Vector3(1, 0, 0)
+	p.spread = 180.0
+	p.flatness = 1.0
 	p.gravity = Vector3.ZERO
 	p.initial_velocity_min = 6.0
 	p.initial_velocity_max = 10.0
@@ -59,6 +66,6 @@ func _ring(origin: Vector3) -> void:
 	p.emission_ring_radius = 0.3
 	p.emission_ring_height = 0.05
 	p.emission_ring_axis = Vector3.UP
-	get_tree().current_scene.add_child(p)
+	Power.scene_of(self).add_child(p)
 	p.global_position = origin + Vector3.UP * 0.1
 	get_tree().create_timer(1.0, true, false, true).timeout.connect(p.queue_free)

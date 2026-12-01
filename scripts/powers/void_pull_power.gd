@@ -7,8 +7,17 @@ extends Power
 
 func _ready() -> void:
 	label = "VOID"
+	description = "drag every robot on the map to you, the close ones shatter"
 	cooldown_time = 14.0
 	key = 9
+
+
+func on_maxed() -> void:
+	kill_radius *= 1.6
+
+
+func has_target(ctx: Dictionary) -> bool:
+	return enemy_within(ctx, 1000.0)   # anywhere on the map
 
 
 func _activate(ctx: Dictionary) -> void:
@@ -81,6 +90,6 @@ func _vortex(center: Vector3) -> void:
 	p.color = Color(0.3, 0.0, 0.5, 1.0)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 5.0
-	get_tree().current_scene.add_child(p)
+	Power.scene_of(self).add_child(p)
 	p.global_position = center + Vector3.UP * 0.5
 	get_tree().create_timer(pull_duration + 0.5, true, false, true).timeout.connect(p.queue_free)

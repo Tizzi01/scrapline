@@ -6,6 +6,7 @@ const NAMES := ["", "", "DOUBLE KILL", "TRIPLE KILL", "QUAD KILL", "MASSACRE"]
 const COLORS := [Color.WHITE, Color.WHITE,
 	Color(1.0, 0.9, 0.4), Color(1.0, 0.7, 0.25), Color(1.0, 0.45, 0.2), Color(1.0, 0.2, 0.25)]
 
+var best_chain := 0
 var _chain := 0
 var _last_kill := -100.0
 var _hooked := false
@@ -16,7 +17,7 @@ var _tw: Tween = null
 func _process(_d: float) -> void:
 	if _hooked:
 		return
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	if scene == null or scene.get("boot_done") != true:
 		return
 	var spawner := scene.get_node_or_null("Dummies") as DummySpawner
@@ -40,12 +41,13 @@ func _on_kill() -> void:
 	else:
 		_chain = 1
 	_last_kill = now
+	best_chain = maxi(best_chain, _chain)
 	if _chain >= 2:
 		_show(mini(_chain, NAMES.size() - 1))
 
 
 func _show(step: int) -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer

@@ -11,8 +11,13 @@ var _targets: Array[CyborgDummy] = []
 
 func _ready() -> void:
 	label = "VORTEX"
+	description = "pull every robot in, then blow up the ones that reach you"
 	cooldown_time = 10.0
 	key = 3
+
+
+func on_maxed() -> void:
+	kill_radius += 1.2
 
 
 func _activate(ctx: Dictionary) -> void:
@@ -71,7 +76,7 @@ func _detonate(player: Player) -> void:
 			e.apply_cut(["arm_l", "arm_r"], dir, 1.0)
 
 	if killed:
-		var juice := get_tree().current_scene.get_node_or_null("Slash/Juice") as Juice
+		var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
 		if juice != null:
 			juice.shake(0.22, 0.4)
 
@@ -87,16 +92,22 @@ func _spawn_ring(player: Player) -> void:
 	p.amount = 40
 	p.lifetime = pull_duration + 0.3
 	p.explosiveness = 0.0
+	# zero direction left them frozen in place
+	p.direction = Vector3(1, 0, 0)
 	p.spread = 180.0
-	p.direction = Vector3.ZERO
+	p.flatness = 0.7
 	p.gravity = Vector3.ZERO
-	p.initial_velocity_min = 2.0
-	p.initial_velocity_max = 4.0
+	p.initial_velocity_min = 0.5
+	p.initial_velocity_max = 1.0
+	p.radial_accel_min = -9.0
+	p.radial_accel_max = -6.0
+	p.tangential_accel_min = 6.0
+	p.tangential_accel_max = 9.0
 	p.scale_amount_min = 0.08
 	p.scale_amount_max = 0.14
 	p.color = Color(0.24, 0.45, 1.0, 0.9)
 	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
 	p.emission_sphere_radius = 3.5
-	get_tree().current_scene.add_child(p)
+	Power.scene_of(self).add_child(p)
 	p.global_position = player.global_position + Vector3.UP * 0.8
 	get_tree().create_timer(pull_duration + 0.6, true, false, true).timeout.connect(p.queue_free)

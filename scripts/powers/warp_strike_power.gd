@@ -6,8 +6,17 @@ extends Power
 
 func _ready() -> void:
 	label = "WARP"
+	description = "teleport behind the furthest robot and cut everything on the way back"
 	cooldown_time = 12.0
 	key = 8
+
+
+func on_maxed() -> void:
+	reach += 10.0
+
+
+func has_target(ctx: Dictionary) -> bool:
+	return enemy_within(ctx, reach)
 
 
 func _activate(ctx: Dictionary) -> void:
@@ -71,7 +80,7 @@ func _ghost(player: Player) -> void:
 	var ghost := pivot.duplicate() as Node3D
 	if ghost == null:
 		return
-	get_tree().current_scene.add_child(ghost)
+	Power.scene_of(self).add_child(ghost)
 	ghost.global_transform = pivot.global_transform
 
 	var mats: Array[StandardMaterial3D] = []
@@ -116,7 +125,7 @@ func _slash_line(from_pos: Vector3, to_pos: Vector3) -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh_inst.material_override = mat
 
-	get_tree().current_scene.add_child(mesh_inst)
+	Power.scene_of(self).add_child(mesh_inst)
 
 	var tw := create_tween()
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5)

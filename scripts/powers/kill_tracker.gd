@@ -21,7 +21,7 @@ func _ready() -> void:
 func _process(_d: float) -> void:
 	if _hooked:
 		return
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	if scene == null or scene.get("boot_done") != true:
 		return
 	var spawner := scene.get_node_or_null("Dummies") as DummySpawner
@@ -36,6 +36,10 @@ func _process(_d: float) -> void:
 func _hook(n: Node) -> void:
 	if n is CyborgDummy and not n.destroyed.is_connected(_on_destroyed):
 		n.destroyed.connect(_on_destroyed)
+
+
+func kills_of(p: Power) -> int:
+	return int(_kill_counts.get(p, 0))
 
 
 func _on_activated(p: Power) -> void:

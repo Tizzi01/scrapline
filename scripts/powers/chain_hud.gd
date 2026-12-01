@@ -1,7 +1,7 @@
 class_name ChainHUD
 extends Node
 
-const WINDOW := 3.0
+const WINDOW := ComboSystem.WINDOW
 
 var _bar: ColorRect = null
 var _lbl: Label = null
@@ -13,18 +13,29 @@ var _active := false
 func _ready() -> void:
 	for c in get_parent().get_children():
 		if c is Power:
-			c.activated.connect(_on_power)
+			c.activated.connect(_on_power.bind(c))
 
 
-func _on_power() -> void:
+func _on_power(fired: Power) -> void:
+	var follows: Array[String] = []
+	for combo_key in ComboSystem.COMBOS:
+		var pair := String(combo_key).split("+")
+		if pair[0] == fired.name:
+			var p := get_parent().get_node_or_null(pair[1]) as Power
+			follows.append(p.label if p != null else pair[1])
+	if follows.is_empty():
+		return
+
 	_timer = WINDOW
 	if not _active:
 		_active = true
 		_build_ui()
+	if _lbl != null:
+		_lbl.text = "COMBO: then " + " or ".join(follows)
 
 
 func _build_ui() -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	_layer = hud.get_node_or_null("Controls") as CanvasLayer
@@ -39,9 +50,9 @@ func _build_ui() -> void:
 	wrap.anchor_bottom = 1.0
 	wrap.grow_horizontal = Control.GROW_DIRECTION_BOTH
 	wrap.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	wrap.offset_left = -80.0
-	wrap.offset_right = 80.0
-	wrap.offset_top = -260.0
+	wrap.offset_left = -160.0
+	wrap.offset_right = 160.0
+	wrap.offset_top = -272.0
 	wrap.offset_bottom = -234.0
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layer.add_child(wrap)
