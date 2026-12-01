@@ -39,7 +39,7 @@ func _activate(ctx: Dictionary) -> void:
 
 		var dir := (e.global_position - prev_pos).normalized()
 		dir.y = 0.15
-		e.apply_cut(["l_arm"], dir, 1.3)
+		e.apply_cut(["arm_l"], dir, 1.3)
 
 		prev_pos = e.global_position
 		chained += 1
