@@ -64,6 +64,7 @@ var stride := 0.0                 # planted foot -> lunging foot now (m, tests)
 var max_stride_seen := 0.0        # longest stance since reset (m, tests)
 var walk_steps := 0               # planted foot steps (only when a lunge can't reach)
 var lunge_steps := 0              # lunge strides of the front foot
+var slide_steps := 0              # back foot sliding up behind a long lunge
 var anchor := -1                  # planted foot in the stance (0 left, 1 right, -1 none)
 var _stance := false
 var _start_mid := Vector3.ZERO
@@ -88,6 +89,7 @@ const BODY_OFF := 0.6             # body faces this far (rad) left of the blade,
 @export var lunge_foot_speed := 9.0  ## max speed of the lunge foot's landing spot in the air (m/s)
 @export var walk_margin := 0.2  ## planted foot steps only this far past the longest lunge (m)
 @export var retreat_margin := 0.05  ## backing off a close line: back foot steps this early (m)
+@export var slide_margin := 0.05  ## long lunge: back foot slides up once the hips fall this short (m)
 
 
 func setup(sk: Skeleton3D, sword_axis: Vector3, edge_axis := Vector3.LEFT) -> void:
@@ -132,6 +134,7 @@ func reset_metrics() -> void:
 	max_stride_seen = 0.0
 	walk_steps = 0
 	lunge_steps = 0
+	slide_steps = 0
 
 
 func _process_modification_with_delta(delta: float) -> void:
@@ -684,14 +687,20 @@ func _stance_plan(origin: Vector3, nat_pre: Array[Vector3], dt: float, t: SlashS
 	# walk: only when even the longest lunge can't reach (arm + lean cover walk_margin)
 	# backing off a line too close for the blade is a quick retreat step instead
 	var tip_flat := Vector3(tip_target.x - origin.x, 0.0, tip_target.z - origin.z)
-	var away := root_target.dot(tip_flat) < -0.01
-	if v.length() > max_d + (retreat_margin if away else walk_margin) and not stepping:
+	var away := root_target.dot(tip_flat) < -0.01 and root_target.length() < 0.4   # backing off is always a short move
+	# going forward its a long ninja step: the back foot slides up WHILE the front foot lunges out
+	var need_more := v.length() > max_d + (retreat_margin if away else slide_margin)
+	var back_free: bool = a.get("t", 1.0) >= 1.0
+	if need_more and back_free and (not stepping or not away):
 		a["from"] = A
 		a["to"] = C - v.normalized() * max_d * 0.85
 		a["t"] = 0.0
-		a["dur"] = step_time
-		a["lift"] = step_lift
-		walk_steps += 1
+		a["dur"] = step_time if away else step_time * 1.3
+		a["lift"] = step_lift if away else 0.015   # forward its a low slide, not a lifted step
+		if away:
+			walk_steps += 1
+		else:
+			slide_steps += 1
 		steps_taken += 1
 		stepping = true
 	if a.get("t", 1.0) < 1.0:

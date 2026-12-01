@@ -1249,6 +1249,7 @@ func _test_tip_trace() -> void:
 		["near", _seg(Vector3(-1.1, 0, -0.45), Vector3(1.1, 0, -0.45), 12)],
 		["mid", _arc(1.5, deg_to_rad(-160.0), deg_to_rad(-30.0), 14)],
 		["far", _arc(r * 0.88, deg_to_rad(-60.0), deg_to_rad(-140.0), 14)],
+		["edge", _arc(r * 0.98, deg_to_rad(-60.0), deg_to_rad(-140.0), 14)],
 		["zigzag", [Vector3(-1.6, 0, -1.0), Vector3(-0.6, 0, -2.0), Vector3(0.2, 0, -0.9),
 			Vector3(1.2, 0, -1.9)]],
 	]
@@ -1328,6 +1329,11 @@ func _test_tip_trace() -> void:
 				pull > 0.8 and bend < 0.85 and lean_back > deg_to_rad(6.0),
 				"pull-in %.2f, hand at %.0f %% of the arm, lean back %.0f deg" % [
 					pull, bend * 100.0, rad_to_deg(lean_back)])
+		if name == "edge":
+			check("LUNGE (ring edge): a long ninja step reaches it (front foot lunges, back foot slides up), no walking",
+				sp.walk_steps == 0 and sp.lunge_steps >= 1,
+				"stride %.2f m, lunges %d, back foot slides %d, walk steps %d" % [
+					sp.max_stride_seen, sp.lunge_steps, sp.slide_steps, sp.walk_steps])
 		if name == "far":
 			# (the raised tip sits toward the camera, a little closer)
 			check("BODY: a line out near the ring makes him lunge forward", fwd > 0.2,
