@@ -15,7 +15,7 @@ static var _drop_mat: StandardMaterial3D
 static var _splat_mat: StandardMaterial3D
 static var _drop_mesh: SphereMesh
 var _rng := RandomNumberGenerator.new()
-
+#3rd one right here :) 
 
 func _ready() -> void:
 	_rng.seed = 7
