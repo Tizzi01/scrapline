@@ -1,8 +1,8 @@
 extends Node3D
 # boot flow: loading screen -> build the junkyard -> walk around
 # chapter, player and cam rig live in main.tscn, this just adds the ui and runs the steps
-
 @onready var chapter: JunkyardChapter = $Junkyard
+
 @onready var player: Player = $Player
 @onready var rig: CamRig = $CamRig
 @onready var spawner: DummySpawner = $Dummies
