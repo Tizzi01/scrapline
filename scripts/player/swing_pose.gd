@@ -270,13 +270,17 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 		_total = _total_prev + wrapf(want - _total_prev, -PI, PI)
 	var yaw_vel := (_total - _total_prev) / maxf(dt, 1e-4)
 	_total_prev = _total
-	var ry := _spring(root_yaw, _root_yaw_v, _total if swinging else root_yaw, om * 0.45, z, dt)
+
+	# waist first: the feet only turn for whatever the waist cant twist
+	var waist_max := deg_to_rad(t.waist_turn)
+	var root_goal := _total - clampf(_total - root_yaw, -waist_max, waist_max) if swinging else root_yaw
+	var ry := _spring(root_yaw, _root_yaw_v, root_goal, om * 0.45, z, dt)
 	root_yaw = ry.x
 	_root_yaw_v = ry.y
 
 	# waist twist spring, the chest leads the cut
 	var lead := clampf(yaw_vel * 0.05, -0.5, 0.5) * t.body_twist if swinging else 0.0
-	var tw_t := clampf(_total - root_yaw + lead, -1.4, 1.4) * t.body_twist if swinging else 0.0
+	var tw_t := clampf(_total - root_yaw + lead, -waist_max, waist_max) * t.body_twist if swinging else 0.0
 	var tw := _spring(twist, _twist_v, tw_t, om * 1.6, z, dt)
 	twist = tw.x
 	_twist_v = tw.y

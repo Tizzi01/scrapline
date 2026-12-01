@@ -1468,6 +1468,34 @@ func _test_swing_style() -> void:
 	await _wait_idle()
 	await _settle_slash()
 
+	# STROKE FOLLOW: a line pushed out past a plain sweep lifts the blade through the middle
+	var sweep_pts := _arc(1.5, deg_to_rad(-150.0), deg_to_rad(-30.0), 14)
+	var push_pts := []
+	for i in 15:
+		var u := float(i) / 14.0
+		var ang := lerpf(deg_to_rad(-150.0), deg_to_rad(-30.0), u)
+		push_pts.append(Vector3(cos(ang), 0, sin(ang)) * (1.5 + 0.9 * sin(PI * u)))
+	var mids := []
+	for line_pts in [sweep_pts, push_pts]:
+		await _draw_line(line_pts, false)
+		_touch(Vector2.ZERO, false)
+		var hs := []
+		for i in 200:
+			await steps(1)
+			if sl.state != Slasher.SWING:
+				break
+			if sl.phase == Slasher.PATH and sp.w > 0.99:
+				hs.append(sp.tip_target.y - gy)
+		var mid := 0.0
+		for j in range(hs.size() / 3, hs.size() * 2 / 3 + 1):
+			if j < hs.size():
+				mid = maxf(mid, hs[j])
+		mids.append(mid)
+		await _wait_idle()
+		await _settle_slash()
+	check("STROKE FOLLOW: a line pushed out mid cut lifts the blade through the middle, a plain sweep stays lower",
+		mids[1] > mids[0] + 0.12, "plain sweep mid %.2f m, pushed out mid %.2f m" % [mids[0], mids[1]])
+
 
 # LIVE style: the blade follows the finger in real time before the lift, then back to default
 func _test_live_style() -> void:
