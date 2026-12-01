@@ -7,6 +7,7 @@ extends Node
 var _powers: Array[Power] = []
 var _hud_ready := false
 var _ctx := {}
+var _was_ready: Dictionary = {}   # Power → bool, tracks prev frame state
 
 
 func _ready() -> void:
@@ -51,7 +52,16 @@ func _inject_buttons() -> void:
 	if layer == null:
 		return
 
-	# container anchored to bottom-left, stacks upward
+	const COLS := 3
+	const BTN_W := 72.0
+	const BTN_H := 70.0
+	const GAP := 4.0
+
+	var rows := ceili(float(_powers.size()) / float(COLS))
+	var total_w := float(COLS) * BTN_W + float(COLS - 1) * GAP
+	var total_h := float(rows) * BTN_H + float(rows - 1) * GAP
+
+	# container anchored to bottom-left, grows upward
 	var wrap := Control.new()
 	wrap.name = "PowerButtons"
 	wrap.anchor_left = 0.0
@@ -61,29 +71,31 @@ func _inject_buttons() -> void:
 	wrap.grow_horizontal = Control.GROW_DIRECTION_END
 	wrap.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	wrap.offset_left = 10.0
-	wrap.offset_top = -20.0 - float(_powers.size()) * 86.0
-	wrap.offset_right = 86.0
+	wrap.offset_top = -(total_h + 20.0)
+	wrap.offset_right = total_w + 10.0
 	wrap.offset_bottom = -20.0
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(wrap)
 
-	var box := VBoxContainer.new()
-	box.name = "VBox"
-	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.add_theme_constant_override("separation", 4)
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wrap.add_child(box)
+	var grid := GridContainer.new()
+	grid.name = "Grid"
+	grid.columns = COLS
+	grid.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	grid.add_theme_constant_override("h_separation", int(GAP))
+	grid.add_theme_constant_override("v_separation", int(GAP))
+	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	wrap.add_child(grid)
 
 	for p in _powers:
-		var btn := _make_btn(p)
+		var btn := _make_btn(p, BTN_W, BTN_H)
 		p.btn = btn
-		box.add_child(btn)
+		grid.add_child(btn)
 
 
-func _make_btn(p: Power) -> Control:
+func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	var cnt := Control.new()
 	cnt.name = "Btn_" + p.name
-	cnt.custom_minimum_size = Vector2(76.0, 82.0)
+	cnt.custom_minimum_size = Vector2(w, h)
 	cnt.mouse_filter = Control.MOUSE_FILTER_STOP
 
 	# background circle (dark, semi-transparent)
@@ -148,10 +160,21 @@ func _update_buttons() -> void:
 	for p in _powers:
 		if p.btn == null:
 			continue
+		var frac := p.cd_frac()
 		var fill := p.btn.get_node_or_null("CDFill") as ColorRect
 		if fill != null:
-			# anchor_bottom drives height: 0 = ready, 1 = full cooldown
-			fill.anchor_bottom = p.cd_frac()
+			fill.anchor_bottom = frac
+
+		var ready := frac <= 0.0
+		var prev := _was_ready.get(p, true)
+		if ready and not prev:
+			# just became ready — flash the background
+			var bg := p.btn.get_node_or_null("BG") as ColorRect
+			if bg != null:
+				var tw := create_tween()
+				tw.tween_property(bg, "color", Color(0.95, 0.9, 0.4, 0.95), 0.1)
+				tw.tween_property(bg, "color", Color(0.1, 0.07, 0.05, 0.78), 0.35)
+		_was_ready[p] = ready
 
 
 # keyboard 1-9
