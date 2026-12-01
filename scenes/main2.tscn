@@ -1,4 +1,4 @@
-[gd_scene load_steps=37 format=3 uid="uid://cxp7q8m2nv5rk"]
+[gd_scene load_steps=39 format=3 uid="uid://cxp7q8m2nv5rk"]
 
 [ext_resource type="Script" uid="uid://brhforcimw7nx" path="res://scripts/main.gd" id="1_m"]
 [ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
@@ -35,6 +35,8 @@
 [ext_resource type="Script" path="res://scripts/powers/warp_strike_power.gd" id="33_ws"]
 [ext_resource type="Script" path="res://scripts/powers/void_pull_power.gd" id="34_vp"]
 [ext_resource type="Script" path="res://scripts/powers/combo_system.gd" id="35_cs"]
+[ext_resource type="Script" path="res://scripts/powers/power_flash.gd" id="36_pf"]
+[ext_resource type="Script" path="res://scripts/powers/chain_hud.gd" id="37_ch"]
 
 [node name="Main2" type="Node3D"]
 script = ExtResource("1_m")
@@ -142,3 +144,9 @@ script = ExtResource("34_vp")
 
 [node name="ComboSystem" type="Node" parent="Powers"]
 script = ExtResource("35_cs")
+
+[node name="PowerFlash" type="Node" parent="Powers"]
+script = ExtResource("36_pf")
+
+[node name="ChainHUD" type="Node" parent="Powers"]
+script = ExtResource("37_ch")
