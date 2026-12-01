@@ -299,6 +299,9 @@ POWERS (the sandbox in scenes/main2.tscn, scripts/powers)
   use(ctx), has_target(ctx) (no robot in range = nothing happens, the cooldown is kept, the button says
   NO TARGET), on_maxed() (the MAX level bonus, max_note says what it is), an optional sound, label
   and description.
+  SOUND HOOKS (all empty = silent, drop an AudioStream in the Inspector): Power.sound on each power,
+  ComboSystem.combo_sound, Overdrive.fire_sound, PowerLevels.level_up_sound,
+  CooldownOrbs.pickup_sound, MultiKill.callout_sound. They all play through Power.play_once().
   ctx = {player, spawner, slasher, juice, scene}. Power.scene_of(node) is the scene the node was saved
   in (main2), used for every "HUD", "Dummies", "Player" lookup so it also works inside tests.
   Power.watch_kills(spawner, callable) calls back on every robot death. Power.fx_amount(n) scales
@@ -321,7 +324,9 @@ POWERS (the sandbox in scenes/main2.tscn, scripts/powers)
                       (the game pauses while it is open); first-use tips
     power_tuning.gd   the POWERS panel next to SLASH and CAMERA: live sliders for every power and for
                       overdrive, orbs, the sandbox spawner and rush (SYSTEMS), WEAK / NORMAL / CRAZY,
-                      COPY VALUES, a ring on the ground shows the size being tuned, BUTTON SIZE
+                      COPY VALUES, a ring on the ground shows the size being tuned, a SHOW switch per
+                      power (Power.enabled, PowerBar.relayout() shrinks the grid), BUTTON SIZE;
+                      SHOW and BUTTON SIZE are remembered in user://powers_sandbox.cfg
                       (PowerBar.button_scale: the buttons are 72 px, small for a phone, try it on one)
     sandbox_tools.gd  E spawn 4, X clear, R reset cooldowns, C free cooldowns, M slow motion (via Juice),
                       P photo mode (hides HUD/Controls and HUD/Combat, the power effects stay),

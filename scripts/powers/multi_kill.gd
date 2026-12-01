@@ -3,6 +3,8 @@ extends Node
 # kills close together in time chain into DOUBLE, TRIPLE, QUAD and MASSACRE callouts
 
 const CHAIN_GAP := 1.2   # seconds allowed between kills to keep the chain going
+
+@export var callout_sound: AudioStream   # optional, plays with each DOUBLE / TRIPLE ... (empty = silent)
 const NAMES := ["", "", "DOUBLE KILL", "TRIPLE KILL", "QUAD KILL", "MASSACRE"]
 const COLORS := [Color.WHITE, Color.WHITE,
 	Color(1.0, 0.9, 0.4), Color(1.0, 0.7, 0.25), Color(1.0, 0.45, 0.2), Color(1.0, 0.2, 0.25)]
@@ -38,6 +40,7 @@ func _on_kill() -> void:
 	best_chain = maxi(best_chain, _chain)
 	if _chain >= 2:
 		_show(mini(_chain, NAMES.size() - 1))
+		Power.play_once(self, callout_sound)
 
 
 func _show(step: int) -> void:
