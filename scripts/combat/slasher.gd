@@ -78,6 +78,9 @@ var _hop := false
 var _arc_k := 1.0           # This stroke's blade arc scale (length, curvature, speed).
 var _arc_c0 := 1.0          # Arc start height (bezier control), lower for rising cuts.
 var _arc_c3 := 0.5          # Arc end height, low for cuts drawn down the screen, high for rising ones.
+var _arc_prof := PackedFloat32Array()   # The drawn line's up/down shape along the cut (-1..1).
+var _arc_bulge := 0.0       # Biggest bump in that shape.
+const PROF_N := 24
 
 const LAST_RESORT_REACH := 0.3   # A tip closer than this (flat, m) can't be reached even pulled in.
 var _over_time := 0.09      # Follow through time (s).
@@ -482,7 +485,20 @@ func _arc_h(u: float, rel: Vector3) -> float:
 	c += 3.0 * u * v * v * -0.8
 	c += 3.0 * u * u * v * -0.8
 	c += u * u * u * _arc_c3
+
+	# Follow the shape you drew, the fixed dip fades out when the line has a shape of its own.
+	var f := settings.stroke_follow
+	c = lerpf(c, c * 0.5, clampf(_arc_bulge * f, 0.0, 1.0)) + _prof_at(u) * 1.2 * f
 	return clampf(tip_height_for(rel) + a * c, 0.22, 1.85)
+
+
+# The drawn line's up/down shape at you (0..1).
+func _prof_at(u: float) -> float:
+	if _arc_prof.size() < 2:
+		return 0.0
+	var x := clampf(u, 0.0, 1.0) * float(_arc_prof.size() - 1)
+	var i := mini(int(x), _arc_prof.size() - 2)
+	return lerpf(_arc_prof[i], _arc_prof[i + 1], x - float(i))
 
 
 # How the line was drawn sets the arc: down the screen = a falling diagonal (high to low),.
@@ -495,6 +511,21 @@ func _shape_arc() -> void:
 	var rising := maxf(-down, 0.0)
 	_arc_c0 = lerpf(1.0, 0.25, rising) + 0.3 * falling
 	_arc_c3 = lerpf(0.5, -0.2, falling) + 0.7 * rising
+
+	# The shape too, vs a plain sweep around him: parts pushed out past that circle lift the blade.
+	# (pulled in parts do not drop it more, a cut across already dips and close cuts need the room).
+	var r0 := Vector2(stroke.pts[0].x, stroke.pts[0].z).length()
+	var r1 := Vector2(stroke.pts[stroke.size() - 1].x, stroke.pts[stroke.size() - 1].z).length()
+	var r_mid := maxf((r0 + r1) * 0.5, 0.5)
+	_arc_prof.resize(PROF_N + 1)
+	_arc_bulge = 0.0
+	for i in PROF_N + 1:
+		var u := float(i) / float(PROF_N)
+		var p := stroke.at(u * stroke.length)
+		var out := (Vector2(p.x, p.z).length() - lerpf(r0, r1, u)) / r_mid * 1.5
+		var bump := clampf(out, 0.0, 1.0)
+		_arc_prof[i] = bump
+		_arc_bulge = maxf(_arc_bulge, absf(bump))
 
 
 # Lift a ground line point to `height` along the camera ray, so the tip stays on the line on screen.
@@ -610,6 +641,8 @@ func _begin_live() -> void:
 	_arc_k = 1.0
 	_arc_c0 = 1.0
 	_arc_c3 = 0.5
+	_arc_prof.clear()
+	_arc_bulge = 0.0
 	_grip = 0.0
 	_over_time = 0.07 + 0.08 * settings.follow_through
 	_over_d = (clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35)
