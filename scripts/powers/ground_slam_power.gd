@@ -37,7 +37,7 @@ func _activate(ctx: Dictionary) -> void:
 			continue
 		var dir := diff.normalized() if diff.length() > 0.01 else Vector3(1, 0, 0)
 		dir.y = 0.3
-		e.apply_cut(["torso", "l_arm", "r_arm"], dir, 1.8)
+		e.apply_cut(["torso", "arm_l", "arm_r"], dir, 1.8)
 
 
 func _ring(origin: Vector3) -> void:

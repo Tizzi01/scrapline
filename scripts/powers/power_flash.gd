@@ -11,6 +11,7 @@ const COLORS := {
 	"Berserker":     Color(1.00, 0.10, 0.10, 0.22),
 	"WarpStrike":    Color(0.60, 0.00, 1.00, 0.18),
 	"VoidPull":      Color(0.00, 0.30, 0.80, 0.22),
+	"Shield":        Color(0.40, 0.85, 1.00, 0.16),
 }
 
 

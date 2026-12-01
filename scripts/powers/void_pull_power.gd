@@ -58,9 +58,9 @@ func _activate(ctx: Dictionary) -> void:
 		var dir := (e.global_position - center).normalized()
 		dir.y = 0.4
 		if dist <= kill_radius:
-			e.apply_cut(["torso", "head", "l_arm", "r_arm"], dir, 2.0)
+			e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir, 2.0)
 		else:
-			e.apply_cut(["l_arm"], dir, 1.2)
+			e.apply_cut(["arm_l"], dir, 1.2)
 
 
 func _vortex(center: Vector3) -> void:

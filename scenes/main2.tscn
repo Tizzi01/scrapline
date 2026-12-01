@@ -1,4 +1,4 @@
-[gd_scene load_steps=40 format=3 uid="uid://cxp7q8m2nv5rk"]
+[gd_scene load_steps=48 format=3 uid="uid://cxp7q8m2nv5rk"]
 
 [ext_resource type="Script" uid="uid://brhforcimw7nx" path="res://scripts/main.gd" id="1_m"]
 [ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
@@ -24,20 +24,29 @@
 [ext_resource type="Script" uid="uid://d1eeas42itp6i" path="res://scripts/enemies/attack/score_keeper.gd" id="22_jscy8"]
 [ext_resource type="Script" uid="uid://bvg84fi4vxedh" path="res://scripts/enemies/attack/kill_popups.gd" id="23_pm3ni"]
 [ext_resource type="Script" uid="uid://jrv0md062f2o" path="res://scripts/enemies/attack/hinge_dodge.gd" id="24_y6deb"]
-[ext_resource type="Script" path="res://scripts/powers/power_bar.gd" id="25_pb"]
-[ext_resource type="Script" path="res://scripts/powers/time_stop_power.gd" id="26_ts"]
-[ext_resource type="Script" path="res://scripts/powers/shadow_step_power.gd" id="27_ss"]
-[ext_resource type="Script" path="res://scripts/powers/black_hole_power.gd" id="28_bh"]
-[ext_resource type="Script" path="res://scripts/powers/nuke_power.gd" id="29_nk"]
-[ext_resource type="Script" path="res://scripts/powers/ground_slam_power.gd" id="30_gs"]
-[ext_resource type="Script" path="res://scripts/powers/chain_lightning_power.gd" id="31_cl"]
-[ext_resource type="Script" path="res://scripts/powers/berserker_power.gd" id="32_bk"]
-[ext_resource type="Script" path="res://scripts/powers/warp_strike_power.gd" id="33_ws"]
-[ext_resource type="Script" path="res://scripts/powers/void_pull_power.gd" id="34_vp"]
-[ext_resource type="Script" path="res://scripts/powers/combo_system.gd" id="35_cs"]
-[ext_resource type="Script" path="res://scripts/powers/power_flash.gd" id="36_pf"]
-[ext_resource type="Script" path="res://scripts/powers/chain_hud.gd" id="37_ch"]
-[ext_resource type="Script" path="res://scripts/powers/kill_tracker.gd" id="38_kt"]
+[ext_resource type="Script" uid="uid://rrgbp06wbx67" path="res://scripts/powers/power_bar.gd" id="25_pb"]
+[ext_resource type="Script" uid="uid://bs3r7eclxcufn" path="res://scripts/powers/time_stop_power.gd" id="26_ts"]
+[ext_resource type="Script" uid="uid://d1fuei4651do0" path="res://scripts/powers/shadow_step_power.gd" id="27_ss"]
+[ext_resource type="Script" uid="uid://bobldp3g0ev2x" path="res://scripts/powers/black_hole_power.gd" id="28_bh"]
+[ext_resource type="Script" uid="uid://b5n5vmqvsteiq" path="res://scripts/powers/nuke_power.gd" id="29_nk"]
+[ext_resource type="Script" uid="uid://pwm0kn3bqqq8" path="res://scripts/powers/ground_slam_power.gd" id="30_gs"]
+[ext_resource type="Script" uid="uid://ipbj4v86wy01" path="res://scripts/powers/chain_lightning_power.gd" id="31_cl"]
+[ext_resource type="Script" uid="uid://eks6dngwjfgx" path="res://scripts/powers/berserker_power.gd" id="32_bk"]
+[ext_resource type="Script" uid="uid://ctaxf5whi7v76" path="res://scripts/powers/warp_strike_power.gd" id="33_ws"]
+[ext_resource type="Script" uid="uid://rwp8c5cwcbep" path="res://scripts/powers/void_pull_power.gd" id="34_vp"]
+[ext_resource type="Script" uid="uid://d3kakbe4ugm31" path="res://scripts/powers/combo_system.gd" id="35_cs"]
+[ext_resource type="Script" uid="uid://c2oup7iudh24u" path="res://scripts/powers/power_flash.gd" id="36_pf"]
+[ext_resource type="Script" uid="uid://bkra1agogpioa" path="res://scripts/powers/chain_hud.gd" id="37_ch"]
+[ext_resource type="Script" uid="uid://ciyk11c7w6wk0" path="res://scripts/powers/kill_tracker.gd" id="38_kt"]
+[ext_resource type="Script" uid="uid://dij17lq3ubuyd" path="res://scripts/powers/cooldown_orbs.gd" id="39_co"]
+[ext_resource type="Script" uid="uid://cwoxmajnxvckk" path="res://scripts/powers/overdrive.gd" id="40_od"]
+[ext_resource type="Script" uid="uid://bsv8v4sjse5nv" path="res://scripts/powers/sandbox_tools.gd" id="41_sb"]
+[ext_resource type="Script" uid="uid://d0h7whqgry5sk" path="res://scripts/powers/power_levels.gd" id="42_pl"]
+[ext_resource type="Script" path="res://scripts/powers/hit_sparks.gd" id="43_hs"]
+[ext_resource type="Script" path="res://scripts/powers/multi_kill.gd" id="44_mk"]
+[ext_resource type="Script" path="res://scripts/powers/combo_hints.gd" id="45_ch"]
+[ext_resource type="Script" path="res://scripts/powers/power_help.gd" id="46_ph"]
+[ext_resource type="Script" path="res://scripts/powers/shield_power.gd" id="47_sh"]
 
 [node name="Main2" type="Node3D"]
 script = ExtResource("1_m")
@@ -143,6 +152,9 @@ script = ExtResource("33_ws")
 [node name="VoidPull" type="Node" parent="Powers"]
 script = ExtResource("34_vp")
 
+[node name="Shield" type="Node" parent="Powers"]
+script = ExtResource("47_sh")
+
 [node name="ComboSystem" type="Node" parent="Powers"]
 script = ExtResource("35_cs")
 
@@ -154,3 +166,27 @@ script = ExtResource("37_ch")
 
 [node name="KillTracker" type="Node" parent="Powers"]
 script = ExtResource("38_kt")
+
+[node name="CooldownOrbs" type="Node" parent="Powers"]
+script = ExtResource("39_co")
+
+[node name="Overdrive" type="Node" parent="Powers"]
+script = ExtResource("40_od")
+
+[node name="SandboxTools" type="Node" parent="Powers"]
+script = ExtResource("41_sb")
+
+[node name="PowerLevels" type="Node" parent="Powers"]
+script = ExtResource("42_pl")
+
+[node name="HitSparks" type="Node" parent="Powers"]
+script = ExtResource("43_hs")
+
+[node name="MultiKill" type="Node" parent="Powers"]
+script = ExtResource("44_mk")
+
+[node name="ComboHints" type="Node" parent="Powers"]
+script = ExtResource("45_ch")
+
+[node name="PowerHelp" type="Node" parent="Powers"]
+script = ExtResource("46_ph")
