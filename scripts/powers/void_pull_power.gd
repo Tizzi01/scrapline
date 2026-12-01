@@ -1,0 +1,86 @@
+class_name VoidPullPower
+extends Power
+
+@export var pull_duration: float = 0.8
+@export var kill_radius: float = 1.5
+
+
+func _ready() -> void:
+	label = "VOID"
+	cooldown_time = 14.0
+	key = 9
+
+
+func _activate(ctx: Dictionary) -> void:
+	var player := ctx.get("player") as Player
+	var spawner := ctx.get("spawner") as DummySpawner
+	var juice := ctx.get("juice") as Juice
+	if player == null or spawner == null:
+		return
+
+	var enemies := spawner.all()
+	if enemies.is_empty():
+		return
+
+	_vortex(player.global_position)
+
+	var elapsed := 0.0
+	var speed_base := 12.0
+
+	while elapsed < pull_duration:
+		await get_tree().physics_frame
+		var dt := get_process_delta_time()
+		elapsed += dt
+		var t := elapsed / pull_duration
+		var center := player.global_position
+
+		for e in enemies:
+			if not e.alive:
+				continue
+			var diff := center - e.global_position
+			diff.y = 0.0
+			var dist := diff.length()
+			if dist < 0.3:
+				continue
+			var speed := speed_base * (1.0 + 2.0 * t) / maxf(dist * 0.4, 0.5)
+			e.global_position += diff.normalized() * speed * dt
+			e.global_position.y = 0.0
+
+	# detonate
+	if juice != null:
+		juice.shake(0.4, 0.5)
+
+	var center := player.global_position
+	for e in enemies:
+		if not e.alive:
+			continue
+		var dist := e.global_position.distance_to(center)
+		var dir := (e.global_position - center).normalized()
+		dir.y = 0.4
+		if dist <= kill_radius:
+			e.apply_cut(["torso", "head", "l_arm", "r_arm"], dir, 2.0)
+		else:
+			e.apply_cut(["l_arm"], dir, 1.2)
+
+
+func _vortex(center: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.emitting = true
+	p.one_shot = false
+	p.amount = 60
+	p.lifetime = pull_duration + 0.3
+	p.spread = 180.0
+	p.direction = Vector3.UP
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 3.0
+	p.initial_velocity_max = 7.0
+	p.angular_velocity_min = -180.0
+	p.angular_velocity_max = 180.0
+	p.scale_amount_min = 0.08
+	p.scale_amount_max = 0.2
+	p.color = Color(0.3, 0.0, 0.5, 1.0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_SPHERE
+	p.emission_sphere_radius = 5.0
+	get_tree().current_scene.add_child(p)
+	p.global_position = center + Vector3.UP * 0.5
+	get_tree().create_timer(pull_duration + 0.5, true, false, true).timeout.connect(p.queue_free)
