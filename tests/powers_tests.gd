@@ -392,6 +392,32 @@ func _test_hud_buttons() -> void:
 		var key_lbl := shield.btn.get_node_or_null("KeyLbl") as Label
 		check("hud: shield button shows key 0", key_lbl != null and key_lbl.text == "0")
 	check("hud: ? help button exists", layer.get_node_or_null("HelpButton") != null)
+	var stick := layer.get_node_or_null("Stick") as FloatStick
+	var grid_wrap := layer.get_node_or_null("PowerButtons") as Control
+	if stick != null and grid_wrap != null:
+		var c := stick.base_center()
+		var r := stick.radius_px()
+		var stick_rect := Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+		check("hud: power grid does not cover the joystick",
+			not grid_wrap.get_global_rect().intersects(stick_rect),
+			"grid=%s stick=%s" % [grid_wrap.get_global_rect(), stick_rect])
+		(powers.get_node("ChainHUD") as ChainHUD)._on_power(powers.get_node("TimeStop") as Power)
+		var chain := layer.get_node_or_null("ChainWrap") as Control
+		if chain != null:
+			check("hud: combo bar does not cover the joystick",
+				not chain.get_global_rect().intersects(stick_rect),
+				"bar=%s stick=%s" % [chain.get_global_rect(), stick_rect])
+	if stick != null and grid_wrap != null:
+		var meter := layer.get_node_or_null("OverdriveMeter") as Control
+		var meter_bottom_before := meter.offset_bottom if meter != null else 0.0
+		powers.button_scale = 1.6
+		var c2 := stick.base_center()
+		var r2 := stick.radius_px()
+		check("hud: bigger buttons still clear the joystick",
+			not grid_wrap.get_global_rect().intersects(Rect2(c2 - Vector2(r2, r2), Vector2(r2, r2) * 2.0)))
+		if meter != null:
+			check("hud: overdrive meter moves up with bigger buttons", meter.offset_bottom < meter_bottom_before)
+		powers.button_scale = 1.0
 	var slash_in := layer.get_node_or_null("SlashInput")
 	var wrap := layer.get_node_or_null("PowerButtons") as Control
 	if slash_in != null and wrap != null:
@@ -433,6 +459,12 @@ func _test_tuning_panel() -> void:
 	tuning.reset_all()
 	check("tuning: RESET puts it back", is_equal_approx(slam.radius, row["default"]))
 
+	var cd_before := slam.cooldown_time
+	tuning.apply_preset(PowerTuning.PRESETS["CRAZY"])
+	check("tuning: CRAZY preset shortens cooldowns", slam.cooldown_time < cd_before)
+	check("tuning: CRAZY preset grows the slam", slam.radius > row["default"])
+	tuning.reset_all()
+
 	var od := powers.get_node_or_null("Overdrive") as Overdrive
 	for e in tuning._rows:
 		if e["power"] == od and e["prop"] == "kills_to_fill":
@@ -447,6 +479,8 @@ func _test_rush_mode() -> void:
 	if rush == null:
 		check("rush: RushMode exists", false)
 		return
+	rush.keep_best = false
+	rush.best = 0
 	var before := spawner.walkers.size()
 	rush.start()
 	await get_tree().process_frame
