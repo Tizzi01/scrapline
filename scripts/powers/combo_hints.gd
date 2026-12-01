@@ -5,7 +5,7 @@ extends Node
 const GLOW := Color(1.0, 0.8, 0.2, 0.95)
 
 var _glowing: Array[Power] = []
-var _timer := 0.0
+var _ends_at := 0.0   # real seconds, same clock ComboSystem uses (hit-stop must not stretch the glow)
 
 
 func _ready() -> void:
@@ -24,14 +24,13 @@ func _on_power(fired: Power) -> void:
 		if follow != null and follow.btn != null:
 			_set_glow(follow, true)
 			_glowing.append(follow)
-	_timer = ComboSystem.WINDOW
+	_ends_at = Time.get_ticks_msec() / 1000.0 + ComboSystem.WINDOW
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _glowing.is_empty():
 		return
-	_timer -= delta
-	if _timer <= 0.0:
+	if Time.get_ticks_msec() / 1000.0 >= _ends_at:
 		_clear()
 		return
 	# gentle pulse so it reads as "press me"

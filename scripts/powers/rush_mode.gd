@@ -5,6 +5,9 @@ extends Node
 @export var length: float = 30.0
 @export var spawn_every: float = 2.0
 @export var per_spawn: int = 2
+@export var keep_best := true   # save the best score between sessions (tests turn this off)
+
+const SAVE_PATH := "user://powers_sandbox.cfg"
 
 var best := 0
 var _running := false
@@ -14,6 +17,23 @@ var _kills := 0
 var _hooked := false
 var _label: Label = null
 var _fade: Tween = null
+
+
+func _ready() -> void:
+	if not keep_best:
+		return
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) == OK:
+		best = int(cfg.get_value("rush", "best", 0))
+
+
+func _save_best() -> void:
+	if not keep_best:
+		return
+	var cfg := ConfigFile.new()
+	cfg.load(SAVE_PATH)   # keep anything else in the file
+	cfg.set_value("rush", "best", best)
+	cfg.save(SAVE_PATH)
 
 
 func _unhandled_input(ev: InputEvent) -> void:
@@ -92,6 +112,8 @@ func _finish() -> void:
 	_running = false
 	var record := _kills > best
 	best = maxi(best, _kills)
+	if record:
+		_save_best()
 	_show("RUSH OVER   %d kills%s" % [_kills, "   NEW BEST" if record else "   best %d" % best])
 	_fade = _label.create_tween()
 	_fade.tween_interval(3.0)
