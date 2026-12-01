@@ -1124,6 +1124,8 @@ func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3, speed: float) -
 	var c: Array = d.hit_circle(hits[0])
 	var at := Vector3((c[0] as Vector2).x, maxf(0.5, tip.y), (c[0] as Vector2).y)
 	var k := impact_for(speed)
+	if player != null and player.has_meta("berserker_active"):
+		k = minf(k * 2.2, 1.8)
 	var res := d.apply_cut(hits, dir, k)
 	if res == "":
 		return
