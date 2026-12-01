@@ -35,6 +35,16 @@ const SYSTEMS := {
 		["max_orbs", "MAX ORBS", 0.0, 6.0, 1.0, "%d"],
 		["magnet_radius", "MAGNET", 0.0, 8.0, 0.5, "%.1f m"],
 	]],
+	"SandboxTools": ["SANDBOX (E SPAWN)", [
+		["spawn_count", "ROBOTS PER E", 1.0, 12.0, 1.0, "%d"],
+		["ring_radius", "RING SIZE", 2.0, 10.0, 0.5, "%.1f m"],
+		["max_walkers", "MAX ROBOTS", 4.0, 30.0, 1.0, "%d"],
+	]],
+	"RushMode": ["RUSH (T)", [
+		["length", "LENGTH", 10.0, 120.0, 5.0, "%.0f s"],
+		["spawn_every", "WAVE EVERY", 0.5, 6.0, 0.25, "%.2f s"],
+		["per_spawn", "ROBOTS PER WAVE", 1.0, 8.0, 1.0, "%d"],
+	]],
 }
 
 var _toggle: Button = null

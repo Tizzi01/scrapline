@@ -56,6 +56,7 @@ func _ready() -> void:
 	await _test_void_pull_shatters()
 	await _test_black_hole_detonates()
 	await _test_first_use_tip_once()
+	await _test_shield_push_and_kill_badge()
 
 	print("POWERS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -464,7 +465,14 @@ func _test_hud_buttons() -> void:
 			not grid_wrap.get_global_rect().intersects(stick_rect),
 			"grid=%s stick=%s" % [grid_wrap.get_global_rect(), stick_rect])
 		# the combo bar shows after a power that starts a combo (TimeStop starts Ghost Strike)
-		(powers.get_node("ChainHUD") as ChainHUD)._on_power(powers.get_node("TimeStop") as Power)
+		var cs := powers.get_node("ComboSystem") as ComboSystem
+		cs._on_activated("Nuke")       # clear any chain
+		cs._on_activated("TimeStop")
+		var hud_chain := powers.get_node("ChainHUD") as ChainHUD
+		hud_chain._on_power(powers.get_node("TimeStop") as Power)
+		check("hud: combo bar names the button and the combo",
+			hud_chain._lbl != null and hud_chain._lbl.text.contains("WARP (Ghost Strike)"),
+			"text=%s" % (hud_chain._lbl.text if hud_chain._lbl != null else "none"))
 		var chain := layer.get_node_or_null("ChainWrap") as Control
 		if chain != null:
 			check("hud: combo bar does not cover the joystick",
@@ -531,6 +539,19 @@ func _test_tuning_panel() -> void:
 	check("tuning: CRAZY preset shortens cooldowns", slam.cooldown_time < cd_before)
 	check("tuning: CRAZY preset grows the slam", slam.radius > row["default"])
 	tuning.reset_all()
+
+	# system rows: the sandbox spawner and rush can be tuned too
+	var tools := powers.get_node_or_null("SandboxTools") as SandboxTools
+	var rush := powers.get_node_or_null("RushMode") as RushMode
+	for e in tuning._rows:
+		if e["power"] == tools and e["prop"] == "spawn_count":
+			tuning._apply(e, 6.0)
+			check("tuning: ROBOTS PER E changes the sandbox spawn count", tools.spawn_count == 6)
+			tuning._apply(e, e["default"])
+		if e["power"] == rush and e["prop"] == "length":
+			tuning._apply(e, 45.0)
+			check("tuning: rush LENGTH changes the rush", is_equal_approx(rush.length, 45.0))
+			tuning._apply(e, e["default"])
 
 	# system rows: overdrive kills to fill is a whole number
 	var od := powers.get_node_or_null("Overdrive") as Overdrive
@@ -606,6 +627,7 @@ func _test_combo_charges_overdrive() -> void:
 	var nexts := combos.next_options()
 	check("combo: after STOP then STEP, both BOLT (pair) and WARP (Zero Hour) are offered",
 		nexts.has("ChainLightning") and nexts.has("WarpStrike"), "next=%s" % str(nexts))
+	check("combo: the offer names the combo it lands", str(combos.next_combos()).contains("Zero Hour"))
 	combos._on_activated("WarpStrike")
 	check("combo: three powers in a row land Zero Hour once", combos.combos_fired - before == 1,
 		"landed %d" % (combos.combos_fired - before))
@@ -701,6 +723,36 @@ func _test_first_use_tip_once() -> void:
 	help._first_use_tip(shield)
 	help._first_use_tip(shield)
 	check("tip: first use shows the description exactly once", _count_tips(layer, shield) - tips_before == 1)
+
+
+func _test_shield_push_and_kill_badge() -> void:
+	var shield := powers.get_node_or_null("Shield") as ShieldPower
+	var slam := powers.get_node_or_null("GroundSlam") as GroundSlamPower
+	if shield == null or slam == null:
+		check("shield push: Shield and GroundSlam exist", false)
+		return
+
+	# a robot right next to hinge loses both arms when the shield goes up
+	var d := await _fresh_dummy_near_player(Vector3(1.5, 0, 0))
+	shield._cd = 0.0
+	shield.use(_ctx())
+	check("shield push: an adjacent robot loses its arms",
+		d != null and not d.parts["arm_l"]["attached"] and not d.parts["arm_r"]["attached"])
+
+	# a slam kill shows up as the kill number on the slam button
+	var d2 := await _fresh_dummy_near_player(Vector3(2.0, 0, 0))
+	var tracker := powers.get_node_or_null("KillTracker") as KillTracker
+	var before := tracker.kills_of(slam) if tracker != null else 0
+	slam._cd = 0.0
+	slam.use(_ctx())
+	await get_tree().physics_frame
+	await get_tree().physics_frame
+	var badge: Label = null
+	if slam.btn != null:
+		badge = slam.btn.get_node_or_null("KillBadge") as Label
+	check("kill badge: slam kill counted", tracker != null and tracker.kills_of(slam) > before and d2 != null and not d2.alive)
+	check("kill badge: button shows the count", badge != null and badge.text == str(tracker.kills_of(slam)),
+		"badge=%s" % (badge.text if badge != null else "none"))
 
 
 func _count_tips(layer: CanvasLayer, p: Power) -> int:
