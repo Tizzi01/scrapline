@@ -9,7 +9,7 @@
 [ext_resource type="Resource" path="res://settings/dummy.tres" id="7_ds"]
 [ext_resource type="Script" uid="uid://cct3e7itevjdl" path="res://scripts/combat/slasher.gd" id="8_sl"]
 [ext_resource type="Resource" path="res://settings/slash.tres" id="9_ss"]
-[ext_resource type="PackedScene" path="res://scenes/ui/hud.tscn" id="10_hud"]
+[ext_resource type="PackedScene" uid="uid://brucsft7y6pbh" path="res://scenes/ui/hud.tscn" id="10_hud"]
 [ext_resource type="PackedScene" path="res://scenes/fx/juice.tscn" id="11_juice"]
 [ext_resource type="PackedScene" path="res://scenes/fx/goo_fx.tscn" id="12_goo"]
 [ext_resource type="PackedScene" path="res://scenes/fx/slash_trail.tscn" id="13_trail"]
