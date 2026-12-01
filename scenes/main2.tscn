@@ -1,4 +1,4 @@
-[gd_scene load_steps=32 format=3 uid="uid://cxp7q8m2nv5rk"]
+[gd_scene load_steps=34 format=3 uid="uid://cxp7q8m2nv5rk"]
 
 [ext_resource type="Script" uid="uid://brhforcimw7nx" path="res://scripts/main.gd" id="1_m"]
 [ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
@@ -30,6 +30,8 @@
 [ext_resource type="Script" path="res://scripts/powers/black_hole_power.gd" id="28_bh"]
 [ext_resource type="Script" path="res://scripts/powers/nuke_power.gd" id="29_nk"]
 [ext_resource type="Script" path="res://scripts/powers/ground_slam_power.gd" id="30_gs"]
+[ext_resource type="Script" path="res://scripts/powers/chain_lightning_power.gd" id="31_cl"]
+[ext_resource type="Script" path="res://scripts/powers/berserker_power.gd" id="32_bk"]
 
 [node name="Main2" type="Node3D"]
 script = ExtResource("1_m")
@@ -122,3 +124,9 @@ script = ExtResource("29_nk")
 
 [node name="GroundSlam" type="Node" parent="Powers"]
 script = ExtResource("30_gs")
+
+[node name="ChainLightning" type="Node" parent="Powers"]
+script = ExtResource("31_cl")
+
+[node name="Berserker" type="Node" parent="Powers"]
+script = ExtResource("32_bk")
