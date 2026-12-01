@@ -330,7 +330,8 @@ POWERS (the sandbox in scenes/main2.tscn, scripts/powers)
                       (PowerBar.button_scale: the buttons are 72 px, small for a phone, try it on one);
                       TOOLS: the sandbox keys as buttons and switches for phones (SPAWN, CLEAR,
                       RESET CD, RUSH, FREE COOLDOWNS, NO DAMAGE, ROBOTS HOLD STILL, SLOW MOTION,
-                      COMBO CHALLENGE), each switch re-reads the real state when the panel opens
+                      COMBO CHALLENGE, FORGET FOUND COMBOS), each switch re-reads the real state
+                      when the panel opens
     sandbox_tools.gd  E spawn 4, X clear, R reset cooldowns, C free cooldowns, M slow motion (via Juice),
                       P photo mode (hides HUD/Controls and HUD/Combat, the power effects stay),
                       G fills the overdrive meter, I god mode (keeps HingeHealth.invuln topped up),
