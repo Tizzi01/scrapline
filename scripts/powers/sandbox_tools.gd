@@ -1,18 +1,20 @@
 class_name SandboxTools
 extends Node
-# test keys for the powers sandbox: E spawns 4 walkers around hinge, R resets every cooldown
+# test keys for the powers sandbox: E spawns 4 walkers around hinge, R resets every cooldown,
+# C toggles free cooldowns, X kills every robot
 
 @export var spawn_count: int = 4
 @export var ring_radius: float = 4.5
 @export var max_walkers: int = 16   # stop spawning past this so the yard stays playable
 
 var _hint_built := false
+var _hint: Label = null
 
 
 func _process(_d: float) -> void:
 	if _hint_built:
 		return
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	if scene == null or scene.get("boot_done") != true:
 		return
 	var hud := scene.get_node_or_null("HUD") as Node
@@ -38,10 +40,42 @@ func _unhandled_input(ev: InputEvent) -> void:
 		KEY_R:
 			reset_cooldowns()
 			get_viewport().set_input_as_handled()
+		KEY_C:
+			toggle_free_cooldowns()
+			get_viewport().set_input_as_handled()
+		KEY_X:
+			clear_yard()
+			get_viewport().set_input_as_handled()
+
+
+# kill every robot so a test starts from an empty yard
+func clear_yard() -> void:
+	var spawner := Power.scene_of(self).get_node_or_null("Dummies") as DummySpawner
+	if spawner == null:
+		return
+	for e in spawner.all():
+		e.apply_cut(["torso"], Vector3.UP, 0.6)
+
+
+func toggle_free_cooldowns() -> void:
+	Power.free_cooldowns = not Power.free_cooldowns
+	if Power.free_cooldowns:
+		reset_cooldowns()
+	if _hint != null:
+		_hint.text = _hint_text()
+
+
+func _hint_text() -> String:
+	var free := "ON" if Power.free_cooldowns else "off"
+	return "E spawn 4   X clear   R reset   C free cooldowns %s   Q overdrive   H help" % free
+
+
+func _exit_tree() -> void:
+	Power.free_cooldowns = false   # static, so it would otherwise survive a scene reload
 
 
 func spawn_ring() -> void:
-	var scene := get_tree().current_scene
+	var scene := Power.scene_of(self)
 	var spawner := scene.get_node_or_null("Dummies") as DummySpawner
 	var player := scene.get_node_or_null("Player") as Node3D
 	if spawner == null or player == null:
@@ -66,17 +100,15 @@ func reset_cooldowns() -> void:
 
 func _build_hint(layer: CanvasLayer) -> void:
 	var lbl := Label.new()
+	_hint = lbl
 	lbl.name = "SandboxHint"
-	lbl.text = "E spawn 4   R reset cooldowns   Q overdrive"
-	lbl.anchor_left = 1.0
-	lbl.anchor_top = 0.0
-	lbl.anchor_right = 1.0
-	lbl.anchor_bottom = 0.0
-	lbl.offset_left = -420.0
-	lbl.offset_top = 10.0
-	lbl.offset_right = -12.0
-	lbl.offset_bottom = 34.0
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	lbl.text = _hint_text()
+	# top-left, right of the "?" help button; top-right belongs to the CAMERA and SLASH toggles
+	lbl.offset_left = 84.0
+	lbl.offset_top = 178.0
+	lbl.offset_right = 760.0
+	lbl.offset_bottom = 202.0
+	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	lbl.add_theme_font_size_override("font_size", 14)
 	lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85, 0.75))
 	lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05))

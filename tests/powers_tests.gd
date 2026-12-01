@@ -41,6 +41,12 @@ func _ready() -> void:
 	await _test_ground_slam_kills_nearby()
 	await _test_chain_lightning_takes_arm()
 	await _test_shield_blocks_damage()
+	await _test_rage_twice_one_overlay()
+	await _test_time_stop_twice()
+	await _test_orb_halves_cooldowns()
+	await _test_no_target_keeps_cooldown()
+	await _test_free_cooldowns_toggle()
+	await _test_max_level_bonus()
 
 	print("POWERS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -273,3 +279,105 @@ func _test_shield_blocks_damage() -> void:
 	health.take_hit(1, Vector3.FORWARD)
 	check("shield: hit does no damage while up", health.hp == hp_before,
 		"hp %d -> %d" % [hp_before, health.hp])
+
+
+func _test_rage_twice_one_overlay() -> void:
+	# using rage again while active (overdrive allows this): the first timer must not end the second rage
+	var rage: BerserkerPower = powers.get_node_or_null("Berserker") as BerserkerPower
+	if rage == null:
+		check("rage: Berserker node exists", false)
+		return
+	rage._cd = 0.0
+	rage.use(_ctx())
+	rage._cd = 0.0
+	rage.use(_ctx())
+	check("rage: player flagged as raging", player.has_meta("berserker_active"))
+	rage._end(player)   # what an older, earlier timer would do
+	check("rage: early timer does not end a newer rage", player.has_meta("berserker_active"))
+	rage._ends_at = 0.0
+	rage._end(player)   # the real end
+	check("rage: flag cleared at the real end", not player.has_meta("berserker_active"))
+
+
+func _test_time_stop_twice() -> void:
+	# stopping time again while stopped: the first timer must not thaw the robots early
+	var d := await _fresh_dummy_near_player(Vector3(4.0, 0, 0))
+	var ts: TimeStopPower = powers.get_node_or_null("TimeStop") as TimeStopPower
+	if d == null or ts == null:
+		check("time stop twice: node and dummy exist", false)
+		return
+	ts._cd = 0.0
+	ts.use(_ctx())
+	ts._cd = 0.0
+	ts.use(_ctx())
+	ts._thaw(false)   # what the first, older timer would do
+	check("time stop twice: still frozen after early timer", d.process_mode == Node.PROCESS_MODE_DISABLED)
+	var mesh := d.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D
+	check("time stop: frozen robot gets the ice glaze", mesh.material_overlay != null)
+	ts._thaw()        # the real end
+	check("time stop twice: thawed at the real end", d.process_mode != Node.PROCESS_MODE_DISABLED)
+	check("time stop: ice glaze removed on thaw", mesh.material_overlay == null)
+
+
+func _test_orb_halves_cooldowns() -> void:
+	var orbs := powers.get_node_or_null("CooldownOrbs") as CooldownOrbs
+	var slam := powers.get_node_or_null("GroundSlam") as GroundSlamPower
+	if orbs == null or slam == null:
+		check("orbs: CooldownOrbs and GroundSlam exist", false)
+		return
+	slam._cd = 8.0
+	var orb := Node3D.new()
+	add_child(orb)
+	orbs._collect(orb)
+	check("orbs: pickup halves cooldowns", is_equal_approx(slam._cd, 4.0), "cd=%.2f" % slam._cd)
+	slam._cd = 0.0
+
+
+func _test_no_target_keeps_cooldown() -> void:
+	# park every robot far away, then warp strike (reach 25 m) has nothing to hit
+	var warp := powers.get_node_or_null("WarpStrike") as WarpStrikePower
+	if warp == null:
+		check("no target: WarpStrike exists", false)
+		return
+	for e in spawner.all():
+		e.global_position = player.global_position + Vector3(0, 0, 200.0)
+	warp._cd = 0.0
+	var refused := [false]
+	warp.refused.connect(func() -> void: refused[0] = true, CONNECT_ONE_SHOT)
+	warp.use(_ctx())
+	check("no target: power refuses", refused[0])
+	check("no target: cooldown not spent", warp._cd == 0.0, "cd=%.2f" % warp._cd)
+
+
+func _test_free_cooldowns_toggle() -> void:
+	var tools := powers.get_node_or_null("SandboxTools") as SandboxTools
+	var nuke := powers.get_node_or_null("Nuke") as NukePower
+	if tools == null or nuke == null:
+		check("free cooldowns: SandboxTools and Nuke exist", false)
+		return
+	tools.toggle_free_cooldowns()
+	nuke._cd = 0.0
+	nuke.use(_ctx())
+	check("free cooldowns: on, nuke can fire again at once", nuke.can_use() and nuke._cd == 0.0)
+	tools.toggle_free_cooldowns()
+	nuke.use(_ctx())
+	check("free cooldowns: off again, cooldown back", not nuke.can_use())
+	nuke._cd = 0.0
+
+
+func _test_max_level_bonus() -> void:
+	# levels need 3, 6, 9 then 12 kills: 30 kills takes a power from 1 to MAX (5)
+	var levels := powers.get_node_or_null("PowerLevels") as PowerLevels
+	var slam := powers.get_node_or_null("GroundSlam") as GroundSlamPower
+	if levels == null or slam == null:
+		check("max level: PowerLevels and GroundSlam exist", false)
+		return
+	var radius_before := slam.radius
+	var cd_before := slam.cooldown_time
+	for i in 30:
+		levels._on_kill(slam)
+	check("max level: slam reaches MAX", levels.level_of(slam) == PowerLevels.MAX_LEVEL,
+		"level=%d" % levels.level_of(slam))
+	check("max level: cooldown got shorter", slam.cooldown_time < cd_before)
+	check("max level: MAX bonus widens the slam", slam.radius > radius_before,
+		"radius %.2f -> %.2f" % [radius_before, slam.radius])

@@ -28,7 +28,7 @@ func _on_activated(power_name: String) -> void:
 
 
 func _flash(col: Color) -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer

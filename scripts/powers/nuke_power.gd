@@ -7,6 +7,7 @@ extends Power
 
 func _ready() -> void:
 	label = "NUKE"
+	description = "white flash, every robot on screen dies"
 	cooldown_time = 15.0
 	key = 4
 
@@ -35,7 +36,7 @@ func _activate(ctx: Dictionary) -> void:
 
 
 func _flash() -> void:
-	var hud := get_tree().current_scene.get_node_or_null("HUD") as Node
+	var hud := Power.scene_of(self).get_node_or_null("HUD") as Node
 	if hud == null:
 		return
 	var layer := hud.get_node_or_null("Controls") as CanvasLayer
@@ -63,8 +64,10 @@ func _shockwave(player: Player) -> void:
 	p.amount = 60
 	p.lifetime = 0.7
 	p.explosiveness = 1.0
-	p.spread = 0.0           # all outward in a ring
-	p.direction = Vector3.ZERO
+	# a zero direction gives the particles no velocity, so spray every way and flatten onto the ground
+	p.direction = Vector3(1, 0, 0)
+	p.spread = 180.0
+	p.flatness = 1.0
 	p.gravity = Vector3.ZERO
 	p.initial_velocity_min = 10.0
 	p.initial_velocity_max = 14.0
@@ -75,6 +78,6 @@ func _shockwave(player: Player) -> void:
 	p.emission_ring_radius = 0.2
 	p.emission_ring_height = 0.05
 	p.emission_ring_axis = Vector3.UP
-	get_tree().current_scene.add_child(p)
+	Power.scene_of(self).add_child(p)
 	p.global_position = player.global_position + Vector3.UP * 0.1
 	get_tree().create_timer(1.2, true, false, true).timeout.connect(p.queue_free)

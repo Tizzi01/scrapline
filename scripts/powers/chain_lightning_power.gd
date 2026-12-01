@@ -8,8 +8,17 @@ extends Power
 
 func _ready() -> void:
 	label = "BOLT"
+	description = "lightning jumps through up to 4 robots, knocking arms off"
 	cooldown_time = 10.0
 	key = 6
+
+
+func on_maxed() -> void:
+	max_chains += 2   # MAX: jumps through 2 more robots
+
+
+func has_target(ctx: Dictionary) -> bool:
+	return enemy_within(ctx, chain_range)
 
 
 func _activate(ctx: Dictionary) -> void:
@@ -77,7 +86,7 @@ func _arc(from_pos: Vector3, to_pos: Vector3) -> void:
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mesh_inst.material_override = mat
 
-	get_tree().current_scene.add_child(mesh_inst)
+	Power.scene_of(self).add_child(mesh_inst)
 
 	var tw := create_tween()
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5)
@@ -99,6 +108,6 @@ func _sparks(pos: Vector3) -> void:
 	p.scale_amount_min = 0.05
 	p.scale_amount_max = 0.12
 	p.color = Color(0.4, 0.85, 1.0, 1.0)
-	get_tree().current_scene.add_child(p)
+	Power.scene_of(self).add_child(p)
 	p.global_position = pos + Vector3.UP * 0.8
 	get_tree().create_timer(0.8, true, false, true).timeout.connect(p.queue_free)
