@@ -97,6 +97,10 @@ func toggle_hold() -> void:
 
 
 func _hold_robots() -> void:
+	# forget robots that were cut down and freed (a rush keeps spawning new ones while F is on)
+	for old in _held.keys():
+		if not is_instance_valid(old):
+			_held.erase(old)
 	for e in get_tree().get_nodes_in_group("enemy"):
 		var d := e as CyborgDummy
 		if d == null:
