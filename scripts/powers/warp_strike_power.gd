@@ -59,7 +59,7 @@ func _activate(ctx: Dictionary) -> void:
 
 	var slash_dir := (origin - land).normalized()
 	for e in enemies:
-		if not e.alive:
+		if not is_instance_valid(e) or not e.alive:   # a frame passed, it may be gone
 			continue
 		var to_e := e.global_position - land
 		var proj := to_e.dot(slash_dir)
@@ -77,7 +77,8 @@ func _ghost(player: Player) -> void:
 	var pivot := player.get_node_or_null("ModelPivot") as Node3D
 	if pivot == null:
 		return
-	var ghost := pivot.duplicate() as Node3D
+	# no scripts in the copy, they rebuild children on start and break duplicate
+	var ghost := pivot.duplicate(Node.DUPLICATE_GROUPS) as Node3D
 	if ghost == null:
 		return
 	Power.scene_of(self).add_child(ghost)

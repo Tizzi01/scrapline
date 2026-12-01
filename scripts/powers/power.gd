@@ -6,6 +6,7 @@ signal refused   # nothing to hit, cooldown kept
 
 @export var label: String = "POWER"
 @export var description: String = ""
+@export var sound: AudioStream
 @export var cooldown_time: float = 5.0
 @export var key: int = 1   # 10 is the 0 key
 
@@ -14,6 +15,21 @@ static var free_cooldowns := false   # C key in the sandbox
 
 var _cd := 0.0
 var btn: Control = null   # PowerBar sets this
+var uses := 0
+
+
+static func watch_kills(spawner: DummySpawner, on_kill: Callable) -> void:
+	for c in spawner.get_children():
+		_watch_one(c, on_kill)
+	# godot treats _watch_one.bind(x) from two callers as the same connection and refuses the 2nd
+	spawner.child_entered_tree.connect(func(n: Node) -> void: _watch_one(n, on_kill))
+
+
+static func _watch_one(n: Node, on_kill: Callable) -> void:
+	if not on_kill.is_valid():
+		return
+	if n is CyborgDummy and not (n as CyborgDummy).destroyed.is_connected(on_kill):
+		(n as CyborgDummy).destroyed.connect(on_kill)
 
 
 # same quality tier the goo uses
@@ -39,8 +55,20 @@ func use(ctx: Dictionary) -> void:
 		return
 	if not overdrive and not free_cooldowns:
 		_cd = cooldown_time
+	uses += 1
+	_play_sound()
 	_activate(ctx)
 	activated.emit()
+
+
+func _play_sound() -> void:
+	if sound == null:
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = sound
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
 
 
 func _activate(_ctx: Dictionary) -> void:

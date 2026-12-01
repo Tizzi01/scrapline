@@ -221,9 +221,12 @@ func _on_refused(p: Power) -> void:
 	var name_lbl := p.btn.get_node_or_null("NameLbl") as Label
 	if name_lbl.text == p.label:
 		name_lbl.text = "NO\nTARGET"
-		get_tree().create_timer(0.6, true, false, true).timeout.connect(func() -> void:
-			if is_instance_valid(name_lbl):
-				name_lbl.text = p.label)
+		get_tree().create_timer(0.6, true, false, true).timeout.connect(_restore_label.bind(name_lbl, p.label))
+
+
+func _restore_label(lbl: Label, text: String) -> void:
+	if is_instance_valid(lbl):
+		lbl.text = text
 
 
 static func keycode_for(power_key: int) -> Key:

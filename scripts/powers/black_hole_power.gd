@@ -41,6 +41,9 @@ func _activate(ctx: Dictionary) -> void:
 		var dt := float(now - prev_t) / 1000.0
 		prev_t = now
 		elapsed += dt
+		if not is_instance_valid(player):   # scene changed during the pull
+			_pulling = false
+			return
 
 		var center := player.global_position
 		for e in _targets:

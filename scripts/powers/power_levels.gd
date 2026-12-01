@@ -66,6 +66,16 @@ func _tag(p: Power, lv: int) -> void:
 	tag.text = "MAX" if lv >= MAX_LEVEL else "LV " + str(lv)
 	tag.add_theme_color_override("font_color", Color(1.0, 0.55, 0.2) if lv >= MAX_LEVEL else Color(0.6, 1.0, 0.6))
 
+	if lv >= MAX_LEVEL and p.btn.get_node_or_null("MaxBorder") == null:
+		var border := ReferenceRect.new()
+		border.name = "MaxBorder"
+		border.set_anchors_preset(Control.PRESET_FULL_RECT)
+		border.border_color = Color(1.0, 0.55, 0.2, 0.9)
+		border.border_width = 2.0
+		border.editor_only = false
+		border.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		p.btn.add_child(border)
+
 	var bg := p.btn.get_node_or_null("BG") as ColorRect
 	var tw := create_tween()
 	tw.tween_property(bg, "color", Color(0.4, 1.0, 0.5, 0.95), 0.08)

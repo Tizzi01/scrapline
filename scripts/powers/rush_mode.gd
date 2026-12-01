@@ -32,6 +32,7 @@ func start() -> void:
 	_left = length
 	_spawn_t = 0.0
 	_kills = 0
+	_wave = 0
 	_show("RUSH  %d" % ceili(_left))
 
 
@@ -49,17 +50,37 @@ func _process(delta: float) -> void:
 	_show("RUSH  %d     kills %d" % [ceili(_left), _kills])
 
 
+var _wave := 0
+
+
 func _spawn_wave() -> void:
 	var scene := Power.scene_of(self)
 	var spawner := scene.get_node_or_null("Dummies") as DummySpawner
 	var player := scene.get_node_or_null("Player") as Node3D
 	if spawner == null or player == null:
 		return
-	for i in per_spawn:
+	var center := player.global_position
+	var spots: Array[Vector3] = []
+	var a := randf() * TAU
+	var out := Vector3(sin(a), 0.0, cos(a))
+	match _wave % 3:
+		0:   # line
+			for i in per_spawn + 1:
+				spots.append(center + out * (4.0 + 2.0 * i))
+		1:   # cluster
+			var hub := center + out * 5.0
+			for i in per_spawn + 1:
+				spots.append(hub + Vector3(randf_range(-1.0, 1.0), 0.0, randf_range(-1.0, 1.0)))
+		2:   # ring
+			var n := per_spawn + 2
+			for i in n:
+				var b := a + TAU * float(i) / float(n)
+				spots.append(center + Vector3(sin(b), 0.0, cos(b)) * 5.0)
+	_wave += 1
+
+	for at in spots:
 		if spawner.walkers.size() >= 16:
 			return
-		var a := randf() * TAU
-		var at := player.global_position + Vector3(sin(a), 0.0, cos(a)) * randf_range(4.0, 7.0)
 		# spawn_walker shifts 4 m toward -z, undo it
 		spawner.spawn_walker(at + Vector3(0, 0, 4.0))
 
@@ -81,14 +102,7 @@ func _hook_spawner() -> void:
 	if spawner == null:
 		return
 	_hooked = true
-	for c in spawner.get_children():
-		_hook(c)
-	spawner.child_entered_tree.connect(_hook)
-
-
-func _hook(n: Node) -> void:
-	if n is CyborgDummy and not n.destroyed.is_connected(_on_kill):
-		n.destroyed.connect(_on_kill)
+	Power.watch_kills(spawner, _on_kill)
 
 
 func _on_kill() -> void:

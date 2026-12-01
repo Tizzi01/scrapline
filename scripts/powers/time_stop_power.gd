@@ -17,6 +17,7 @@ void fragment() {
 
 var _overlay: ColorRect = null
 var _mat: ShaderMaterial = null
+var _fade_tw: Tween = null
 var _frozen: Array[Node] = []
 var _ends_at := 0.0   # stopping again while stopped just extends this
 
@@ -119,17 +120,23 @@ func _show_overlay() -> void:
 	layer.move_child(_overlay, 0)
 
 	# shader writes COLOR, modulate does nothing, fade the strength
-	var m := _mat
-	var tw := create_tween()
-	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v), 0.0, 0.85, 0.18)
+	_fade_tw = create_tween()
+	_fade_tw.tween_method(_set_strength.bind(_mat), 0.0, 0.85, 0.18)
 
 
 func _hide_overlay() -> void:
 	if _overlay == null or not is_instance_valid(_overlay):
 		return
-	var m := _mat
+	if _fade_tw != null and _fade_tw.is_valid():
+		_fade_tw.kill()   # or the two fades fight
 	var tw := create_tween()
-	tw.tween_method(func(v: float) -> void: m.set_shader_parameter("strength", v), 0.85, 0.0, 0.3)
+	tw.tween_method(_set_strength.bind(_mat), 0.85, 0.0, 0.3)
 	tw.tween_callback(_overlay.queue_free)
 	_overlay = null
 	_mat = null
+
+
+# mat bound so it stays alive for the fade
+func _set_strength(v: float, mat: ShaderMaterial) -> void:
+	if mat != null:
+		mat.set_shader_parameter("strength", v)

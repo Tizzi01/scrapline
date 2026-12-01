@@ -124,9 +124,8 @@ static func drip(parent: Node3D, seconds: float) -> CPUParticles3D:
 	parent.add_child(p)
 	p.emitting = true
 
-	parent.get_tree().create_timer(seconds, false).timeout.connect(func() -> void:
-		if is_instance_valid(p):
-			p.emitting = false)
+	# bound to p not a lambda, else godot yells "lambda capture was freed" when the part dies first
+	parent.get_tree().create_timer(seconds, false).timeout.connect(p.set.bind("emitting", false))
 	return p
 
 

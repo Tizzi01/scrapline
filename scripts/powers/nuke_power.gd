@@ -26,6 +26,8 @@ func _activate(ctx: Dictionary) -> void:
 
 	# a frame so the flash shows before the goo pops
 	await get_tree().physics_frame
+	if not is_instance_valid(player) or not is_instance_valid(spawner):
+		return   # scene changed during that frame
 
 	var killed := 0
 	for e in spawner.all():

@@ -38,7 +38,10 @@ func _activate(ctx: Dictionary) -> void:
 
 	var prev := origin
 	for e in enemies:
-		if not e.alive:
+		# a frame passes per hop, things get freed
+		if not is_instance_valid(player):
+			return
+		if not is_instance_valid(e) or not e.alive:
 			continue
 		if e.global_position.distance_to(prev) > reach:
 			continue
@@ -58,6 +61,8 @@ func _activate(ctx: Dictionary) -> void:
 		await get_tree().physics_frame
 
 	await get_tree().create_timer(0.12, true, false, true).timeout
+	if not is_instance_valid(player):
+		return
 	_spawn_afterimages(player, afterimage_count)
 	player.teleport(origin)
 
@@ -73,7 +78,8 @@ func _spawn_afterimages(player: Player, count: int) -> void:
 
 
 func _one_afterimage(model: Node3D, idx: float) -> void:
-	var ghost := model.duplicate() as Node3D
+	# no scripts in the copy, they rebuild children on start and break duplicate
+	var ghost := model.duplicate(Node.DUPLICATE_GROUPS) as Node3D
 	if ghost == null:
 		return
 	Power.scene_of(self).add_child(ghost)

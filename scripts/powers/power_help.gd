@@ -6,6 +6,43 @@ var _text: Label = null
 var _button_built := false
 
 
+func _ready() -> void:
+	for c in get_parent().get_children():
+		if c is Power:
+			c.activated.connect(_first_use_tip.bind(c))
+
+
+func _first_use_tip(p: Power) -> void:
+	if _seen.has(p) or p.description == "":
+		return
+	_seen[p] = true
+	var layer := Power.scene_of(self).get_node_or_null("HUD/Controls") as CanvasLayer
+	if layer == null:
+		return
+	var tip := Label.new()
+	tip.text = "%s: %s" % [p.label, p.description]
+	tip.anchor_left = 0.5
+	tip.anchor_right = 0.5
+	tip.anchor_top = 1.0
+	tip.anchor_bottom = 1.0
+	tip.offset_left = -330.0
+	tip.offset_right = 330.0
+	tip.offset_top = -330.0
+	tip.offset_bottom = -290.0
+	tip.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tip.autowrap_mode = TextServer.AUTOWRAP_WORD
+	tip.add_theme_font_size_override("font_size", 20)
+	tip.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
+	tip.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05))
+	tip.add_theme_constant_override("outline_size", 6)
+	tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(tip)
+	var tw := tip.create_tween()
+	tw.tween_interval(2.0)
+	tw.tween_property(tip, "modulate:a", 0.0, 0.5)
+	tw.tween_callback(tip.queue_free)
+
+
 func _unhandled_input(ev: InputEvent) -> void:
 	if not (ev is InputEventKey):
 		return
@@ -109,7 +146,7 @@ func _build_text() -> String:
 			var cd := "ready" if p.cd_frac() <= 0.0 else "%.1fs" % (p.cd_frac() * p.cooldown_time)
 			var kills := tracker.kills_of(p) if tracker != null else 0
 			var lv := levels.level_of(p) if levels != null else 1
-			lines.append("%d   %-6s  LV %d   cd %.1fs   %-5s  kills %d" % [p.key % 10, p.label, lv, p.cooldown_time, cd, kills])
+			lines.append("%d   %-6s  LV %d   cd %.1fs   %-5s  used %d  kills %d" % [p.key % 10, p.label, lv, p.cooldown_time, cd, p.uses, kills])
 			if p.description != "":
 				lines.append("      " + p.description)
 	var combos := get_parent().get_node_or_null("ComboSystem") as ComboSystem
