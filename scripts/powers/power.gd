@@ -7,6 +7,7 @@ signal refused   # pressed while ready, but there was nothing to hit (cooldown k
 
 @export var label: String = "POWER"
 @export var description: String = ""   # one plain line for the help panel
+@export var sound: AudioStream          # optional: drop a sound in the Inspector and it plays on use
 @export var cooldown_time: float = 5.0
 @export var key: int = 1   # maps to keyboard 1-9, 10 maps to 0
 
@@ -15,6 +16,23 @@ static var free_cooldowns := false   # same, but toggled by hand in the sandbox 
 
 var _cd := 0.0
 var btn: Control = null   # set by PowerBar after hud is built
+var uses := 0             # times fired this session, shown in the help panel
+
+
+# calls `on_kill` every time a robot dies: the ones alive now and every one spawned later
+static func watch_kills(spawner: DummySpawner, on_kill: Callable) -> void:
+	for c in spawner.get_children():
+		_watch_one(c, on_kill)
+	# a lambda per caller: Godot treats `_watch_one.bind(x)` from different callers as the
+	# same connection and refuses the second one
+	spawner.child_entered_tree.connect(func(n: Node) -> void: _watch_one(n, on_kill))
+
+
+static func _watch_one(n: Node, on_kill: Callable) -> void:
+	if not on_kill.is_valid():
+		return   # the watcher itself is gone
+	if n is CyborgDummy and not (n as CyborgDummy).destroyed.is_connected(on_kill):
+		(n as CyborgDummy).destroyed.connect(on_kill)
 
 
 # particle count for power effects: fewer on weaker phones, same LOW / MED / HIGH tier the goo uses
@@ -41,8 +59,21 @@ func use(ctx: Dictionary) -> void:
 		return
 	if not overdrive and not free_cooldowns:
 		_cd = cooldown_time
+	uses += 1
+	_play_sound()
 	_activate(ctx)
 	activated.emit()
+
+
+# plays `sound` once if one is set (none yet, so powers are silent until sounds are picked)
+func _play_sound() -> void:
+	if sound == null:
+		return
+	var p := AudioStreamPlayer.new()
+	p.stream = sound
+	add_child(p)
+	p.play()
+	p.finished.connect(p.queue_free)
 
 
 # override in subclass

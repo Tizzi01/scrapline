@@ -52,6 +52,10 @@ func _ready() -> void:
 	await _test_rush_mode()
 	_test_fx_amount_follows_quality()
 	_test_combo_charges_overdrive()
+	await _test_warp_lands_next_to_target()
+	await _test_void_pull_shatters()
+	await _test_black_hole_detonates()
+	await _test_first_use_tip_once()
 
 	print("POWERS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -386,6 +390,8 @@ func _test_max_level_bonus() -> void:
 	check("max level: cooldown got shorter", slam.cooldown_time < cd_before)
 	check("max level: MAX bonus widens the slam", slam.radius > radius_before,
 		"radius %.2f -> %.2f" % [radius_before, slam.radius])
+	if slam.btn != null:
+		check("max level: button gets the orange MAX border", slam.btn.get_node_or_null("MaxBorder") != null)
 
 
 func _test_hud_buttons() -> void:
@@ -461,9 +467,14 @@ func _test_rush_mode() -> void:
 	if rush == null:
 		check("rush: RushMode exists", false)
 		return
+	var before := spawner.walkers.size()
 	rush.start()
 	await get_tree().process_frame
 	check("rush: spawns robots right away", spawner.walkers.size() > 0, "walkers=%d" % spawner.walkers.size())
+	if before + rush.per_spawn + 1 <= 16:
+		check("rush: first wave is a line of per_spawn + 1 robots",
+			spawner.walkers.size() - before == rush.per_spawn + 1,
+			"added=%d" % (spawner.walkers.size() - before))
 	var alive := spawner.all()
 	if not alive.is_empty():
 		alive[0].apply_cut(["torso"], Vector3.UP, 1.0)   # one kill during the rush
@@ -493,6 +504,79 @@ func _test_combo_charges_overdrive() -> void:
 	# TimeStop then WarpStrike inside the window is the Ghost Strike combo
 	combos._on_activated("TimeStop")
 	combos._on_activated("WarpStrike")
-	# at least two kills worth: the combo's own hits may kill robots and add more on top
+	# at least two kills worth: the combo's own hits may kill robots and add more on top (see below)
 	check("combo charge: a combo fills the overdrive meter by two kills",
 		od._charge >= 2.0 / float(od.kills_to_fill) - 0.001, "charge=%.3f" % od._charge)
+
+
+# wait this many real seconds (powers time themselves with real-time timers)
+func _wait(seconds: float) -> void:
+	await get_tree().create_timer(seconds, true, false, true).timeout
+
+
+func _test_warp_lands_next_to_target() -> void:
+	(powers.get_node("SandboxTools") as SandboxTools).clear_yard()
+	await _wait(0.3)
+	var d := await _fresh_dummy_near_player(Vector3(10.0, 0, 0))
+	var warp := powers.get_node_or_null("WarpStrike") as WarpStrikePower
+	if d == null or warp == null:
+		check("warp: node and dummy exist", false)
+		return
+	warp._cd = 0.0
+	warp.use(_ctx())
+	var gap := Vector2(player.global_position.x - d.global_position.x,
+		player.global_position.z - d.global_position.z).length()
+	check("warp: lands right next to the far robot", gap < 2.5, "gap=%.2f m" % gap)
+	await _wait(0.2)
+
+
+func _test_void_pull_shatters() -> void:
+	var d := await _fresh_dummy_near_player(Vector3(4.0, 0, 0))
+	var void_p := powers.get_node_or_null("VoidPull") as VoidPullPower
+	if d == null or void_p == null:
+		check("void: node and dummy exist", false)
+		return
+	void_p._cd = 0.0
+	void_p.use(_ctx())
+	await _wait(void_p.pull_duration + 0.4)
+	check("void: pulled in robot shatters", not d.alive)
+
+
+func _test_black_hole_detonates() -> void:
+	var d := await _fresh_dummy_near_player(Vector3(1.0, 0, 0))
+	var bh := powers.get_node_or_null("BlackHole") as BlackHolePower
+	if d == null or bh == null:
+		check("black hole: node and dummy exist", false)
+		return
+	bh._cd = 0.0
+	bh.use(_ctx())
+	# the pull is timed on the wall clock, and headless frames run faster than that,
+	# so wait (on the wall clock too) for the pull to actually end
+	var t0 := Time.get_ticks_msec()
+	while bh._pulling and Time.get_ticks_msec() - t0 < 5000:
+		await get_tree().process_frame
+	await get_tree().physics_frame
+	check("black hole: robot close to you blows up", not d.alive,
+		"dist=%.2f kill_radius=%.2f" % [d.global_position.distance_to(player.global_position), bh.kill_radius])
+
+
+func _test_first_use_tip_once() -> void:
+	var help := powers.get_node_or_null("PowerHelp") as PowerHelp
+	var shield := powers.get_node_or_null("Shield") as ShieldPower
+	var layer := main.get_node_or_null("HUD/Controls") as CanvasLayer
+	if help == null or shield == null or layer == null:
+		check("tip: PowerHelp, Shield and HUD exist", false)
+		return
+	help._seen.erase(shield)   # earlier tests may have used the shield already
+	var tips_before := _count_tips(layer, shield)
+	help._first_use_tip(shield)
+	help._first_use_tip(shield)
+	check("tip: first use shows the description exactly once", _count_tips(layer, shield) - tips_before == 1)
+
+
+func _count_tips(layer: CanvasLayer, p: Power) -> int:
+	var n := 0
+	for c in layer.get_children():
+		if c is Label and (c as Label).text.begins_with(p.label + ": "):
+			n += 1
+	return n

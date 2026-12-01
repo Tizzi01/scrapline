@@ -29,14 +29,7 @@ func _process(_d: float) -> void:
 	if spawner == null:
 		return
 	_hooked = true
-	for c in spawner.get_children():
-		_hook(c)
-	spawner.child_entered_tree.connect(_hook)
-
-
-func _hook(n: Node) -> void:
-	if n is CyborgDummy and not n.destroyed.is_connected(_on_destroyed):
-		n.destroyed.connect(_on_destroyed)
+	Power.watch_kills(spawner, _on_destroyed)
 
 
 func kills_of(p: Power) -> int:

@@ -130,10 +130,9 @@ static func drip(parent: Node3D, seconds: float) -> CPUParticles3D:
 	parent.add_child(p)
 	p.emitting = true
 
-	# turn it off after `seconds`
-	parent.get_tree().create_timer(seconds, false).timeout.connect(func() -> void:
-		if is_instance_valid(p):
-			p.emitting = false)
+	# turn it off after `seconds`. Connected to p itself (not a lambda holding p): if the part is
+	# cleaned up first, Godot drops the connection quietly instead of printing "Lambda capture was freed"
+	parent.get_tree().create_timer(seconds, false).timeout.connect(p.set.bind("emitting", false))
 	return p
 
 
