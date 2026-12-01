@@ -1,0 +1,126 @@
+class_name WarpStrikePower
+extends Power
+# teleport behind the furthest enemy and slash through all in a line back to start
+
+@export var reach: float = 25.0
+
+
+func _ready() -> void:
+	label = "WARP"
+	cooldown_time = 12.0
+	key = 8
+
+
+func _activate(ctx: Dictionary) -> void:
+	var player := ctx.get("player") as Player
+	var spawner := ctx.get("spawner") as DummySpawner
+	var juice := ctx.get("juice") as Juice
+	if player == null or spawner == null:
+		return
+
+	var enemies := spawner.all()
+	if enemies.is_empty():
+		return
+
+	# pick the furthest living enemy within reach
+	var target: Node = null
+	var best_dist := 0.0
+	for e in enemies:
+		if not e.alive:
+			continue
+		var d := player.global_position.distance_to(e.global_position)
+		if d <= reach and d > best_dist:
+			best_dist = d
+			target = e
+
+	if target == null:
+		return
+
+	var origin := player.global_position
+	# land 1.2m behind the target (away from player)
+	var to_target := (target.global_position - origin).normalized()
+	var land := target.global_position + to_target * 1.2
+	land.y = player.global_position.y
+
+	# ghost trail at start position
+	_ghost(player)
+
+	# teleport
+	player.teleport(land)
+
+	if juice != null:
+		juice.shake(0.25, 0.25)
+
+	await get_tree().physics_frame
+
+	# slash through every enemy between land and original origin
+	var slash_dir := (origin - land).normalized()
+	for e in enemies:
+		if not e.alive:
+			continue
+		# check if enemy is roughly on the line from land back to origin
+		var to_e := e.global_position - land
+		var proj := to_e.dot(slash_dir)
+		if proj < 0.0 or proj > best_dist + 2.0:
+			continue
+		var perp := (to_e - slash_dir * proj).length()
+		if perp > 2.5:
+			continue
+		e.apply_cut(["torso", "head"], slash_dir, 1.6)
+
+	_slash_line(land, origin)
+
+
+func _ghost(player: Player) -> void:
+	var pivot := player.get_node_or_null("ModelPivot")
+	if pivot == null:
+		return
+	var ghost := pivot.duplicate()
+	get_tree().current_scene.add_child(ghost)
+	ghost.global_transform = pivot.global_transform
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.6, 0.0, 0.9, 0.5)
+	mat.flags_unshaded = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).material_override = mat
+
+	var tw := create_tween()
+	tw.tween_method(func(a: float) -> void: mat.albedo_color.a = a, 0.5, 0.0, 0.4)
+	tw.tween_callback(ghost.queue_free)
+
+
+func _slash_line(from_pos: Vector3, to_pos: Vector3) -> void:
+	var diff := to_pos - from_pos
+	var length := diff.length()
+	if length < 0.1:
+		return
+	var mid := (from_pos + to_pos) * 0.5
+
+	var mesh_inst := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = Vector3(0.08, length, 0.08)
+	mesh_inst.mesh = box
+
+	var y_axis := diff.normalized()
+	var ref := Vector3.RIGHT if abs(y_axis.dot(Vector3.UP)) > 0.9 else Vector3.UP
+	var x_axis := ref.cross(y_axis).normalized()
+	var z_axis := x_axis.cross(y_axis).normalized()
+	mesh_inst.transform = Transform3D(Basis(x_axis, y_axis, z_axis), mid)
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(0.8, 0.2, 1.0, 0.9)
+	mat.emission_enabled = true
+	mat.emission = Color(0.6, 0.0, 0.9)
+	mat.emission_energy_multiplier = 4.0
+	mat.flags_unshaded = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mesh_inst.material_override = mat
+
+	get_tree().current_scene.add_child(mesh_inst)
+
+	var tw := create_tween()
+	tw.tween_method(func(a: float) -> void: mat.albedo_color.a = a, 0.9, 0.0, 0.5)
+	tw.tween_callback(mesh_inst.queue_free)
