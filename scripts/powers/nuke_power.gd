@@ -27,11 +27,16 @@ func _activate(ctx: Dictionary) -> void:
 	# a frame so the flash shows before the goo pops
 	await get_tree().physics_frame
 
+	var killed := 0
 	for e in spawner.all():
 		if e.alive:
 			var dir := (e.global_position - player.global_position).normalized()
 			dir.y = 0.5
 			e.apply_cut(["torso", "head"], dir, 2.5)
+			killed += 1
+
+	if juice != null and killed > 0:
+		juice.hitstop(80.0)
 
 
 func _flash() -> void:
@@ -59,7 +64,7 @@ func _shockwave(player: Player) -> void:
 	p.name = "NukeShockwave"
 	p.emitting = true
 	p.one_shot = true
-	p.amount = 60
+	p.amount = Power.fx_amount(60)
 	p.lifetime = 0.7
 	p.explosiveness = 1.0
 	# zero direction gives them no velocity

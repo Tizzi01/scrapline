@@ -66,10 +66,15 @@ func _hook(n: Node) -> void:
 
 
 func _on_kill() -> void:
+	add_charge(1.0)
+
+
+# a combo adds 2, ComboSystem calls this
+func add_charge(kills: float) -> void:
 	if _active:
 		return
 	var was_full := _charge >= 1.0
-	_charge = minf(1.0, _charge + 1.0 / float(kills_to_fill))
+	_charge = minf(1.0, _charge + kills / float(kills_to_fill))
 	if _charge >= 1.0 and not was_full and _lbl != null:
 		_lbl.pivot_offset = Vector2(METER_W * 0.5, METER_H * 0.5)
 		_lbl.scale = Vector2(1.3, 1.3)
@@ -166,6 +171,8 @@ func _build_ui(layer: CanvasLayer) -> void:
 	layer.move_child(_tint, 0)
 
 	_wrap.gui_input.connect(_on_meter_input)
+	if bar != null:
+		bar.add_blocker(_wrap)
 	_refresh()
 
 

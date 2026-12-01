@@ -9,6 +9,7 @@ var _powers: Array[Power] = []
 var _hud_ready := false
 var _ctx := {}
 var _was_ready: Dictionary = {}
+var _was_overdrive := false
 
 
 func _ready() -> void:
@@ -77,6 +78,7 @@ func _inject_buttons() -> void:
 	wrap.offset_bottom = -20.0
 	wrap.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(wrap)
+	add_blocker(wrap)
 
 	var grid := GridContainer.new()
 	grid.name = "Grid"
@@ -183,6 +185,13 @@ func _update_buttons() -> void:
 		if not is_ready:
 			cd_lbl.text = "%.1f" % (frac * p.cooldown_time)
 
+		var od_bg := p.btn.get_node_or_null("BG") as ColorRect
+		if Power.overdrive:
+			var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() / 90.0)
+			od_bg.color = Color(0.1, 0.07, 0.05, 0.78).lerp(Color(0.95, 0.75, 0.2, 0.9), pulse)
+		elif _was_overdrive:
+			od_bg.color = Color(0.1, 0.07, 0.05, 0.78)   # back to normal the frame overdrive ends
+
 		var prev: bool = _was_ready.get(p, true)
 		if is_ready and not prev:
 			var bg := p.btn.get_node_or_null("BG") as ColorRect
@@ -190,6 +199,16 @@ func _update_buttons() -> void:
 			tw.tween_property(bg, "color", Color(0.95, 0.9, 0.4, 0.95), 0.1)
 			tw.tween_property(bg, "color", Color(0.1, 0.07, 0.05, 0.78), 0.35)
 		_was_ready[p] = is_ready
+	_was_overdrive = Power.overdrive
+
+
+# SlashInput reads touches in _input, before buttons get them
+func add_blocker(c: Control) -> void:
+	var scene := Power.scene_of(self)
+	for path in ["HUD/Controls/SlashInput", "HUD/Controls/Stick"]:
+		var n := scene.get_node_or_null(path)
+		if n != null and n.get("blockers") is Array:
+			(n.get("blockers") as Array).append(c)
 
 
 func _on_refused(p: Power) -> void:

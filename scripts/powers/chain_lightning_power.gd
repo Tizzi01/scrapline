@@ -53,50 +53,67 @@ func _activate(ctx: Dictionary) -> void:
 		chained += 1
 
 
+const SEGMENTS := 6
+const JAG := 0.35
+
+
 func _arc(from_pos: Vector3, to_pos: Vector3) -> void:
-	var diff := to_pos - from_pos
-	var length := diff.length()
-	if length < 0.1:
+	# chest height
+	var a := from_pos + Vector3.UP * 0.9
+	var b := to_pos + Vector3.UP * 0.9
+	if a.distance_to(b) < 0.1:
 		return
-
-	var mid := (from_pos + to_pos) * 0.5
-
-	var mesh_inst := MeshInstance3D.new()
-	var cyl := CylinderMesh.new()
-	cyl.height = length
-	cyl.top_radius = 0.03
-	cyl.bottom_radius = 0.03
-	cyl.radial_segments = 6
-	mesh_inst.mesh = cyl
-
-	var y_axis := diff.normalized()
-	var ref := Vector3.RIGHT if abs(y_axis.dot(Vector3.UP)) > 0.9 else Vector3.UP
-	var x_axis := ref.cross(y_axis).normalized()
-	var z_axis := x_axis.cross(y_axis).normalized()
-	mesh_inst.transform = Transform3D(Basis(x_axis, y_axis, z_axis), mid)
 
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(0.5, 0.9, 1.0, 1.0)
 	mat.emission_enabled = true
 	mat.emission = Color(0.3, 0.7, 1.0)
 	mat.emission_energy_multiplier = 5.0
-	mat.flags_unshaded = true
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mesh_inst.material_override = mat
 
-	Power.scene_of(self).add_child(mesh_inst)
+	var bolt := Node3D.new()
+	Power.scene_of(self).add_child(bolt)
+	var prev := a
+	for i in range(1, SEGMENTS + 1):
+		var p := a.lerp(b, float(i) / float(SEGMENTS))
+		if i < SEGMENTS:
+			p += Vector3(randf_range(-JAG, JAG), randf_range(-JAG, JAG), randf_range(-JAG, JAG))
+		_segment(bolt, prev, p, mat)
+		prev = p
 
 	var tw := create_tween()
 	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5)
-	tw.tween_callback(mesh_inst.queue_free)
+	tw.tween_callback(bolt.queue_free)
+
+
+func _segment(bolt: Node3D, from: Vector3, to: Vector3, mat: Material) -> void:
+	var diff := to - from
+	var cyl := CylinderMesh.new()
+	cyl.height = diff.length()
+	cyl.top_radius = 0.03
+	cyl.bottom_radius = 0.03
+	cyl.radial_segments = 6
+	var mi := MeshInstance3D.new()
+	mi.mesh = cyl
+	mi.material_override = mat
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	# cylinder mesh stands along +y
+	var y_axis := diff.normalized()
+	var ref := Vector3.RIGHT if absf(y_axis.dot(Vector3.UP)) > 0.9 else Vector3.UP
+	var x_axis := ref.cross(y_axis).normalized()
+	var z_axis := x_axis.cross(y_axis).normalized()
+	mi.transform = Transform3D(Basis(x_axis, y_axis, z_axis), (from + to) * 0.5)
+	bolt.add_child(mi)
 
 
 func _sparks(pos: Vector3) -> void:
 	var p := CPUParticles3D.new()
 	p.emitting = true
 	p.one_shot = true
-	p.amount = 20
+	p.amount = Power.fx_amount(20)
 	p.lifetime = 0.4
 	p.explosiveness = 0.9
 	p.spread = 60.0

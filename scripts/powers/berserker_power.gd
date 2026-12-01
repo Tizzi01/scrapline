@@ -58,7 +58,7 @@ func _now() -> float:
 func _show_aura(player: Player) -> void:
 	_aura = CPUParticles3D.new()
 	_aura.name = "RageAura"
-	_aura.amount = 24
+	_aura.amount = Power.fx_amount(24)
 	_aura.lifetime = 0.7
 	_aura.direction = Vector3.UP
 	_aura.spread = 25.0

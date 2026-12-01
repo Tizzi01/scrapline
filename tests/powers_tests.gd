@@ -45,6 +45,11 @@ func _ready() -> void:
 	await _test_no_target_keeps_cooldown()
 	await _test_free_cooldowns_toggle()
 	await _test_max_level_bonus()
+	await _test_hud_buttons()
+	await _test_tuning_panel()
+	await _test_rush_mode()
+	_test_fx_amount_follows_quality()
+	_test_combo_charges_overdrive()
 
 	print("POWERS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -365,3 +370,108 @@ func _test_max_level_bonus() -> void:
 	check("max level: cooldown got shorter", slam.cooldown_time < cd_before)
 	check("max level: MAX bonus widens the slam", slam.radius > radius_before,
 		"radius %.2f -> %.2f" % [radius_before, slam.radius])
+
+
+func _test_hud_buttons() -> void:
+	var layer := main.get_node_or_null("HUD/Controls") as CanvasLayer
+	if layer == null:
+		check("hud: Controls layer exists", false)
+		return
+	var grid := layer.get_node_or_null("PowerButtons/Grid")
+	check("hud: power grid was built", grid != null)
+	if grid != null:
+		check("hud: one button per power (10)", grid.get_child_count() == 10,
+			"got %d" % grid.get_child_count())
+	var shield := powers.get_node_or_null("Shield") as ShieldPower
+	if shield != null and shield.btn != null:
+		var key_lbl := shield.btn.get_node_or_null("KeyLbl") as Label
+		check("hud: shield button shows key 0", key_lbl != null and key_lbl.text == "0")
+	check("hud: ? help button exists", layer.get_node_or_null("HelpButton") != null)
+	var slash_in := layer.get_node_or_null("SlashInput")
+	var wrap := layer.get_node_or_null("PowerButtons") as Control
+	if slash_in != null and wrap != null:
+		check("hud: tapping a power does not also slash", (slash_in.get("blockers") as Array).has(wrap))
+
+	var rage := powers.get_node_or_null("Berserker") as BerserkerPower
+	if rage != null:
+		rage._cd = 0.0
+		rage.use(_ctx())
+		rage._cd = 0.0
+		rage.use(_ctx())
+		var overlays := 0
+		for c in layer.get_children():
+			if String(c.name).begins_with("BerserkerFX"):
+				overlays += 1
+		check("hud: double rage keeps one red overlay", overlays == 1, "overlays=%d" % overlays)
+		rage._ends_at = 0.0
+		rage._end(player)
+
+
+func _test_tuning_panel() -> void:
+	var tuning := powers.get_node_or_null("PowerTuning") as PowerTuning
+	var slam := powers.get_node_or_null("GroundSlam") as GroundSlamPower
+	if tuning == null or slam == null:
+		check("tuning: PowerTuning and GroundSlam exist", false)
+		return
+	for i in 3:
+		await get_tree().process_frame   # panel builds on the first frame after boot
+	check("tuning: POWERS toggle built", tuning._toggle != null)
+	var row: Dictionary = {}
+	for e in tuning._rows:
+		if e["power"] == slam and e["prop"] == "radius":
+			row = e
+	check("tuning: slam radius row exists", not row.is_empty())
+	if row.is_empty():
+		return
+	tuning._apply(row, 8.0)
+	check("tuning: slider changes the power live", is_equal_approx(slam.radius, 8.0), "radius=%.2f" % slam.radius)
+	tuning.reset_all()
+	check("tuning: RESET puts it back", is_equal_approx(slam.radius, row["default"]))
+
+	var od := powers.get_node_or_null("Overdrive") as Overdrive
+	for e in tuning._rows:
+		if e["power"] == od and e["prop"] == "kills_to_fill":
+			tuning._apply(e, 12.4)
+			check("tuning: overdrive kills to fill rounds to a whole number", od.kills_to_fill == 12,
+				"kills_to_fill=%s" % str(od.kills_to_fill))
+			tuning._apply(e, e["default"])
+
+
+func _test_rush_mode() -> void:
+	var rush := powers.get_node_or_null("RushMode") as RushMode
+	if rush == null:
+		check("rush: RushMode exists", false)
+		return
+	rush.start()
+	await get_tree().process_frame
+	check("rush: spawns robots right away", spawner.walkers.size() > 0, "walkers=%d" % spawner.walkers.size())
+	var alive := spawner.all()
+	if not alive.is_empty():
+		alive[0].apply_cut(["torso"], Vector3.UP, 1.0)
+	rush._left = 0.0
+	await get_tree().process_frame
+	check("rush: ends and counts the kill", not rush._running and rush.best >= 1, "best=%d" % rush.best)
+
+
+func _test_fx_amount_follows_quality() -> void:
+	var was := Quality.tier
+	Quality.tier = Quality.LOW
+	var low := Power.fx_amount(60)
+	Quality.tier = Quality.HIGH
+	var high := Power.fx_amount(60)
+	Quality.tier = was
+	check("fx: fewer particles on LOW quality", low < high and high == 60, "low=%d high=%d" % [low, high])
+
+
+func _test_combo_charges_overdrive() -> void:
+	var combos := powers.get_node_or_null("ComboSystem") as ComboSystem
+	var od := powers.get_node_or_null("Overdrive") as Overdrive
+	if combos == null or od == null:
+		check("combo charge: ComboSystem and Overdrive exist", false)
+		return
+	od._active = false
+	od._charge = 0.0
+	combos._on_activated("TimeStop")
+	combos._on_activated("WarpStrike")
+	check("combo charge: a combo fills the overdrive meter by two kills",
+		od._charge >= 2.0 / float(od.kills_to_fill) - 0.001, "charge=%.3f" % od._charge)

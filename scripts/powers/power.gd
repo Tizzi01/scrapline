@@ -16,6 +16,12 @@ var _cd := 0.0
 var btn: Control = null   # PowerBar sets this
 
 
+# same quality tier the goo uses
+static func fx_amount(base: int) -> int:
+	var k: float = [0.4, 0.7, 1.0][clampi(Quality.tier, 0, 2)]
+	return maxi(4, roundi(base * k))
+
+
 # main2 may sit inside another scene (tests)
 static func scene_of(n: Node) -> Node:
 	return n.owner if n.owner != null else n.get_tree().current_scene
