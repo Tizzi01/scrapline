@@ -731,8 +731,16 @@ func _test_hold_robots() -> void:
 	check("hold: pause mark over the robot", w.get_node_or_null("HoldTag") != null)
 	tools.toggle_hold()
 	check("hold: robot gets its walking back", w.walking == was_walking)
+
+	tools.toggle_hold()
 	w.apply_cut(["torso"], Vector3.UP, 0.6)
-	await _wait(0.3)
+	await _wait(0.6)
+	var stale := 0
+	for k in tools._held.keys():
+		if not is_instance_valid(k):
+			stale += 1
+	check("hold: cut down robots are forgotten", stale == 0, "freed robots still held=%d" % stale)
+	tools.toggle_hold()
 
 
 func _test_combo_challenge() -> void:
@@ -754,6 +762,11 @@ func _test_combo_challenge() -> void:
 	cc.toggle()
 	check("challenge: K again hides it", cc._label != null and not cc._label.visible)
 	check("challenge: a landed combo is remembered as found", combos.found_ever.has("Ghost Strike"))
+	cc.toggle()
+	combos.reset_found()
+	check("challenge: forget starts over at the first combo", combos.found_ever.is_empty() and cc.target == "Ghost Strike",
+		"target=" + cc.target)
+	cc.toggle()
 	combos.found_ever = saved
 
 

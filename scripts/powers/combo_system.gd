@@ -59,6 +59,16 @@ func _ready() -> void:
 				found_ever[String(combo_name)] = true
 
 
+# FORGET FOUND COMBOS button
+func reset_found() -> void:
+	found_ever.clear()
+	_save_found()
+	var cc := get_parent().get_node_or_null("ComboChallenge") as ComboChallenge
+	if cc != null and cc.on:
+		cc.pick_next()
+		cc.refresh()
+
+
 func _save_found() -> void:
 	if not keep_found:
 		return

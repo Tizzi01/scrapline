@@ -256,6 +256,9 @@ func _tools_section(v: VBoxContainer) -> void:
 	v.add_child(_tool_switch("SLOW MOTION", tools.toggle_slow, func() -> bool: return tools.slow))
 	if cc != null:
 		v.add_child(_tool_switch("COMBO CHALLENGE", cc.toggle, func() -> bool: return cc.on))
+	var combos := get_parent().get_node_or_null("ComboSystem") as ComboSystem
+	if combos != null:
+		v.add_child(_wide_button("FORGET FOUND COMBOS", combos.reset_found))
 
 
 func _tool_switch(text: String, flip: Callable, state: Callable) -> CheckButton:

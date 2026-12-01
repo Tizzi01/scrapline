@@ -32,7 +32,7 @@ func toggle() -> void:
 		pick_next()
 	if _label != null:
 		_label.visible = on
-	_refresh()
+	refresh()
 
 
 func pick_next() -> void:
@@ -86,13 +86,13 @@ func _process(_d: float) -> void:
 		return
 	if target != "" and not _all_shown(_recipe):
 		pick_next()
-		_refresh()
+		refresh()
 	if _cheer_until > 0.0 and Time.get_ticks_msec() / 1000.0 >= _cheer_until:
 		_cheer_until = 0.0
-		_refresh()
+		refresh()
 
 
-func _refresh() -> void:
+func refresh() -> void:
 	if not on or _cheer_until > 0.0:
 		return
 	_build_label()
