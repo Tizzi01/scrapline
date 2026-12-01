@@ -1,7 +1,7 @@
 @tool
 class_name BaleStack
 extends JunkProp
-# Crushed-car cubes (bales), stacked, squashed layers of faded paint and rust.
+# crushed car cubes, stacked
 
 @export_range(1, 4) var count := 2:
 	set(v):
@@ -20,7 +20,6 @@ func footprint() -> float:
 func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkTheme) -> void:
 	kit.ao_h = 1.0
 
-	# Each cube a little off and turned, bottom one centred.
 	for i in count:
 		var y := i * size * 0.97
 		var yaw := rng.randf_range(-10.0, 10.0) + (rng.randi() % 4) * 90.0
@@ -34,7 +33,7 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 	shapes.append(box_shape(Vector3(size * 1.08, h, size * 1.08), Vector3(0, h * 0.5, 0)))
 
 
-# One crushed-car cube (modelled 1 m, scaled to s), layer colours from the theme paints.
+# modelled at 1 m, scaled to s
 static func bale_parts(
 	kit: MeshKit, base: Transform3D, s: float, rng: RandomNumberGenerator,
 	th: JunkTheme, rust_amt: float, tint_col := Color.WHITE

@@ -1,6 +1,5 @@
 extends SceneTree
-# Dev: boots the game, cuts the dummy part by part, reports any non-finite transform (NaN hunt).
-# Godot --headless --path . --fixed-fps 60 -s res://tools/dev/debug_cut.gd.
+# nan hunt, cuts the dummy part by part
 var main: Node
 var f := 0
 var stage := 0
@@ -11,7 +10,6 @@ func _initialize() -> void:
 	root.add_child(main)
 
 
-# Paths of every Node3D with a broken transform (capped).
 func _bad(n: Node) -> String:
 	var out := ""
 	for c in n.find_children("*", "Node3D", true, false):
@@ -30,7 +28,6 @@ func _process(_d: float) -> bool:
 	var sp: DummySpawner = main.get("spawner")
 	var d := sp.dummy
 
-	# Frames 5 / 40 / 80: cut one part each.
 	if f == 5 or f == 40 or f == 80:
 		var part: String = ["arm_r", "antenna", "tail"][[5, 40, 80].find(f)]
 		var hc: Array = d.hit_circle(part)
@@ -47,7 +44,6 @@ func _process(_d: float) -> bool:
 	var player: Player = main.get_node("Player")
 	var rig: CamRig = main.get_node("CamRig")
 
-	# Frame 100+: walk up and do a real swing through it.
 	if f == 100 and d != null:
 		player.teleport(d.global_position + Vector3(0.3, 0, 2.0))
 		rig.snap()
@@ -64,7 +60,6 @@ func _process(_d: float) -> bool:
 	if f == 132:
 		sl.release(Vector2.ZERO)
 
-	# Stop on the first bad frame.
 	var bad := _bad(main)
 	if bad != "":
 		print("frame ", f, " NON-FINITE:", bad)

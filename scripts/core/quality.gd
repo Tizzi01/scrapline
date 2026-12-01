@@ -1,7 +1,6 @@
 class_name Quality
 extends Node
-# Render quality LOW / MED / HIGH (settings/quality.tres) or AUTO from measured fps.
-# Other code reads the static values (Quality.max_debris ...), main.gd adds one Quality node.
+# LOW / MED / HIGH or auto from fps
 
 enum { LOW, MED, HIGH }
 const NAMES := ["LOW", "MED", "HIGH"]
@@ -16,7 +15,7 @@ static var scale := 1.0
 static var fps_avg := 0.0
 static var tiers: QualityTiers
 
-@export var levels: QualityTiers  ## The LOW / MED / HIGH numbers (settings/quality.tres).
+@export var levels: QualityTiers
 
 var _t := 0.0
 var _frames := 0
@@ -47,7 +46,7 @@ func _ready() -> void:
 	auto = true
 	var start := q.web_start if OS.has_feature("web") else q.native_start
 
-	# Web debug: ?q=low|med|high fixes the level, ?dpr=1.25 caps pixel ratio, ?noshadow=1.
+	# ?q=low|med|high ?dpr=1.25 ?noshadow=1
 	var qs := _query()
 	for i in NAMES.size():
 		if qs.contains("q=" + String(NAMES[i]).to_lower()):
@@ -60,7 +59,6 @@ func _ready() -> void:
 	if qs.contains("noshadow=1"):
 		_noshadow.call_deferred()
 
-	# Measuring hook: window.scraplineCmd(cmd, value).
 	if OS.has_feature("web"):
 		_cb = JavaScriptBridge.create_callback(_js_cmd)
 		JavaScriptBridge.get_interface("window").scraplineCmd = _cb
@@ -69,7 +67,7 @@ func _ready() -> void:
 var _cb: JavaScriptObject
 
 
-# 'q' 0..2, 'shadow' 0|1, 'dpr' x, 'scale' x, 'outline' 0|1.
+# window.scraplineCmd('q', 0..2) 'shadow' 'dpr' 'scale' 'outline'
 func _js_cmd(args: Array) -> void:
 	var cmd := str(args[0]) if args.size() > 0 else ""
 	var v := float(args[1]) if args.size() > 1 else 0.0
@@ -105,7 +103,6 @@ func _noshadow() -> void:
 		(n as DirectionalLight3D).shadow_enabled = false
 
 
-# Pick a level by hand (SLASH panel), auto_on goes back to AUTO from here.
 func choose(level: int, auto_on := false) -> void:
 	auto = auto_on
 	_locked = false
@@ -119,21 +116,18 @@ func apply(level: int) -> void:
 	var q := settings()
 	tier = clampi(level, LOW, HIGH)
 
-	# Resolution and shadows.
 	_web_dpr(_dpr_override if _dpr_override > 0.0 else q.max_dpr[tier])
 	_rescale()
 	RenderingServer.directional_shadow_atlas_set_size(q.shadow_size[tier], true)
 	RenderingServer.directional_soft_shadow_filter_set_quality(
 			q.shadow_filter[tier] as RenderingServer.ShadowQuality)
 
-	# Fx budgets.
 	max_debris = q.max_debris[tier]
 	max_splats = q.max_splats[tier]
 	goo_scale = q.goo_scale[tier]
 	drip = q.drip[tier]
 
 
-# Web: cap the canvas pixel ratio via window.devicePixelRatio, then make the page resize.
 func _web_dpr(cap: float) -> void:
 	if not OS.has_feature("web") or absf(cap - _dpr_applied) < 0.01:
 		return
@@ -141,7 +135,6 @@ func _web_dpr(cap: float) -> void:
 	JavaScriptBridge.eval("(function(){if(window.__realDPR===undefined){window.__realDPR=window.devicePixelRatio||1;}var c=%.3f;Object.defineProperty(window,'devicePixelRatio',{configurable:true,get:function(){return Math.min(window.__realDPR,c);}});window.dispatchEvent(new Event('resize'));})()" % cap, true)
 
 
-# 3D render scale for the current window size and level.
 func _rescale() -> void:
 	var q := settings()
 	var vp := get_viewport()
@@ -163,7 +156,7 @@ func _reset_sample() -> void:
 
 
 func _process(delta: float) -> void:
-	# Real time, so slow-mo doesn't fake the fps.
+	# real time or slowmo fakes the fps
 	var real := delta / maxf(Engine.time_scale, 0.0001) if Engine.time_scale > 0.0 else delta
 	_stats_t += real
 	if _stats_t >= 1.0:
@@ -175,7 +168,6 @@ func _process(delta: float) -> void:
 		_warmup -= real
 		return
 
-	# Collect one fps sample.
 	_t += real
 	_frames += 1
 	var q := settings()
@@ -185,14 +177,12 @@ func _process(delta: float) -> void:
 	_reset_sample()
 
 	if _probing:
-		# One level up was tried: keep it only if it still runs near the top.
 		_probing = false
 		_locked = true
 		if fps_avg < q.up_fps - 5.0:
 			apply(tier - 1)
 		return
 
-	# Step down, try one up once, or settle.
 	if fps_avg < q.down_fps and tier > LOW:
 		apply(tier - 1)
 	elif fps_avg >= q.up_fps and tier < HIGH and not _probed_up:
@@ -203,7 +193,7 @@ func _process(delta: float) -> void:
 		_locked = true
 
 
-# Web only: window.scraplineStats for checking a real browser.
+# window.scraplineStats on web
 func _publish() -> void:
 	if not OS.has_feature("web"):
 		return
@@ -212,7 +202,6 @@ func _publish() -> void:
 		RenderingServer.viewport_set_measure_render_time(vp, true)
 		_measuring = true
 
-	# Counters.
 	var dc := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
 	var tri := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_PRIMITIVES_IN_FRAME)
 	var pf := Engine.get_physics_frames()
@@ -220,7 +209,6 @@ func _publish() -> void:
 	_pf_last = pf
 	_f_last = Engine.get_process_frames()
 
-	# Push to the page.
 	JavaScriptBridge.eval("window.scraplineStats={canvas:(document.querySelector('canvas')||{}).width+'x'+(document.querySelector('canvas')||{}).height,fps:%d,draw_calls:%d,triangles:%d,quality:'%s',scale:%.2f,auto_avg:%.1f,process_ms:%.1f,physics_ms:%.1f,physics_steps_per_frame:%.2f,render_cpu_ms:%.1f,render_gpu_ms:%.1f,bodies:%d}" % [
 			Engine.get_frames_per_second(), dc, tri, label(), scale, fps_avg,
 			Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0,

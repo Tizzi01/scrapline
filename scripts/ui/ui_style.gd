@@ -1,8 +1,7 @@
 class_name UIStyle
 extends RefCounted
-# Fonts, sizes and the gui theme, 1 dp is about 2.62 px in the 1080 wide layout.
 
-const DP := 2.62
+const DP := 2.62   # 1 dp in the 1080 wide layout
 const INK := Color(0.93, 0.90, 0.84)
 const MUTED := Color(0.66, 0.62, 0.58)
 const BG := Color(0.06, 0.055, 0.06)
@@ -26,7 +25,6 @@ static func regular() -> Font:
 	return load("res://art/fonts/ui.ttf")
 
 
-# Built once, then cached.
 static func gui_theme() -> Theme:
 	if _theme != null:
 		return _theme
@@ -35,7 +33,6 @@ static func gui_theme() -> Theme:
 	t.default_font_size = 34
 	var b := bold(1)
 
-	# Buttons.
 	for kind in ["normal", "hover", "pressed", "focus", "disabled"]:
 		var sb := StyleBoxFlat.new()
 		sb.bg_color = Color(0.17, 0.155, 0.15, 0.96)
@@ -58,7 +55,6 @@ static func gui_theme() -> Theme:
 	t.set_color("font_pressed_color", "Button", Color.WHITE)
 	t.set_color("font_color", "Label", INK)
 
-	# Text boxes.
 	var te := StyleBoxFlat.new()
 	te.bg_color = Color(0, 0, 0, 0.45)
 	te.set_corner_radius_all(12)
@@ -78,22 +74,21 @@ static func gui_theme() -> Theme:
 	return t
 
 
-# Left and bottom safe-area insets (round corners, gesture bar) in layout px.
+# safe area is in global screen coords, 2nd monitor above = 5000px inset, so subtract the screen pos
 static func bottom_left_inset(vp: Vector2) -> Vector2:
 	var out := Vector2.ZERO
 	var win := DisplayServer.window_get_size()
 	if win.x > 0 and DisplayServer.get_name() != "headless":
 		var safe := DisplayServer.get_display_safe_area()
 		var scr := DisplayServer.screen_get_size()
-		var k := vp.x / float(win.x)  # Screen px to layout px.
+		var k := vp.x / float(win.x)
 		out.x = maxf(0.0, safe.position.x) * k
 		out.y = maxf(0.0, float(scr.y - safe.end.y)) * k if OS.has_feature("mobile") else 0.0
 	if OS.has_feature("mobile"):
-		out.y = maxf(out.y, 16.0 * DP)  # Always a little gap on phones.
+		out.y = maxf(out.y, 16.0 * DP)
 	return out
 
 
-# Top inset (status bar, camera hole) in layout px.
 static func top_inset(vp: Vector2) -> float:
 	var top := 0.0
 	var win := DisplayServer.window_get_size()

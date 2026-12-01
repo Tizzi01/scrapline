@@ -1,17 +1,14 @@
 class_name StaticBatch
 extends RefCounted
-# Draw-call saver for web: merges solid props into a few big meshes, one per yard chunk.
-# Originals get hidden but stay in the tree with their collision, look stays identical.
+# merges solid props into one mesh per chunk, web draw calls
 
-const CELL := 9.0   # Metres per chunk side.
+const CELL := 9.0   # metres
 
 
-# Returns how many props got merged.
 static func merge(props: Array, host: Node3D) -> int:
-	var buckets := {}   # Vector2i to [ [arrays...] ].
+	var buckets := {}
 	var hidden: Array[MeshInstance3D] = []
 
-	# Sort every solid shared-material prop into a chunk bucket.
 	for jp in props:
 		if not (jp is JunkProp):
 			continue
@@ -32,7 +29,6 @@ static func merge(props: Array, host: Node3D) -> int:
 			(buckets[k]["parts"] as Array).append([mi.mesh.surface_get_arrays(si), xf])
 		hidden.append(mi)
 
-	# One merged mesh per bucket.
 	var made := 0
 	for k in buckets:
 		var b: Dictionary = buckets[k]
@@ -48,7 +44,6 @@ static func merge(props: Array, host: Node3D) -> int:
 		host.add_child(out)
 		made += 1
 
-	# Hide the originals.
 	for mi in hidden:
 		mi.visible = false
 		mi.set_meta("batched", true)
@@ -69,7 +64,6 @@ static func _combine(parts: Array) -> ArrayMesh:
 		var xf: Transform3D = part[1]
 		var nb := xf.basis.inverse().transposed()
 
-		# Verts and normals into world space.
 		var v: PackedVector3Array = a[Mesh.ARRAY_VERTEX]
 		var base := V.size()
 		for p in v:
@@ -82,12 +76,11 @@ static func _combine(parts: Array) -> ArrayMesh:
 			for i in v.size():
 				N.append(Vector3.UP)
 
-		# Tangents (outline normals).
 		var t = a[Mesh.ARRAY_TANGENT]
 		if t != null and (t as PackedFloat32Array).size() == v.size() * 4:
 			var tt := t as PackedFloat32Array
 			for i in v.size():
-				# Outline pushes along TANGENT in model space: turn it but keep its length (scale).
+				# keep the length, it carries the scale
 				var d := xf.basis * Vector3(tt[i * 4], tt[i * 4 + 1], tt[i * 4 + 2])
 				T.append(d.x)
 				T.append(d.y)
@@ -96,14 +89,12 @@ static func _combine(parts: Array) -> ArrayMesh:
 		else:
 			has_t = false
 
-		# Colours.
 		var c = a[Mesh.ARRAY_COLOR]
 		if c != null and (c as PackedColorArray).size() == v.size():
 			C.append_array(c)
 		else:
 			has_c = false
 
-		# Indices, offset by where this part starts.
 		var idx = a[Mesh.ARRAY_INDEX]
 		if idx != null and (idx as PackedInt32Array).size() > 0:
 			for k in (idx as PackedInt32Array):
@@ -115,7 +106,6 @@ static func _combine(parts: Array) -> ArrayMesh:
 	if V.is_empty():
 		return null
 
-	# Build the surface.
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	arr[Mesh.ARRAY_VERTEX] = V

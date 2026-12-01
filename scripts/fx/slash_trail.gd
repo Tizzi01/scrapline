@@ -1,16 +1,14 @@
 class_name SlashTrail
 extends MeshInstance3D
-# The blade trail: cobalt ribbon hilt to tip over the last trail_time, bright edge at the tip.
-# Slasher feeds add_sample() each physics frame while the blade moves, one draw call.
 
-var life := 0.13                       # Seconds a sample lives (settings.trail_time).
-var hilts := PackedVector3Array()      # Per sample: blade start, tip, age (s).
+var life := 0.13                       # seconds, settings.trail_time
+var hilts := PackedVector3Array()
 var tips := PackedVector3Array()
 var ages := PackedFloat32Array()
-var samples: Array:                    # (tests) one entry per live sample.
+var samples: Array:                    # tests
 	get:
 		return Array(ages)
-var am := ArrayMesh.new()          # Rebuilt each frame (ImmediateMesh didn't draw on WebGL).
+var am := ArrayMesh.new()          # ImmediateMesh didnt draw on webgl
 var _v := PackedVector3Array()
 var _c := PackedColorArray()
 var _n := PackedVector3Array()
@@ -35,7 +33,7 @@ static func material() -> StandardMaterial3D:
 func _ready() -> void:
 	top_level = true
 	mesh = am
-	# The mesh is rebuilt every frame: a fixed big box keeps it from being culled with a stale AABB.
+	# big fixed aabb or it gets culled
 	custom_aabb = AABB(Vector3(-60, -5, -60), Vector3(120, 20, 120))
 	material_override = material()
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -57,12 +55,11 @@ func clear() -> void:
 		_has_mesh = false
 
 
-# Ages are game time, so the trail freezes in hit-stop and lingers in slow-mo.
+# game time on purpose, trail freezes in hit-stop
 func _process(delta: float) -> void:
 	if ages.is_empty():
 		return
 
-	# Age samples, drop the dead ones from the front.
 	var drop := 0
 	for i in ages.size():
 		ages[i] += delta
@@ -78,7 +75,6 @@ func _process(delta: float) -> void:
 	if ages.size() < 2:
 		return
 
-	# Build the ribbon, segment by segment.
 	var th := JunkTheme.get_default()
 	_v.clear()
 	_c.clear()
@@ -90,7 +86,6 @@ func _process(delta: float) -> void:
 		var h1 := hilts[i + 1]
 		var t1 := tips[i + 1]
 
-		# Inner ribbon (cobalt, fading toward the hilt) and a bright edge near the tip.
 		var m0 := h0.lerp(t0, 0.8)
 		var m1 := h1.lerp(t1, 0.8)
 		var ca := Color(th.slash_trail, 0.0)
@@ -99,7 +94,6 @@ func _process(delta: float) -> void:
 		_quad(m0, t0, t1, m1, Color(th.slash_core, ka), Color(th.slash_core, 0.6 * ka),
 				Color(th.slash_core, 0.6 * kb), Color(th.slash_core, kb))
 
-	# Upload (arrays are reused, only the mesh upload allocates).
 	if _n.size() != _v.size():
 		_n.resize(_v.size())
 		_n.fill(Vector3.UP)

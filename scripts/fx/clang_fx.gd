@@ -1,15 +1,14 @@
 @tool
 class_name ClangFx
 extends Node3D
-# The CLANG when the blade hits junk it can't cut: hot sparks, a warm flash, dizzy stars while stunned.
-# The Slasher owns one, no textures (CPUParticles3D and plain meshes, works on web too).
+# clang sparks and dizzy stars
 
-@export var sparks_per_burst := 24     ## At SPARKS 1.
+@export var sparks_per_burst := 24     # at sparks 1
 @export var star_count := 3
-@export var star_radius := 0.36        ## Orbit radius over the head (m).
-@export var star_height := 2.0         ## Orbit height over HINGE's feet (m, he is 1.73 m).
+@export var star_radius := 0.36
+@export var star_height := 2.0
 
-var bursts := 0                         # Counters (tests).
+var bursts := 0                         # tests
 var last_spark_count := 0
 var stars: Array[MeshInstance3D] = []
 var _star_follow: Node3D
@@ -28,10 +27,9 @@ const STAR_COL := Color(1.0, 0.9, 0.35)
 func _ready() -> void:
 	top_level = true
 	if Engine.is_editor_hint() and get_tree().edited_scene_root == self:
-		_editor_preview()  # Only when clang_fx.tscn itself is open.
+		_editor_preview()
 
 
-# Editor only: show the dizzy stars and one spark so you can see what you're tuning.
 func _editor_preview() -> void:
 	for i in star_count:
 		var a := TAU * float(i) / maxf(1.0, star_count)
@@ -66,16 +64,14 @@ static func star_material() -> StandardMaterial3D:
 	return _star_mat
 
 
-# Thin streak, the particles turn its Y axis along their velocity.
 static func spark_mesh() -> BoxMesh:
 	if _spark_mesh == null:
 		_spark_mesh = BoxMesh.new()
-		_spark_mesh.size = Vector3(0.045, 0.38, 0.045)   # Big enough to read from the game camera.
+		_spark_mesh.size = Vector3(0.045, 0.38, 0.045)   # readable from the game cam
 		_spark_mesh.material = spark_material()
 	return _spark_mesh
 
 
-# Flat five-point star (XY, billboarded by its material), ~0.26 m across.
 static func star_mesh() -> ArrayMesh:
 	if _star_mesh == null:
 		var v := PackedVector3Array()
@@ -99,7 +95,6 @@ static func star_mesh() -> ArrayMesh:
 	return _star_mesh
 
 
-# Sparks at `at` off a surface with `normal`, thrown back against the swing dir.
 func burst(at: Vector3, normal: Vector3, dir: Vector3, amount := 1.0) -> int:
 	var n := roundi(sparks_per_burst * amount * Quality.goo_scale)
 	last_spark_count = n
@@ -107,13 +102,11 @@ func burst(at: Vector3, normal: Vector3, dir: Vector3, amount := 1.0) -> int:
 		return 0
 	bursts += 1
 
-	# Flat swing dir and flat surface normal.
 	var d := Vector3(dir.x, 0.0, dir.z)
 	d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD
 	var nf := Vector3(normal.x, 0.0, normal.z)
 	nf = nf.normalized() if nf.length() > 0.01 else -d
 
-	# The spark particles.
 	var p := CPUParticles3D.new()
 	p.name = "Sparks"
 	p.mesh = spark_mesh()
@@ -133,7 +126,6 @@ func burst(at: Vector3, normal: Vector3, dir: Vector3, amount := 1.0) -> int:
 	p.scale_amount_min = 0.6
 	p.scale_amount_max = 1.3
 
-	# Shrink out over their life.
 	var curve := Curve.new()
 	curve.add_point(Vector2(0.0, 1.0))
 	curve.add_point(Vector2(0.6, 0.7))
@@ -141,7 +133,6 @@ func burst(at: Vector3, normal: Vector3, dir: Vector3, amount := 1.0) -> int:
 	p.scale_amount_curve = curve
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
-	# Fire and clean up.
 	add_child(p)
 	p.global_position = at
 	p.emitting = true
@@ -149,7 +140,6 @@ func burst(at: Vector3, normal: Vector3, dir: Vector3, amount := 1.0) -> int:
 	return p.amount
 
 
-# Dizzy stars over `follow` for `seconds` (game time), calling again restarts them.
 func dizzy(follow: Node3D, seconds: float) -> void:
 	_star_follow = follow
 	_star_total = maxf(seconds, 0.01)
@@ -184,10 +174,8 @@ func _place_stars() -> void:
 	var c := _star_follow.global_position + Vector3.UP * star_height
 	var k := clampf(_star_left / _star_total, 0.0, 1.0)
 
-	# Pop in quickly, shrink away over the last part.
 	var sc := minf(1.0, _star_t / 0.05) * smoothstep(0.0, 0.3, k)
 
-	# Orbit and a little bob and pulse each.
 	for i in stars.size():
 		var a := _star_t * 11.0 + TAU * float(i) / stars.size()
 		var s := stars[i]

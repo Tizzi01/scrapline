@@ -1,90 +1,85 @@
 @tool
 class_name JunkTheme
 extends Resource
-# One file re-skins the whole chapter: colours, sun, shadows, fog, outline.
-# Live copy is res://themes/junkyard.tres, props read it when they build.
+# live copy is res://themes/junkyard.tres
 
 @export_group("Ground")
-# Calm backdrop: one even dusty tan so Hinge, enemies and goo pop.
-@export var ground_a := Color(0.57, 0.51, 0.43)       ## THE ground colour (mid-tone dusty tan).
-@export var ground_b := Color(0.53, 0.47, 0.40)       ## Slightly darker tan, decal edges blend to it.
-@export var dirt := Color(0.48, 0.42, 0.35)           ## Dirt patches (decals, puddle halos).
-@export var dirt_dark := Color(0.40, 0.34, 0.28)      ## Stains under props, tyre tracks.
-@export var concrete := Color(0.58, 0.54, 0.49)       ## Cracked slab pad.
-@export var outside := Color(0.26, 0.20, 0.16)        ## Ground beyond the fence (darker frame).
-## One knob for all variation: 0 flat, 1 tuned, 2 twice as busy.
+@export var ground_a := Color(0.57, 0.51, 0.43)
+@export var ground_b := Color(0.53, 0.47, 0.40)
+@export var dirt := Color(0.48, 0.42, 0.35)
+@export var dirt_dark := Color(0.40, 0.34, 0.28)
+@export var concrete := Color(0.58, 0.54, 0.49)
+@export var outside := Color(0.26, 0.20, 0.16)
+# 0 flat, 1 tuned, 2 twice as busy
 @export_range(0.0, 2.0, 0.05) var ground_variation := 1.0
-# Painted by the ground shader in world space, a few percent each at variation 1.
-@export_range(0.0, 0.2) var sweep := 0.035            ## Big soft light / dark sweep (+- share of value).
-@export_range(5.0, 60.0) var ground_variation_scale := 18.0  ## Metres across one sweep.
-@export var damp_tint := Color(0.955, 0.945, 0.94)    ## Darker damp patches (multiplies the ground).
-@export_range(0.0, 1.0) var damp_amount := 0.25       ## How much of the floor is damp.
-@export_range(2.0, 30.0) var damp_scale := 9.0        ## Metres across one damp patch.
-@export var compact_tint := Color(1.025, 1.02, 1.015) ## Slightly lighter trodden dirt.
+@export_range(0.0, 0.2) var sweep := 0.035
+@export_range(5.0, 60.0) var ground_variation_scale := 18.0   # metres
+@export var damp_tint := Color(0.955, 0.945, 0.94)
+@export_range(0.0, 1.0) var damp_amount := 0.25
+@export_range(2.0, 30.0) var damp_scale := 9.0
+@export var compact_tint := Color(1.025, 1.02, 1.015)
 @export_range(0.0, 1.0) var compact_amount := 0.2
 @export_range(2.0, 30.0) var compact_scale := 7.0
-@export_range(0.0, 0.2) var patch_edge := 0.08        ## Patch edge softness (noise units).
-@export var gravel_dark_tint := Color(0.86, 0.84, 0.83)   ## Few small dark pebbles (multiplies ground).
-@export var gravel_light_tint := Color(1.08, 1.07, 1.06)  ## Few small light pebbles.
-@export_range(0.0, 1.0) var gravel_density := 0.07    ## Share of gravel cells with a pebble.
-@export_range(0.1, 1.5) var gravel_cell := 0.45       ## Metres between possible pebbles.
-@export_range(0.01, 0.15) var gravel_size := 0.03     ## Pebble radius, metres.
-@export_range(0.0, 1.0) var gravel_light_share := 0.4 ## Share of pebbles that are light.
+@export_range(0.0, 0.2) var patch_edge := 0.08
+@export var gravel_dark_tint := Color(0.86, 0.84, 0.83)
+@export var gravel_light_tint := Color(1.08, 1.07, 1.06)
+@export_range(0.0, 1.0) var gravel_density := 0.07
+@export_range(0.1, 1.5) var gravel_cell := 0.45   # metres
+@export_range(0.01, 0.15) var gravel_size := 0.03   # metres
+@export_range(0.0, 1.0) var gravel_light_share := 0.4
 
 @export_group("Junk")
 @export var rust_light := Color(0.74, 0.42, 0.22)
 @export var rust := Color(0.60, 0.29, 0.15)
 @export var rust_dark := Color(0.38, 0.18, 0.11)
-@export var oil := Color(0.15, 0.12, 0.10)           ## Oil black: tyres, the oil slot on props.
+@export var oil := Color(0.15, 0.12, 0.10)
 @export var rubber := Color(0.13, 0.115, 0.11)
 @export var wood := Color(0.66, 0.49, 0.30)
 @export var wood_dark := Color(0.46, 0.32, 0.19)
 @export var steel := Color(0.46, 0.42, 0.38)
 @export var steel_dark := Color(0.24, 0.21, 0.20)
 @export var glass_dark := Color(0.13, 0.11, 0.11)
-## Faded paint for car shells, bales, barrels (warm family).
 @export var paints := PackedColorArray([
 	Color(0.70, 0.55, 0.27), Color(0.56, 0.27, 0.21), Color(0.62, 0.56, 0.45),
 	Color(0.47, 0.46, 0.32), Color(0.64, 0.45, 0.30)])
-@export var lamp := Color(1.0, 0.86, 0.58)            ## Light pole lamp glass.
+@export var lamp := Color(1.0, 0.86, 0.58)
 
 @export_group("Oil puddles")
-# Oil.gdshader: glossy oil, thin rainbow sheen at the edge, one glint.
-@export var oil_core := Color(0.045, 0.04, 0.05)      ## Puddle centre.
-@export var oil_edge := Color(0.10, 0.085, 0.09)      ## Puddle edge (just inside the sheen).
-@export var oil_rim := Color(0.22, 0.155, 0.11)       ## Thin wet-dirt ring around the oil.
-@export_range(0.0, 0.3) var oil_rim_width := 0.09     ## Rim width, share of the radius.
-@export_range(0.0, 1.0) var oil_sheen := 0.55         ## Rainbow sheen strength at the edge.
-@export_range(0.05, 0.6) var oil_sheen_width := 0.26  ## Sheen band width, share of the radius.
-@export var oil_glint := Color(0.86, 0.84, 0.80)      ## The highlight sliver (sky reflection).
+@export var oil_core := Color(0.045, 0.04, 0.05)
+@export var oil_edge := Color(0.10, 0.085, 0.09)
+@export var oil_rim := Color(0.22, 0.155, 0.11)
+@export_range(0.0, 0.3) var oil_rim_width := 0.09   # share of the radius
+@export_range(0.0, 1.0) var oil_sheen := 0.55
+@export_range(0.05, 0.6) var oil_sheen_width := 0.26
+@export var oil_glint := Color(0.86, 0.84, 0.80)
 @export_range(0.0, 1.0) var oil_glint_strength := 0.85
 
 @export_group("Goo and slash")
-@export var goo := Color(0.42, 1.0, 0.24)             ## Glowing green goo (cartoony, never gore).
-@export var goo_dark := Color(0.10, 0.42, 0.08)       ## Goo splats on the ground, darker edge.
-@export_range(0.0, 6.0) var goo_glow := 1.6           ## Emission strength of the goo.
-@export var slash_trail := Color(0.20, 0.42, 1.0)     ## The blade trail: HINGE's cobalt accent.
-@export var slash_core := Color(0.80, 0.90, 1.0)      ## Bright inner edge of the trail.
-@export var dummy_body := Color(0.80, 0.78, 0.74)     ## The cyborg dummy: pale plating.
-@export var dummy_metal := Color(0.36, 0.38, 0.42)    ## Its joints and frame.
-@export var dummy_paint := Color(0.94, 0.55, 0.18)    ## Its stripe and bulb (training dummy orange).
+@export var goo := Color(0.42, 1.0, 0.24)
+@export var goo_dark := Color(0.10, 0.42, 0.08)
+@export_range(0.0, 6.0) var goo_glow := 1.6
+@export var slash_trail := Color(0.20, 0.42, 1.0)
+@export var slash_core := Color(0.80, 0.90, 1.0)
+@export var dummy_body := Color(0.80, 0.78, 0.74)
+@export var dummy_metal := Color(0.36, 0.38, 0.42)
+@export var dummy_paint := Color(0.94, 0.55, 0.18)
 
 @export_group("Accent and player")
-@export var accent := Color(0.12, 0.86, 0.80)         ## The ONE stranger colour (player visor, UI).
+@export var accent := Color(0.12, 0.86, 0.80)   # the one odd colour, visor + ui
 @export var robot_body := Color(0.90, 0.86, 0.78)
 @export var robot_dark := Color(0.22, 0.20, 0.20)
 
 @export_group("Sun and sky")
-@export_range(5.0, 89.0) var sun_elevation := 64.0     ## Sun height, degrees (high = short soft shadows).
-@export_range(-180.0, 180.0) var sun_azimuth := -35.0  ## Sun direction: 0 = north, -90 = west.
+@export_range(5.0, 89.0) var sun_elevation := 64.0
+@export_range(-180.0, 180.0) var sun_azimuth := -35.0   # 0 north, -90 west
 @export var sun_color := Color(1.0, 0.88, 0.74)
-@export_range(0.0, 6.0) var sun_energy := 2.0          ## Outline OFF (soft shading).
-@export_range(0.0, 6.0) var sun_energy_toon := 0.98    ## Outline ON (toon shading).
-@export_range(0.0, 6.0) var shadow_blur := 2.6        ## Shadow edge softness.
-@export_range(0.0, 1.0) var shadow_opacity := 0.7      ## Shadow darkness, 1 = full.
-@export_range(20.0, 80.0) var shadow_distance := 40.0  ## Metres of shadow, fixed (never follows the cam).
-@export var ambient_color := Color(0.54, 0.42, 0.45)  ## Shadow colour (wine-brown, never grey).
-@export_range(0.0, 3.0) var ambient_energy := 0.86      ## Fill light on the shadow sides.
+@export_range(0.0, 6.0) var sun_energy := 2.0   # outline off
+@export_range(0.0, 6.0) var sun_energy_toon := 0.98   # outline on
+@export_range(0.0, 6.0) var shadow_blur := 2.6
+@export_range(0.0, 1.0) var shadow_opacity := 0.7
+@export_range(20.0, 80.0) var shadow_distance := 40.0
+@export var ambient_color := Color(0.54, 0.42, 0.45)   # wine brown, never grey
+@export_range(0.0, 3.0) var ambient_energy := 0.86
 @export var background := Color(0.07, 0.055, 0.05)
 
 @export_group("Fog")
@@ -93,12 +88,12 @@ extends Resource
 @export_range(0.0, 0.1) var fog_density := 0.006
 
 @export_group("Look")
-@export var outline_enabled := true                    ## Anime-style black outline and toon shading.
+@export var outline_enabled := true
 @export var outline_color := Color(0.06, 0.045, 0.045)
-@export_range(0.0, 0.12, 0.001) var outline_width := 0.03  ## Metres, the one outline knob (0.03 = ~2 px).
-@export_range(0.0, 0.3) var face_jitter := 0.05         ## Per-face value variation (painted dabs).
-@export_range(0.0, 1.0) var ao_strength := 0.38         ## How much darker surfaces get near the ground.
-@export_range(0.0, 1.5) var vignette := 0.5            ## Dark corners and bottom (kept light).
+@export_range(0.0, 0.12, 0.001) var outline_width := 0.03   # metres, 0.03 = ~2px
+@export_range(0.0, 0.3) var face_jitter := 0.05
+@export_range(0.0, 1.0) var ao_strength := 0.38
+@export_range(0.0, 1.5) var vignette := 0.5
 
 
 static var _default: JunkTheme
@@ -118,7 +113,6 @@ func paint(rng: RandomNumberGenerator) -> Color:
 	return paints[rng.randi() % paints.size()]
 
 
-# Colour nudged a part in value / hue so no two props match.
 static func vary(c: Color, rng: RandomNumberGenerator, v := 0.07, h := 0.012) -> Color:
 	var hh := wrapf(c.h + rng.randf_range(-h, h), 0.0, 1.0)
 	var ss := clampf(c.s * rng.randf_range(0.9, 1.08), 0.0, 1.0)

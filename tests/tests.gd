@@ -1,6 +1,5 @@
 extends Node
-# Headless tests, prints PASS / FAIL per test, exit code 0 = all passed, 1 = something failed.
-# Run: "<godot console exe>" --headless --path . --fixed-fps 60 res://tests/tests.tscn.
+# run: <godot console exe> --headless --path . --fixed-fps 60 res://tests/tests.tscn
 
 var passed := 0
 var failed := 0
@@ -8,11 +7,10 @@ var main: Node
 var chapter: JunkyardChapter
 var player: Player
 var rig: CamRig
-const R := 0.38   # Player radius (scenes/player.tscn).
+const R := 0.38   # player radius
 
 
 func _ready() -> void:
-	# Boot the real main scene.
 	Player.ensure_actions()
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)
@@ -20,7 +18,6 @@ func _ready() -> void:
 	player = main.get_node("Player")
 	rig = main.get_node("CamRig")
 
-	# Wait for the loading screen to finish (90 s max).
 	var t_boot := Time.get_ticks_msec()
 	while not chapter.is_built or main.get("panel") == null or not main.get("boot_done"):
 		await get_tree().process_frame
@@ -31,7 +28,6 @@ func _ready() -> void:
 	for i in 10:
 		await get_tree().physics_frame
 
-	# Step 1: the yard.
 	_test_baked_scenes()
 	check("theme loads and OUTLINE ON is the default",
 		JunkTheme.get_default().resource_path == "res://themes/junkyard.tres" and Looks.outline_on
@@ -56,7 +52,6 @@ func _ready() -> void:
 	_test_open_layout()
 	await _test_shadows_stable()
 
-	# Step 2: the slash.
 	_test_loading_honest()
 	_test_ground_calm()
 	_test_slash_settings()
@@ -73,7 +68,6 @@ func _ready() -> void:
 	await _test_walker()
 	await _test_katana()
 
-	# Junk cannot be cut: bounce, clang, stun.
 	_test_clang_settings()
 	await _test_clang_crate()
 	await _test_clang_input_ignored()
@@ -87,9 +81,7 @@ func _ready() -> void:
 	get_tree().quit(0 if failed == 0 else 1)
 
 
-# The editor-first scenes: what you see in Godot is what the game loads.
 func _test_baked_scenes() -> void:
-	# The level file itself holds the props as saved nodes (not built from another scene).
 	var yard := load("res://scenes/chapters/junkyard.tscn") as PackedScene
 	var st := yard.get_state()
 	var saved := {}
@@ -102,7 +94,6 @@ func _test_baked_scenes() -> void:
 		missing.is_empty() and st.get_node_count() > 70,
 		"nodes=%d missing=%s" % [st.get_node_count(), missing])
 
-	# Spawns come from the markers.
 	var mark := chapter.get_node("Spawns/PlayerSpawn") as Node3D
 	var dmark := chapter.get_node("Spawns/DummySpawn") as Node3D
 	var spawner := main.get_node("Dummies") as DummySpawner
@@ -111,12 +102,10 @@ func _test_baked_scenes() -> void:
 	check("player and dummy spawn at the Spawns markers", spawn_ok,
 		"player=%s dummy=%s" % [chapter.spawn, spawner.spawn_point()])
 
-	# Every prop got built during the loading screen.
 	var unbuilt := chapter.junk_props().filter(func(p: JunkProp) -> bool: return p.body == null)
 	check("every saved prop is built after loading",
 		unbuilt.is_empty() and chapter.junk_props().size() > 40, "unbuilt=%d" % unbuilt.size())
 
-	# Hinge, KAGE and the solver are saved nodes.
 	var hinge: Node = load("res://scenes/models/hinge.tscn").instantiate()
 	var paths := ["Rig/HingeRig/Skeleton3D/SwordSocket/SwordModel",
 		"Rig/HingeRig/Skeleton3D/SwingPose", "AnimationTree"]
@@ -127,7 +116,6 @@ func _test_baked_scenes() -> void:
 		hinge_ok and pivot.get_child_count() == 1 and pivot.get_child(0).name == "Hinge",
 		"pivot kids=%d" % pivot.get_child_count())
 
-	# Camera, effects and HUD are saved nodes in main.tscn, nothing doubled up at runtime.
 	var fx := ["Slash/Juice", "Slash/Goo", "Slash/Trail", "Slash/Clang", "Slash/Ring",
 		"Slash/StrokeLine", "Slash/DashLine", "CamRig/Camera", "HUD/Controls/Stick",
 		"HUD/Controls/DebugPanel", "HUD/Controls/SlashInput", "Quality"]
@@ -141,7 +129,6 @@ func _test_baked_scenes() -> void:
 var _nan_reported := false
 
 
-# One PASS / FAIL line, also prints the first NaN transform it finds (once).
 func check(name: String, ok: bool, detail := "") -> void:
 	if not _nan_reported and main != null:
 		for c in main.find_children("*", "Node3D", true, false):
@@ -157,13 +144,11 @@ func check(name: String, ok: bool, detail := "") -> void:
 		print("FAIL ", name, "  ", detail)
 
 
-# Wait and physics frames.
 func steps(n: int) -> void:
 	for i in n:
 		await get_tree().physics_frame
 
 
-# Hold the stick in dir for a while, then let go and settle.
 func drive(dir: Vector2, frames: int) -> void:
 	player.use_override = true
 	player.override_input = dir
@@ -176,7 +161,7 @@ func drive(dir: Vector2, frames: int) -> void:
 func _test_fence_orientation() -> void:
 	var w := chapter.prop("FenceWest") as Node3D
 	var n := chapter.prop("FenceNorth") as Node3D
-	# The yard side of a fence run is its local +Z.
+	# yard side of a fence run is its local +z
 	var ok_w := w.global_transform.basis.z.dot(Vector3.RIGHT) > 0.99
 	var ok_n := n.global_transform.basis.z.dot(Vector3.BACK) > 0.99
 	check("fence runs face into the yard", ok_w and ok_n,
@@ -185,7 +170,6 @@ func _test_fence_orientation() -> void:
 
 
 func _test_wall_blocks() -> void:
-	# Clear lane at x = 3 up to the north fence.
 	player.teleport(Vector3(3.0, 0, -10.0))
 	await steps(2)
 	await drive(Vector2(0, -1), 150)
@@ -194,7 +178,6 @@ func _test_wall_blocks() -> void:
 	check("north wall blocks the player", z >= limit - 0.03 and z < limit + 0.25,
 		"z=%.3f limit=%.3f" % [z, limit])
 
-	# East wall.
 	player.teleport(Vector3(6.0, 0, 5.85))
 	await steps(2)
 	await drive(Vector2(1, 0), 150)
@@ -204,7 +187,6 @@ func _test_wall_blocks() -> void:
 	check("height never changes against walls", absf(player.position.y) < 0.001, "y=%.4f" % player.position.y)
 
 
-# Distance from the player centre to the crate's box, in the crate's own space.
 func _crate_local_gap(crate: Node3D, size: float) -> float:
 	var local := crate.global_transform.affine_inverse() * player.global_position
 	var dx := absf(local.x) - size * 0.5
@@ -229,7 +211,6 @@ func _test_crate_blocks() -> void:
 
 
 func _test_low_crate_isolated() -> void:
-	# A crate only 0.4 m tall: the old game let you walk over boxes, this must never happen.
 	var crate_scene: PackedScene = load("res://props/crate.tscn")
 	var low := crate_scene.instantiate() as Node3D
 	low.set("size", 0.4)
@@ -237,7 +218,6 @@ func _test_low_crate_isolated() -> void:
 	chapter.layout_root.add_child(low)
 	await steps(2)
 
-	# Walk into it.
 	player.teleport(Vector3(-5.0, 0, 11.5))
 	await steps(2)
 	await drive(Vector2(1, 0), 120)
@@ -249,7 +229,6 @@ func _test_low_crate_isolated() -> void:
 	await steps(2)
 
 
-# What the player's cylinder (a part slimmer) is inside of right now.
 func _overlaps() -> Array:
 	var space := player.get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -280,7 +259,6 @@ func _test_random_walk_never_overlaps() -> void:
 	var hz := chapter.arena_size.y * 0.5 - R + 0.03
 	var dir := Vector2.RIGHT
 
-	# New random direction every 45 frames.
 	for f in 60 * 40:
 		if f % 45 == 0:
 			dir = Vector2.from_angle(rng.randf_range(0.0, TAU))
@@ -315,7 +293,7 @@ func _test_push_barrel() -> void:
 	var moved := body.global_position.distance_to(start)
 	check("walking into a barrel pushes it", moved > 0.3, "moved %.2f m" % moved)
 
-	# Put it back so later tests (the slash in open ground) do not swing into it.
+	# the slash tests swing here later, put it back
 	body.global_position = start
 	body.linear_velocity = Vector3.ZERO
 	await steps(2)
@@ -332,7 +310,6 @@ func _test_camera_presets() -> void:
 			absf(got - want) < 0.5 and absf(rig.settings.pitch - want) < 0.01,
 			"camera looks %.2f deg down" % got)
 
-	# Slider drives the camera live.
 	var s := panel.sliders["pitch"] as FSlider
 	s.set_from_ratio(1.0)
 	check("pitch slider at max = 90 deg", absf(rig.measured_pitch() - 90.0) < 0.5,
@@ -351,7 +328,6 @@ func _test_keyboard_moves() -> void:
 	var dx := player.position.x - x0
 	check("keyboard (D / right arrow) moves the player right", dx > 1.0, "dx=%.2f" % dx)
 
-	# Up.
 	var z0 := player.position.z
 	Input.action_press("move_up")
 	await steps(30)
@@ -360,7 +336,6 @@ func _test_keyboard_moves() -> void:
 	var dz := player.position.z - z0
 	check("keyboard (W / up arrow) moves the player up the screen", dz < -1.0, "dz=%.2f" % dz)
 
-	# Let go.
 	await steps(15)
 	check("player stops after keys are released", player.velocity.length() < 0.2,
 		"v=%.3f" % player.velocity.length())
@@ -375,7 +350,6 @@ func _test_joystick_moves() -> void:
 	check("joystick base sits in the bottom-left corner",
 		start.x < vp.x * 0.3 and start.y > vp.y * 0.75, "base=%s vp=%s" % [start, vp])
 
-	# Touch down and drag up.
 	var t := InputEventScreenTouch.new()
 	t.index = 0
 	t.position = start
@@ -392,24 +366,20 @@ func _test_joystick_moves() -> void:
 	var dz := player.position.z - z0
 	check("joystick moves the player up the screen", dz < -1.0, "dz=%.2f" % dz)
 
-	# Dragging far past the rim: the base stays put (fixed stick), the output stays full.
 	d.position = start + Vector2(0, -stick.radius_px() * 3.0)
 	stick.handle_event(d)
 	check("joystick base stays fixed (never follows the thumb)",
 		stick.base.distance_to(start) < 0.5 and stick.output.y < -0.99,
 		"base=%s start=%s" % [stick.base, start])
 
-	# Tiny drag inside the dead zone = no movement.
 	d.position = start + Vector2(stick.radius_px() * 0.08, 0)
 	stick.handle_event(d)
 	check("joystick dead zone", stick.output == Vector2.ZERO, "out=%s" % stick.output)
 
-	# Let go.
 	t.pressed = false
 	stick.handle_event(t)
 	check("joystick release", not stick.active() and stick.output == Vector2.ZERO)
 
-	# A touch on the right half (or far from the base) is not the joystick.
 	var t2 := InputEventScreenTouch.new()
 	t2.index = 1
 	t2.position = Vector2(vp.x * 0.8, vp.y * 0.75)
@@ -421,7 +391,6 @@ func _test_joystick_moves() -> void:
 	check("right half / far touches do not grab the joystick",
 		not stick.handle_event(t2) and not stick.handle_event(t2b) and not stick.active())
 
-	# A touch on the CAMERA button is not the joystick.
 	var panel: DebugPanel = main.get("panel")
 	var t3 := InputEventScreenTouch.new()
 	t3.index = 2
@@ -439,7 +408,6 @@ func _test_copy_text() -> void:
 	check("copy text (ARCHERO 55 is the default camera)",
 		txt.begins_with("cam pitch=55 dist=19.0 fov=42 smooth=0.12"), txt)
 
-	# Outline toggle.
 	panel.set_outline(false)
 	check("outline toggle off", not Looks.outline_on and Looks.solid().next_pass == null)
 	panel.set_outline(true)
@@ -453,7 +421,6 @@ func _test_outline_width() -> void:
 		and absf(Looks.outline_width() - th.outline_width) < 0.0001,
 		"theme=%.3f live=%.3f" % [th.outline_width, Looks.outline_width()])
 
-	# LINE WIDTH slider.
 	var panel: DebugPanel = main.get("panel")
 	var s := panel.sliders["outline_width"] as FSlider
 	s.set_from_ratio(0.5)
@@ -464,13 +431,11 @@ func _test_outline_width() -> void:
 	Looks.set_outline_width(th.outline_width)
 	panel.sync()
 
-	# Small props get a thinner line than big ones (multiplier in the vertex alpha).
 	var a_crate := _mesh_alpha(chapter.prop("Crate_A"))
 	var a_cont := _mesh_alpha(chapter.prop("ContainerRed"))
 	check("outline scales with prop size", a_crate > 0.2 and a_crate < a_cont and a_cont <= 0.63,
 		"crate=%.2f container=%.2f" % [a_crate, a_cont])
 
-	# Per-prop multiplier.
 	var c := chapter.prop("Crate_A") as JunkProp
 	c.outline_scale = 2.0
 	var a2 := _mesh_alpha(c)
@@ -479,7 +444,6 @@ func _test_outline_width() -> void:
 		"x1=%.2f x2=%.2f" % [a_crate, a2])
 
 
-# Vertex alpha of a prop's mesh (the outline width multiplier).
 func _mesh_alpha(n: Node) -> float:
 	var jp := n as JunkProp
 	var cols: PackedColorArray = jp.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
@@ -487,7 +451,6 @@ func _mesh_alpha(n: Node) -> float:
 
 
 func _test_prop_models() -> void:
-	# Every modelled part loads, and the solid props stay inside the triangle budget.
 	var budget := {
 		"car_shell": ["car_a", "car_b", "car_flipped"], "tyre": ["tyre", "tyre_worn", "tyre_stack"],
 		"oil_drum": ["drum", "drum_tipped"], "crate": ["crate", "crate_stack"], "bale": ["bale", "bale_b"],
@@ -502,7 +465,6 @@ func _test_prop_models() -> void:
 			if n < 150 or n > 1600:
 				bad.append("%s/%s=%d" % [f, part, n])
 
-	# The small parts just have to exist.
 	for pair in [["light_pole", "base"], ["light_pole", "shaft"], ["light_pole", "head"],
 			["light_pole", "glass"], ["ground_decals", "a_oil"], ["ground_decals", "a_halo"],
 			["ground_decals", "b_oil"], ["ground_decals", "stain_a"], ["ground_decals", "stain_b"],
@@ -512,7 +474,6 @@ func _test_prop_models() -> void:
 	check("all prop models load, solid props 150-1600 triangles", bad.is_empty(),
 		str(bad) if not bad.is_empty() else ", ".join(counts))
 
-	# The slot data decodes cleanly: tyres are rubber with no rust, cars have glass, crates are wood.
 	var tyre := PropArt.part("tyre", "tyre")
 	var rubber_only := true
 	var rust_sum := 0.0
@@ -526,7 +487,6 @@ func _test_prop_models() -> void:
 		rubber_only and rust_sum < 0.001 and has_glass,
 		"rubber=%s rust=%.3f glass=%s" % [rubber_only, rust_sum, has_glass])
 
-	# Every solid prop in the layout is still ONE mesh with the shared material, and has collision.
 	var props := 0
 	var ok := true
 	var why := ""
@@ -545,7 +505,6 @@ func _test_prop_models() -> void:
 	check("every prop: one shared-material mesh + collision", ok and props > 40,
 		"props=%d %s" % [props, why])
 
-	# The car collision box covers the model.
 	var car1 := chapter.prop("Car1") as JunkProp
 	var box := car1.mesh_instance.mesh.get_aabb()
 	var cs: CollisionShape3D
@@ -558,7 +517,6 @@ func _test_prop_models() -> void:
 		"mesh=%s box=%s" % [box.size, bs])
 
 
-# Average vertex colour of a prop.
 func _avg_col(jp: JunkProp) -> Color:
 	var cols: PackedColorArray = jp.mesh_instance.mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR]
 	var r := 0.0
@@ -580,14 +538,12 @@ func _test_prop_colours() -> void:
 	bar.rust = 0.0
 	chapter.layout_root.add_child(bar)
 
-	# Rust.
 	var clean := _avg_col(bar)
 	bar.rust = 1.0
 	var rusty := _avg_col(bar)
 	check("rust amount turns the model toward rust", rusty.r - rusty.b > clean.r - clean.b + 0.05,
 		"clean=%s rusty=%s" % [clean, rusty])
 
-	# Tint.
 	bar.rust = 0.0
 	bar.tint = Color(0.5, 0.5, 0.5)
 	var tinted := _avg_col(bar)
@@ -614,19 +570,17 @@ func _test_decals() -> void:
 func _test_hero() -> void:
 	var pivot := player.get_node("ModelPivot") as PlayerVisual
 	var hero := pivot.model
-	check("HINGE is the player model",
+	check("the player has a model",
 		hero != null and hero.has_method("set_move_amount") and hero.get("tree") != null,
 		"model=%s" % hero)
 	if hero == null or hero.get("tree") == null:
 		return
 
-	# Clips.
 	var anim: AnimationPlayer = hero.get("anim")
-	check("HINGE has Idle and Run clips, looping",
+	check("the player has Idle and Run clips, looping",
 		anim.has_animation("Idle") and anim.has_animation("Run")
 		and anim.get_animation("Run").loop_mode == Animation.LOOP_LINEAR)
 
-	# Idle to run to idle blend.
 	var tree: AnimationTree = hero.get("tree")
 	player.teleport(chapter.spawn)
 	await steps(30)
@@ -642,7 +596,6 @@ func _test_hero() -> void:
 	check("Idle/Run blend follows the speed", idle_b < 0.05 and run_b > 0.9 and back_b < 0.1,
 		"idle=%.2f run=%.2f stopped=%.2f" % [idle_b, run_b, back_b])
 
-	# Sword skinned to the socket bone.
 	var sword := false
 	for mi in hero.find_children("*", "MeshInstance3D", true, false):
 		if String(mi.name) == "Sword" and (mi as MeshInstance3D).skin != null:
@@ -652,9 +605,8 @@ func _test_hero() -> void:
 	check("sword is skinned to the rig (WeaponSocket.R)", sword and socket,
 		"sword=%s socket=%s" % [sword, socket])
 
-	# Outline: thin, tied to the theme width / slider, off with OUTLINE OFF.
 	var body: StandardMaterial3D = hero.get("body_mat")
-	# Px for a 1920 px tall screen (the headless window is tiny).
+	# scaled to a 1920 px tall screen, the headless window is tiny
 	var k := 1920.0 / float(hero.get_viewport().size.y)
 	var px: float = hero.call("outline_px") * k
 	Looks.set_outline_width(0.06)
@@ -664,16 +616,14 @@ func _test_hero() -> void:
 		body.next_pass != null and px > 0.8 and px < 3.0 and absf(px2 - px * 2.0) < 0.05,
 		"px=%.2f at 0.03, %.2f at 0.06 (1920 px screen)" % [px, px2])
 
-	# Collision height.
 	var shape := (player.get_node("Shape") as CollisionShape3D)
 	var cyl := shape.shape as CylinderShape3D
 	var top := shape.position.y + cyl.height * 0.5
-	check("collision matches HINGE's 1.73 m",
+	check("collision matches the player's 1.73 m",
 		absf(top - 1.73) < 0.03 and shape.position.y - cyl.height * 0.5 >= 0.04,
 		"bottom=%.2f top=%.2f" % [shape.position.y - cyl.height * 0.5, top])
 
 
-# Free spots for the player's cylinder on a grid, plus a flood fill from spawn.
 func _free_grid(step: float) -> Dictionary:
 	var space := player.get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -684,7 +634,6 @@ func _free_grid(step: float) -> Dictionary:
 	q.exclude = [player.get_rid()]
 	q.collide_with_bodies = true
 
-	# Probe every grid spot (barrels, walls and robots do not count).
 	var hx := chapter.arena_size.x * 0.5 - R
 	var hz := chapter.arena_size.y * 0.5 - R
 	var free := {}
@@ -713,7 +662,7 @@ func _test_open_layout() -> void:
 	for k in free:
 		if free[k]:
 			n_free += 1
-	# Central combat area (the middle 60 % of the yard) is almost all open.
+	# middle 60% of the yard
 	var c_tot := 0
 	var c_free := 0
 	for k in free:
@@ -725,12 +674,9 @@ func _test_open_layout() -> void:
 				c_free += 1
 	var open := float(n_free) / total
 	var centre := float(c_free) / maxf(1.0, c_tot)
-	# Step 1 polish: two islands and a few clusters set in from the fences break up the middle, so.
-	# The centre is no longer empty; the yard stays at least 65 % open.
 	check("yard is mostly open ground (combat space)", open > 0.65 and centre > 0.82,
 		"open=%.0f%% centre=%.0f%%" % [open * 100.0, centre * 100.0])
 
-	# Every free spot is reachable from spawn (no sealed pockets).
 	var start := Vector2i(roundi((chapter.spawn.x + float(g["hx"])) / 0.5),
 		roundi((chapter.spawn.z + float(g["hz"])) / 0.5))
 	var seen := {start: true}
@@ -745,8 +691,7 @@ func _test_open_layout() -> void:
 	check("every open spot is reachable from spawn", seen.size() >= n_free - 2,
 		"reached=%d free=%d" % [seen.size(), n_free])
 
-	# No dead-end notches: a free spot with walls/props on 3 sides within 1 m is a pocket (a lane.
-	# 3 m wide between prop surfaces leaves 3 - 2 x 0.38 = 2.24 m for the player's centre).
+	# a 3 m lane leaves 3 - 2 x 0.38 = 2.24 m for the player's centre
 	var pockets := 0
 	var where := ""
 	for k in free:
@@ -768,7 +713,6 @@ func _test_open_layout() -> void:
 	_test_lanes()
 
 
-# Open spots away from the fences sit in lanes ~3 m wide (2 m of free centres = 2.76 m of gap).
 func _test_lanes() -> void:
 	var st := 0.25
 	var space := player.get_world_3d().direct_space_state
@@ -779,7 +723,6 @@ func _test_lanes() -> void:
 	q.shape = s
 	q.exclude = [player.get_rid()]
 
-	# Free map of player centres, 25 cm grid.
 	var hx := chapter.arena_size.x * 0.5 - R
 	var hz := chapter.arena_size.y * 0.5 - R
 	var nx := int(hx * 2.0 / st) + 1
@@ -797,7 +740,7 @@ func _test_lanes() -> void:
 					ok = 0
 			f[j * nx + i] = ok
 
-	# Narrow spots, ignoring the 1.6 m strip along the fences (the pocket test covers that).
+	# skip the 1.6 m strip along the fences, the pocket test has it
 	var bad := LaneCheck.narrow(f, nx, nz, 9)
 	var inner := 0
 	var where := ""
@@ -821,7 +764,6 @@ func _test_shadows_stable() -> void:
 	player.teleport(chapter.spawn)
 	await steps(5)
 
-	# SHADOW SOFT slider.
 	var panel: DebugPanel = main.get("panel")
 	var soft := panel.sliders["shadow_soft"] as FSlider
 	var before := sun.shadow_blur
@@ -835,7 +777,6 @@ func _test_shadows_stable() -> void:
 		"theme=%.1f live=%.1f after toggle=%.1f" % [before, live, sun.shadow_blur])
 	soft.set_from_ratio(before / 6.0)
 
-	# SUN HEIGHT slider.
 	var th := JunkTheme.get_default()
 	var sh := panel.sliders["sun_height"] as FSlider
 	var el0 := th.sun_elevation
@@ -850,7 +791,6 @@ func _test_shadows_stable() -> void:
 		and panel.copy_values_text().contains("sun=%d" % roundi(el0)),
 		"theme=%.0f sun=%.1f slider40=%.1f" % [el0, meas, meas2])
 
-	# Theme shadow values and fixed range.
 	check("shadows are soft and light (theme values applied)",
 		sun.shadow_opacity < 0.9 and absf(sun.shadow_opacity - th.shadow_opacity) < 0.001
 		and sun.shadow_blur >= 2.0,
@@ -858,9 +798,6 @@ func _test_shadows_stable() -> void:
 	check("shadows: fixed range, no distance fade (same darkness everywhere)",
 		absf(d0 - d1) < 0.001 and sun.directional_shadow_fade_start >= 0.999 and d0 >= 35.0,
 		"range=%.1f fade_start=%.2f" % [d0, sun.directional_shadow_fade_start])
-
-
-# ---- step 2: the slash
 
 
 func _si() -> SlashInput:
@@ -871,7 +808,6 @@ func _sl() -> Slasher:
 	return main.get("slasher")
 
 
-# Fake finger down / up on the slash input.
 func _touch(pos: Vector2, pressed: bool, idx := 3) -> bool:
 	var t := InputEventScreenTouch.new()
 	t.index = idx
@@ -880,7 +816,6 @@ func _touch(pos: Vector2, pressed: bool, idx := 3) -> bool:
 	return _si().handle_event(t)
 
 
-# Fake finger move on the slash input.
 func _drag(pos: Vector2, idx := 3) -> bool:
 	var d := InputEventScreenDrag.new()
 	d.index = idx
@@ -888,7 +823,6 @@ func _drag(pos: Vector2, idx := 3) -> bool:
 	return _si().handle_event(d)
 
 
-# Stop any swing and juice, then a few calm frames.
 func _settle_slash() -> void:
 	var sl := _sl()
 	sl.cancel()
@@ -904,7 +838,6 @@ func _test_loading_honest() -> void:
 	var warm_steps := 0
 	var in_warm := false
 
-	# Walk the log: step names, bar never goes back, warm-up batches.
 	for e in log:
 		if e[0] == "s":
 			names.append(e[1])
@@ -935,7 +868,6 @@ func _test_slash_settings() -> void:
 		and absf(sl.settings.max_rotation() - deg_to_rad(270.0)) < 0.001,
 		"ink=%.2f m" % sl.max_len())
 
-	# A slider for every value.
 	var panel: DebugPanel = main.get("panel")
 	var missing := []
 	for row in SlashSettings.SLIDERS:
@@ -950,7 +882,6 @@ func _test_slash_settings() -> void:
 		missing.is_empty() and panel.mode_buttons.size() == 2 and panel.walker_btn != null,
 		"missing=%s" % [missing])
 
-	# Sliders move live values.
 	var s := panel.slash_sliders["swing_speed"] as FSlider
 	var before := sl.settings.swing_speed
 	s.set_from_ratio(1.0)
@@ -964,12 +895,10 @@ func _test_slash_settings() -> void:
 		and txt.contains("follow_lag=") and txt.contains("ring_alpha="), txt)
 
 
-# SLASH and CAMERA panels: short BASIC list with hints, ADVANCED, defaults shown, RESET, tap-to-reset.
 func _test_panel_reset_and_hints() -> void:
 	var sl := _sl()
 	var panel: DebugPanel = main.get("panel")
 
-	# BASIC list and hints.
 	var basic := []
 	var no_hint := []
 	for row in SlashSettings.SLIDERS:
@@ -981,7 +910,6 @@ func _test_panel_reset_and_hints() -> void:
 	check("SLASH panel: a short BASIC list (speed, range, recovery, stun, impact, goo), every slider has a plain hint",
 		basic == want and no_hint.is_empty(), "basic=%s no hint=%s" % [basic, no_hint])
 
-	# ADVANCED.
 	var hidden: bool = (not panel.advanced_box.visible
 		and not panel.slash_rows["step_back"].is_visible_in_tree()
 		and panel.advanced_btn.text.begins_with("ADVANCED"))
@@ -995,7 +923,6 @@ func _test_panel_reset_and_hints() -> void:
 	check("SLASH panel: ADVANCED hides the rest until tapped",
 		hidden and shown and not panel.advanced_box.visible, "hidden=%s shown=%s" % [hidden, shown])
 
-	# Default labels.
 	var sv := panel.slash_values["swing_speed"] as Button
 	check("SLASH panel: each value shows its default, e.g. '22.0 m/s (default 22.0)'",
 		sv.text == "22.0 m/s (default 22.0)"
@@ -1003,7 +930,6 @@ func _test_panel_reset_and_hints() -> void:
 		and (panel.slash_values["goo_amount"] as Button).text == "x1.00 (default x1.00)",
 		"'%s' / '%s'" % [sv.text, (panel.slash_values["hop_threshold"] as Button).text])
 
-	# Move a few sliders, tap one value, then RESET.
 	(panel.slash_sliders["swing_speed"] as FSlider).set_from_ratio(1.0)
 	(panel.slash_sliders["ring_radius"] as FSlider).set_from_ratio(0.0)
 	(panel.slash_sliders["sparks"] as FSlider).set_from_ratio(1.0)
@@ -1021,7 +947,6 @@ func _test_panel_reset_and_hints() -> void:
 		and copy.contains("clang_height=0.45") and copy.contains("swing_ease=")
 		and copy.contains("sparks="), "moved=%s one=%s all=%s" % [moved, one, all])
 
-	# CAMERA panel.
 	var pitch0: float = panel.cam_defaults["pitch"]
 	var fov0: float = panel.cam_defaults["fov"]
 	(panel.sliders["pitch"] as FSlider).set_from_ratio(1.0)
@@ -1037,14 +962,11 @@ func _test_panel_reset_and_hints() -> void:
 		"pitch '%s' fov %.1f" % [pv.text, rig.settings.fov])
 
 
-# Screen point of a flat offset from Hinge (where the finger draws).
 func _px(rel: Vector3) -> Vector2:
 	var h := player.global_position
 	return rig.cam.unproject_position(Vector3(h.x + rel.x, 0.0, h.z + rel.z))
 
 
-# Draw through flat offsets, one point per physics frame.
-# Returns the max swing weight while the finger was down (must stay 0 in DRAW THEN RELEASE).
 func _draw_line(pts: Array, lift := true) -> float:
 	var sl := _sl()
 	var sp := sl.pose()
@@ -1060,7 +982,6 @@ func _draw_line(pts: Array, lift := true) -> float:
 	return max_w
 
 
-# N+1 points on an arc of radius r around Hinge.
 func _arc(r: float, a0: float, a1: float, n: int) -> Array:
 	var out := []
 	for i in n + 1:
@@ -1069,7 +990,6 @@ func _arc(r: float, a0: float, a1: float, n: int) -> Array:
 	return out
 
 
-# N+1 points on a straight segment.
 func _seg(p0: Vector3, p1: Vector3, n: int) -> Array:
 	var out := []
 	for i in n + 1:
@@ -1077,7 +997,6 @@ func _seg(p0: Vector3, p1: Vector3, n: int) -> Array:
 	return out
 
 
-# Wait until the slasher is back to IDLE (or give up).
 func _wait_idle(max_frames := 240) -> void:
 	var sl := _sl()
 	for i in max_frames:
@@ -1097,14 +1016,12 @@ func _test_slash_mode_a() -> void:
 	await steps(5)
 	var r := sl.settings.ring_radius
 
-	# A press on the stick goes to the stick, not to the blade.
 	var took := _touch(stick.base_center(), true, 5)
 	check("STICK + DRAW: a touch on the stick never starts a swing", not took and sl.state == Slasher.IDLE)
 	check("RING: subtle when idle (25-35% alpha), from the settings",
 		sl.ring.alpha() >= 0.25 and sl.ring.alpha() <= 0.35
 		and absf(sl.ring.alpha() - sl.settings.ring_alpha) < 0.001, "alpha=%.2f" % sl.ring.alpha())
 
-	# 1. a ZIGZAG inside the ring is accepted, shown as a preview, and NOTHING swings before the lift.
 	var zig := [Vector3(-1.4, 0, -0.6), Vector3(-0.8, 0, -1.6), Vector3(-0.2, 0, -0.5),
 		Vector3(0.4, 0, -1.7), Vector3(1.0, 0, -0.6), Vector3(1.5, 0, -1.5)]
 	var pts := []
@@ -1116,7 +1033,7 @@ func _test_slash_mode_a() -> void:
 	var swings0 := sl.swings
 	var cuts0 := sl.cuts
 	var max_w := await _draw_line(pts, false)
-	await steps(20)   # The finger rests: still no swing.
+	await steps(20)
 	var bright := sl.ring.alpha()
 	check("DRAW THEN RELEASE: a zigzag inside the ring is accepted (preview line, ink used)",
 		sl.state == Slasher.DRAW and sl.stroke.size() > 10
@@ -1131,7 +1048,6 @@ func _test_slash_mode_a() -> void:
 	check("RING: a bit brighter while drawing", bright > sl.settings.ring_alpha + 0.05,
 		"drawing alpha=%.2f" % bright)
 
-	# Lift.
 	_touch(_px(zig[zig.size() - 1]), false)
 	await steps(1)
 	check("DRAW THEN RELEASE: lifting the finger starts the swing along the line",
@@ -1148,7 +1064,6 @@ func _test_slash_mode_a() -> void:
 		(sl.last_clang.get("prop") as Node).name if sl.last_clang.get("prop") != null else "-",
 		sl.last_clang.get("at"), player.global_position])
 
-	# No new swing during the recovery.
 	_touch(_px(Vector3(0.5, 0, -1.0)), true)
 	_drag(_px(Vector3(-0.5, 0, -1.0)))
 	await steps(1)
@@ -1157,7 +1072,6 @@ func _test_slash_mode_a() -> void:
 	_touch(_px(Vector3(-0.5, 0, -1.0)), false)
 	await _wait_idle()
 
-	# 2. a stroke that STARTS outside the ring does nothing.
 	swings0 = sl.swings
 	await _draw_line(_seg(Vector3(r + 0.8, 0, 0), Vector3(0.5, 0, -0.5), 8))
 	await steps(3)
@@ -1165,7 +1079,6 @@ func _test_slash_mode_a() -> void:
 		sl.state == Slasher.IDLE and sl.swings == swings0 and sl.stroke.is_empty(),
 		"state=%d swings=%d" % [sl.state, sl.swings - swings0])
 
-	# The part of a line outside the ring is pulled onto its edge.
 	await _draw_line(_seg(Vector3(0.8, 0, -0.4), Vector3(r + 1.5, 0, -0.4), 10), false)
 	var inside := true
 	for p in sl.stroke.pts:
@@ -1176,7 +1089,6 @@ func _test_slash_mode_a() -> void:
 	_touch(Vector2.ZERO, false)
 	await _wait_idle()
 
-	# 3. INK: a long back-and-forth line stops at 0.75 x the circumference, no swing until the lift.
 	var long := []
 	for k in 14:
 		if k % 2 == 0:
@@ -1193,7 +1105,6 @@ func _test_slash_mode_a() -> void:
 		and sl.swings == swings0,
 		"len=%.2f max=%.2f state=%d" % [sl.stroke.length, sl.max_len(), sl.state])
 
-	# Lift: full-ink swing.
 	_touch(Vector2.ZERO, false)
 	await steps(1)
 	var full_ok := sl.state == Slasher.SWING
@@ -1209,7 +1120,6 @@ func _test_slash_mode_a() -> void:
 	check("INK refills at once for the next stroke",
 		sl.state == Slasher.IDLE and sl.stroke.is_empty())
 
-	# 4. ROTATION: a tight spiral can never wind past 270 degrees around Hinge.
 	var st := SwingStroke.new()
 	st.begin(Vector3(0.9, 0, 0), r, sl.max_len(), sl.settings.max_rotation())
 	for i in 200:
@@ -1220,7 +1130,6 @@ func _test_slash_mode_a() -> void:
 		and st.length < sl.max_len(),
 		"sweep=%.0f deg len=%.2f" % [rad_to_deg(st.sweep()), st.length])
 
-	# Zigzags back and forth are fine.
 	var zz := SwingStroke.new()
 	zz.begin(Vector3(1.5, 0, 0), r, 100.0, sl.settings.max_rotation())
 	for k in 8:
@@ -1232,23 +1141,22 @@ func _test_slash_mode_a() -> void:
 	await _settle_slash()
 
 
-# Blade tip traces the drawn line (near, mid, far), steps back / lunges, planted feet never slide.
 func _test_tip_trace() -> void:
 	var sl := _sl()
 	var sp := sl.pose()
-	check("HINGE has the full-body swing solve", sp != null and sp.ok)
+	check("the player has the full-body swing solve", sp != null and sp.ok)
 	if sp == null:
 		return
 	await _settle_slash()
 	sl.set_mode(0)
 	sl.set_style(0)
 
-	# The four test lines.
 	var r := sl.settings.ring_radius
 	var cases := [
 		["near", _seg(Vector3(-1.1, 0, -0.45), Vector3(1.1, 0, -0.45), 12)],
 		["mid", _arc(1.5, deg_to_rad(-160.0), deg_to_rad(-30.0), 14)],
 		["far", _arc(r * 0.88, deg_to_rad(-60.0), deg_to_rad(-140.0), 14)],
+		["edge", _arc(r * 0.98, deg_to_rad(-60.0), deg_to_rad(-140.0), 14)],
 		["zigzag", [Vector3(-1.6, 0, -1.0), Vector3(-0.6, 0, -2.0), Vector3(0.2, 0, -0.9),
 			Vector3(1.2, 0, -1.9)]],
 	]
@@ -1262,7 +1170,6 @@ func _test_tip_trace() -> void:
 		else:
 			pts = raw
 
-		# Draw it, then lift.
 		player.teleport(Vector3(-4.0, 0, 7.5))
 		player.facing = 0.0
 		rig.snap()
@@ -1286,13 +1193,11 @@ func _test_tip_trace() -> void:
 		var cdir := Vector3(closest.x, 0, closest.z).normalized()
 		var stroke := sl.stroke
 
-		# Watch the swing: tip error, tip vs line on screen, body offset.
 		for i in 200:
 			await steps(1)
 			if sl.state == Slasher.SWING and sl.phase == Slasher.PATH and sp.w > 0.99:
 				frames += 1
 				worst = maxf(worst, sp.tip_error)
-				# ON SCREEN: the posed tip against the drawn line as the player sees it.
 				var tp := cam.unproject_position(sp.last_tip)
 				var best := 1e9
 				for k in pts.size() - 1:
@@ -1307,7 +1212,6 @@ func _test_tip_trace() -> void:
 			var off := sp.root_off * sp.w
 			back = minf(back, off.dot(cdir))
 
-			# Close cut elements: arm pulled in, elbow bent, waist leaning back.
 			if sl.state == Slasher.SWING and sl.phase == Slasher.PATH:
 				pull = maxf(pull, sp.arm_pull)
 				bend = minf(bend, sp.elbow_bend)
@@ -1328,8 +1232,12 @@ func _test_tip_trace() -> void:
 				pull > 0.8 and bend < 0.85 and lean_back > deg_to_rad(6.0),
 				"pull-in %.2f, hand at %.0f %% of the arm, lean back %.0f deg" % [
 					pull, bend * 100.0, rad_to_deg(lean_back)])
+		if name == "edge":
+			check("LUNGE (ring edge): a long ninja step reaches it (front foot lunges, back foot slides up), no walking",
+				sp.walk_steps == 0 and sp.lunge_steps >= 1,
+				"stride %.2f m, lunges %d, back foot slides %d, walk steps %d" % [
+					sp.max_stride_seen, sp.lunge_steps, sp.slide_steps, sp.walk_steps])
 		if name == "far":
-			# (the raised tip sits toward the camera, a little closer).
 			check("BODY: a line out near the ring makes him lunge forward", fwd > 0.2,
 				"lunge %.2f m" % fwd)
 			check("LUNGE: one foot stays planted, the other takes a long stride (no walking)",
@@ -1347,13 +1255,11 @@ func _test_tip_trace() -> void:
 	await _settle_slash()
 
 
-# Step 2f: 3d blade (high, dip, rise), wind-up, two hands on wide cuts, wrist roll, all on sliders.
 func _test_swing_style() -> void:
 	var sl := _sl()
 	var sp := sl.pose()
 	var panel: DebugPanel = main.get("panel")
 
-	# Sliders.
 	var missing := []
 	for k in ["max_stride", "lunge_depth", "blade_arc", "windup", "follow_through", "blade_snap",
 		"wrist_roll", "two_hand", "screen_lock", "arm_pull_in", "waist_lean_back"]:
@@ -1364,7 +1270,6 @@ func _test_swing_style() -> void:
 		and absf(sl.defaults.blade_arc - 0.6) < 0.001 and sl.defaults.step_back == 0.0,
 		"missing=%s" % [missing])
 
-	# A wide sweep.
 	await _settle_slash()
 	sl.set_mode(0)
 	sl.set_style(0)
@@ -1372,11 +1277,10 @@ func _test_swing_style() -> void:
 	player.facing = 0.0
 	rig.snap()
 	await steps(40)
-	var pts := _arc(1.6, deg_to_rad(-170.0), deg_to_rad(-20.0), 16)   # A wide sweep (150 degrees).
+	var pts := _arc(1.6, deg_to_rad(-170.0), deg_to_rad(-20.0), 16)
 	await _draw_line(pts, false)
 
-	# Regression (editor crash): the swing starts while a foot is mid-step from the old stepping,.
-	# So it has no lunge target yet.
+	# repro of the editor crash, a foot mid-step with no lunge target yet
 	var f1: Dictionary = sp.feet[1]
 	f1["planted"] = true
 	f1["plant"] = Vector3(player.global_position.x + 0.1, 0.0, player.global_position.z)
@@ -1384,7 +1288,6 @@ func _test_swing_style() -> void:
 	f1["t"] = 0.4
 	f1.erase("to")
 
-	# Lift and record heights, grip, roll and trail through the swing.
 	var runs0 := sp.runs
 	_touch(Vector2.ZERO, false)
 	var gy := player.global_position.y
@@ -1413,7 +1316,6 @@ func _test_swing_style() -> void:
 			roll_end = maxf(roll_end, sp.roll)
 			grip_end = minf(grip_end, sp.grip_target)
 
-	# Lowest point, first and last height, trail range.
 	var lo := 9.0
 	var lo_u := 0.0
 	var first := -1.0
@@ -1448,7 +1350,6 @@ func _test_swing_style() -> void:
 	await _wait_idle()
 	await _settle_slash()
 
-	# BLADE ARC 0 = flat (the old look) still works.
 	var arc0 := sl.settings.blade_arc
 	sl.settings.blade_arc = 0.0
 	await _draw_line(pts, false)
@@ -1468,7 +1369,6 @@ func _test_swing_style() -> void:
 	await _wait_idle()
 	await _settle_slash()
 
-	# STROKE FOLLOW: a line pushed out past a plain sweep lifts the blade through the middle.
 	var sweep_pts := _arc(1.5, deg_to_rad(-150.0), deg_to_rad(-30.0), 14)
 	var push_pts := []
 	for i in 15:
@@ -1497,7 +1397,6 @@ func _test_swing_style() -> void:
 		mids[1] > mids[0] + 0.12, "plain sweep mid %.2f m, pushed out mid %.2f m" % [mids[0], mids[1]])
 
 
-# LIVE style: the blade follows the finger in real time before the lift, then back to default.
 func _test_live_style() -> void:
 	var sl := _sl()
 	var panel: DebugPanel = main.get("panel")
@@ -1514,7 +1413,6 @@ func _test_live_style() -> void:
 		sl.state == Slasher.SWING and sl.live and max_w > 0.5 and sl.trail.samples.size() > 2,
 		"state=%d w=%.2f trail=%d" % [sl.state, max_w, sl.trail.samples.size()])
 
-	# Tip under the finger, on screen.
 	var last: Vector3 = pts[pts.size() - 1]
 	var h := player.global_position
 	var cam := rig.cam
@@ -1522,14 +1420,12 @@ func _test_live_style() -> void:
 	var gap := cam.unproject_position(sp.last_tip).distance_to(cam.unproject_position(h + last)) / px_m
 	check("LIVE: the tip sits under the finger (on screen)", gap < 0.2, "gap=%.3f m" % gap)
 
-	# Lift.
 	_touch(Vector2.ZERO, false)
 	for i in 30:
 		await steps(1)
 	check("LIVE: lifting ends the swing (recovery)",
 		sl.state == Slasher.RECOVER or sl.state == Slasher.IDLE, "state=%d" % sl.state)
 
-	# Back to the default.
 	panel.set_style(0)
 	check("default draw style is DRAW THEN RELEASE", sl.settings.draw_style == 0
 		and (load("res://settings/slash.tres") as SlashSettings).draw_style == 0)
@@ -1537,19 +1433,17 @@ func _test_live_style() -> void:
 	await _wait_idle()
 
 
-# Waist twist, head look and cloth lag on top of the animation, then settle back.
 func _test_swing_pose() -> void:
 	var sl := _sl()
 	var pivot := player.get_node("ModelPivot") as PlayerVisual
 	var hero := pivot.model
 	var sp: SwingPose = hero.get("swing_pose")
-	check("HINGE has the procedural swing modifier", sp != null and sp.ok, "pose=%s" % sp)
+	check("the player has the procedural swing modifier", sp != null and sp.ok, "pose=%s" % sp)
 	if sp == null:
 		return
 	var sk := sp.get_skeleton()
 	var hood := sk.find_bone("HoodTip")
 
-	# A long arc, then watch the pose for 40 frames.
 	player.teleport(Vector3(-4.0, 0, 7.5))
 	player.facing = 0.0
 	await steps(30)
@@ -1574,7 +1468,6 @@ func _test_swing_pose() -> void:
 		"runs=%d w=%.2f twist=%.1f deg cloth=%.3f look=%.2f" % [
 			sp.runs - runs0, max_w, max_twist, max_cloth, max_look])
 
-	# Settle.
 	for i in 60:
 		await steps(1)
 	check("FULL-BODY SWING: it settles back to the animation after the swing", sp.w < 0.05,
@@ -1586,7 +1479,6 @@ func _test_swing_pose() -> void:
 	await _settle_slash()
 
 
-# Impact strength follows blade speed at contact, plus the render QUALITY levels.
 func _test_impact_and_quality() -> void:
 	var sl := _sl()
 	check("IMPACT: a faster blade hits harder (hit-stop, shake, goo, fling scale with it)",
@@ -1595,7 +1487,6 @@ func _test_impact_and_quality() -> void:
 		"4 m/s=%.2f 14=%.2f 30=%.2f" % [
 			sl.impact_for(4.0), sl.impact_for(14.0), sl.impact_for(30.0)])
 
-	# QUALITY tiers.
 	var q: Quality = main.get("quality")
 	check("QUALITY node exists and starts on AUTO", q != null and Quality.auto,
 		"label=%s" % Quality.label())
@@ -1613,7 +1504,6 @@ func _test_impact_and_quality() -> void:
 		low_ok and high_ok and Quality.auto and Quality.tier == Quality.MED,
 		"now %s x%.2f" % [Quality.label(), Quality.scale])
 
-	# Static batching.
 	var chunks := chapter.find_children("Batch_*", "MeshInstance3D", false, false)
 	var chunk_ok := not chunks.is_empty()
 	for c in chunks:
@@ -1623,14 +1513,12 @@ func _test_impact_and_quality() -> void:
 		int(main.get("batched")) > 30 and chunk_ok and chunks.size() < 20,
 		"props merged=%d chunks=%d" % [int(main.get("batched")), chunks.size()])
 
-	# Panel buttons.
 	var panel: DebugPanel = main.get("panel")
 	check("SLASH panel has QUALITY (AUTO / LOW / MED / HIGH) and DRAW / LIVE buttons",
 		panel.quality_buttons.size() == 4 and panel.style_buttons.size() == 2
 		and sl.settings.copy_text().contains("quality="))
 
 
-# Cut single parts off the dummy: arm, antenna, tail.
 func _test_part_detach() -> void:
 	var sp: DummySpawner = main.get("spawner")
 	var d := sp.dummy
@@ -1641,7 +1529,6 @@ func _test_part_detach() -> void:
 	var sl := _sl()
 	var bursts0 := sl.goo.bursts
 
-	# A cut through the right arm only (the hit circle sits out past the body).
 	var c: Array = d.hit_circle("arm_r")
 	var cc: Vector2 = c[0]
 	var hits := d.parts_hit_by_capsule(cc + Vector2(0, -0.5), cc + Vector2(0, 0.5), 0.05)
@@ -1652,7 +1539,6 @@ func _test_part_detach() -> void:
 		res == "part" and d.alive and not d.parts["arm_r"]["attached"] and d.attached_count() == 5,
 		"res=%s hits=%s" % [res, hits])
 
-	# It flies, goo splats.
 	var y0 := deb.global_position.y if deb != null else 0.0
 	await steps(20)
 	var flew := deb != null and is_instance_valid(deb) and (deb.linear_velocity.length() > 0.1
@@ -1663,7 +1549,6 @@ func _test_part_detach() -> void:
 		sl.goo.bursts > bursts0 and sl.goo.splats.size() > 0,
 		"bursts=%d splats=%d" % [sl.goo.bursts - bursts0, sl.goo.splats.size()])
 
-	# The antenna and the tail come off on their own too.
 	for part in ["antenna", "tail"]:
 		var hc: Array = d.hit_circle(part)
 		var at: Vector2 = hc[0]
@@ -1676,7 +1561,6 @@ func _test_part_detach() -> void:
 		"attached=%d" % d.attached_count())
 
 
-# A real stroke kills the dummy, juice fires, it respawns.
 func _test_kill_and_respawn() -> void:
 	var sp: DummySpawner = main.get("spawner")
 	var sl := _sl()
@@ -1689,7 +1573,6 @@ func _test_kill_and_respawn() -> void:
 	var stops0 := sl.juice.hitstops
 	var respawns0 := sp.respawns
 
-	# A real stroke through the body (STICK and DRAW), like the ?demo=slash screenshot.
 	player.teleport(d.global_position + Vector3(0.0, 0, 1.6))
 	rig.snap()
 	await steps(5)
@@ -1702,9 +1585,8 @@ func _test_kill_and_respawn() -> void:
 	for i in 12:
 		_drag(a.lerp(b, float(i + 1) / 12.0))
 		await steps(1)
-	_touch(b, false)   # DRAW THEN RELEASE: the swing (and the cut) comes on the lift.
+	_touch(b, false)
 
-	# Watch time scale and shake until the kill, then 3 more frames.
 	for i in 60:
 		await steps(1)
 		min_scale = minf(min_scale, Engine.time_scale)
@@ -1726,7 +1608,6 @@ func _test_kill_and_respawn() -> void:
 		sl.last_hit_speed > 1.0 and absf(sl.last_impact - sl.impact_for(sl.last_hit_speed)) < 0.001,
 		"speed=%.1f m/s impact=%.2f" % [sl.last_hit_speed, sl.last_impact])
 
-	# Respawn 1.5 s (game time) after it is destroyed.
 	var t := 0.0
 	sl.juice.reset()
 	while sp.respawns == respawns0 and t < 4.0:
@@ -1739,7 +1620,6 @@ func _test_kill_and_respawn() -> void:
 	await _settle_slash()
 
 
-# ONE FINGER mode: no stick, he dashes along the line.
 func _test_slash_mode_b() -> void:
 	var sl := _sl()
 	var panel: DebugPanel = main.get("panel")
@@ -1750,13 +1630,12 @@ func _test_slash_mode_b() -> void:
 	check("ONE FINGER: DRAW THEN RELEASE is the default style here too",
 		sl.settings.draw_style == 0)
 
-	# Dash while the line is drawn.
-	panel.set_style(1)   # LIVE first: he dashes while the line is drawn.
-	player.teleport(Vector3(-9.5, 0, 9.0))   # A clear 12 m run to the east.
+	panel.set_style(1)
+	player.teleport(Vector3(-9.5, 0, 9.0))   # clear 12 m run east
 	rig.snap()
 	await steps(5)
 	var vp := stick.size
-	var p0 := Vector2(vp.x * 0.2, vp.y * 0.8)   # Anywhere, even where the stick used to be.
+	var p0 := Vector2(vp.x * 0.2, vp.y * 0.8)
 	var took := _touch(p0, true)
 	check("ONE FINGER: slow-mo while the finger is down",
 		took and absf(Engine.time_scale - sl.settings.draw_slowmo) < 0.01,
@@ -1766,11 +1645,10 @@ func _test_slash_mode_b() -> void:
 		_drag(p0 + Vector2(30.0 * (i + 1), 0))
 		await steps(2)
 	var x_live := player.global_position.x
-	check("ONE FINGER: HINGE dashes along the line while it is drawn",
+	check("ONE FINGER: the player dashes along the line while it is drawn",
 		sl.state == Slasher.DASH and x_live > x0 + 0.4,
 		"dx=%.2f state=%d" % [x_live - x0, sl.state])
 
-	# Drawing far past the limit: the line stops at 270 degrees of the ring's length.
 	for i in 30:
 		_drag(p0 + Vector2(300.0 + 40.0 * i, 0.0))
 		await steps(1)
@@ -1779,7 +1657,6 @@ func _test_slash_mode_b() -> void:
 		and absf(Engine.time_scale - 1.0) < 0.01,
 		"line=%.2f max=%.2f time scale=%.2f" % [sl.path_len, sl.max_len(), Engine.time_scale])
 
-	# Lift, let the dash run out.
 	_touch(p0, false)
 	var t := 0
 	while sl.state == Slasher.DASH and t < 200:
@@ -1793,7 +1670,6 @@ func _test_slash_mode_b() -> void:
 	for i in 60:
 		await steps(1)
 
-	# DRAW THEN RELEASE (the default): the line is a preview, the dash starts on the lift.
 	panel.set_style(0)
 	player.teleport(Vector3(-9.5, 0, 9.0))
 	rig.snap()
@@ -1807,13 +1683,12 @@ func _test_slash_mode_b() -> void:
 		await steps(2)
 	var still := absf(player.global_position.x - hx0) < 0.05
 	var preview := sl.path_im.get_surface_count() > 0 and sl.path_len > 0.5
-	check("ONE FINGER, DRAW THEN RELEASE: drawing shows a preview line in slow-mo, HINGE waits",
+	check("ONE FINGER, DRAW THEN RELEASE: drawing shows a preview line in slow-mo, the player waits",
 		sl.state == Slasher.PLAN and still and preview and slow
 		and absf(Engine.time_scale - sl.settings.draw_slowmo) < 0.01 and sl.swings == swings0,
 		"state=%d moved=%.2f line=%.2f m slow=%s" % [
 			sl.state, player.global_position.x - hx0, sl.path_len, slow])
 
-	# Lift: the dash.
 	var plan_len := sl.path_len
 	_touch(p0 + Vector2(300, 0), false)
 	await steps(2)
@@ -1825,7 +1700,7 @@ func _test_slash_mode_b() -> void:
 		t += 1
 	var end2 := sl.path[sl.path.size() - 1]
 	var gap2 := Vector2(player.global_position.x - end2.x, player.global_position.z - end2.z).length()
-	check("ONE FINGER, DRAW THEN RELEASE: on the lift HINGE dashes along the drawn line at full speed",
+	check("ONE FINGER, DRAW THEN RELEASE: on the lift the player dashes along the drawn line at full speed",
 		launched and sl.state == Slasher.RECOVER and gap2 < 1.0
 		and player.global_position.x > hx0 + plan_len * 0.7,
 		"launched=%s line=%.2f m moved=%.2f m end gap=%.2f" % [
@@ -1833,7 +1708,6 @@ func _test_slash_mode_b() -> void:
 	for i in 60:
 		await steps(1)
 
-	# A tiny wiggle does nothing.
 	_touch(p0, true)
 	_drag(p0 + Vector2(14, 0))
 	await steps(1)
@@ -1842,7 +1716,6 @@ func _test_slash_mode_b() -> void:
 	check("ONE FINGER, DRAW THEN RELEASE: a too-short line does nothing",
 		sl.state == Slasher.IDLE and sl.path_im.get_surface_count() == 0, "state=%d" % sl.state)
 
-	# A dash line straight through the dummy cuts it (DRAW THEN RELEASE).
 	var sp: DummySpawner = main.get("spawner")
 	var d := sp.dummy
 	if d != null:
@@ -1864,7 +1737,6 @@ func _test_slash_mode_b() -> void:
 		check("ONE FINGER: the dash cuts what it crosses (DRAW THEN RELEASE)", sl.cuts > cuts0,
 			"cuts=%d" % (sl.cuts - cuts0))
 
-	# Back to STICK and DRAW.
 	panel.set_mode(0)
 	check("back to STICK + DRAW: the stick is on again",
 		not sl.mode_b() and stick.enabled and stick.visible)
@@ -1873,7 +1745,6 @@ func _test_slash_mode_b() -> void:
 		await steps(1)
 
 
-# The debug WALKER button spawns a slow walking dummy.
 func _test_walker() -> void:
 	var sp: DummySpawner = main.get("spawner")
 	var panel: DebugPanel = main.get("panel")
@@ -1890,7 +1761,6 @@ func _test_walker() -> void:
 		w != null and w.walking and moved > 0.5 and moved < 3.5, "moved %.2f m in 1.5 s" % moved)
 
 
-# KAGE on WeaponSocket.R, old sword hidden, outlined and glowing edge, tip never digs in while running.
 func _test_katana() -> void:
 	var pivot := player.get_node("ModelPivot") as PlayerVisual
 	var hero := pivot.model
@@ -1904,7 +1774,6 @@ func _test_katana() -> void:
 		sn != null and ba != null and ba.bone_name == "WeaponSocket.R"
 		and sn.transform.is_equal_approx(Transform3D.IDENTITY) and old_hidden, "sword=%s" % sn)
 
-	# Outline and glow.
 	var mats: Array = hero.get("sword_mats")
 	var outlined := not mats.is_empty()
 	for m in mats:
@@ -1922,7 +1791,7 @@ func _test_katana() -> void:
 		outlined and glowing >= 2 and bl > 0.95 and bl < 1.2,
 		"outlined=%s glowing=%d blade=%.2f m" % [outlined, glowing, bl])
 
-	# Run for a while: the tip must stay above the ground (the Run clip alone dips it about 0.14 m).
+	# the run clip alone dips the tip about 0.14 m
 	var sp: SwingPose = hero.get("swing_pose")
 	player.teleport(Vector3(-9.5, 0, 9.0))
 	await steps(5)
@@ -1936,13 +1805,11 @@ func _test_katana() -> void:
 	check("katana: the tip clears the ground while running (hand lifted, blade not shortened)",
 		sp.min_tip_y > 0.02 and sp.min_tip_y < 10.0, "lowest tip %.3f m" % sp.min_tip_y)
 
-	# The slash trail is as long as the blade.
 	var sl := _sl()
 	check("slash trail length follows the katana", absf(sl.blade_len() - bl) < 0.001,
 		"trail blade=%.2f" % sl.blade_len())
 
 
-# Calm ground: one even tan, all variation scaled by ONE theme value (and slider).
 func _test_ground_calm() -> void:
 	var th := JunkTheme.get_default()
 	var panel: DebugPanel = main.get("panel")
@@ -1954,7 +1821,6 @@ func _test_ground_calm() -> void:
 		and absf(1.0 - th.damp_tint.v) < 0.08 and th.gravel_density < 0.15,
 		"lum=%.2f sat=%.2f sweep=%.3f" % [lum, sat, th.sweep])
 
-	# GROUND VAR slider.
 	var s := panel.sliders["ground_var"] as FSlider
 	s.set_from_ratio(0.0)
 	var flat := Looks.ground_variation()
@@ -1966,10 +1832,6 @@ func _test_ground_calm() -> void:
 		"0 -> %.2f, mid -> %.2f" % [flat, back])
 
 
-# ---- junk: bounce, clang, stun
-
-
-# An open spot (nothing solid within r, robots farther than r and 1.5 m), or INF.
 func _open_spot(r: float, skip := Vector3.INF) -> Vector3:
 	var space := player.get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -1997,7 +1859,6 @@ func _open_spot(r: float, skip := Vector3.INF) -> Vector3:
 	return Vector3.INF
 
 
-# A real crate prop placed at `at` for a test.
 func _test_crate(at: Vector3) -> JunkProp:
 	var c := (load("res://props/crate.tscn") as PackedScene).instantiate() as JunkProp
 	c.name = "TestCrate"
@@ -2006,7 +1867,6 @@ func _test_crate(at: Vector3) -> JunkProp:
 	return c
 
 
-# Hinge at p facing north (-Z), idle, ready to swing.
 func _stand(p: Vector3) -> void:
 	await _settle_slash()
 	_sl().set_mode(0)
@@ -2018,12 +1878,10 @@ func _stand(p: Vector3) -> void:
 	await steps(20)
 
 
-# Straight line left to right, `ahead` m north of Hinge, then lift.
 func _swing_across(ahead: float, half := 1.8) -> void:
 	await _draw_line(_seg(Vector3(-half, 0, -ahead), Vector3(half, 0, -ahead), 12))
 
 
-# Wait for a slasher state, true if it got there.
 func _wait_state(st: int, max_frames := 400) -> bool:
 	var sl := _sl()
 	for i in max_frames:
@@ -2033,7 +1891,6 @@ func _wait_state(st: int, max_frames := 400) -> bool:
 	return sl.state == st
 
 
-# A swing into a crate: bounce at the contact, sparks and kick, stun, recoil, dizzy stars.
 func _test_clang_crate() -> void:
 	var sl := _sl()
 	var p := _open_spot(3.2)
@@ -2043,7 +1900,6 @@ func _test_clang_crate() -> void:
 	var crate := _test_crate(p + Vector3(0, 0, -1.7))
 	await _stand(p)
 
-	# Swing into it.
 	var b0 := sl.bounces
 	var c0 := sl.cuts
 	var stops0 := sl.juice.hitstops
@@ -2052,7 +1908,6 @@ func _test_clang_crate() -> void:
 	var hit := await _wait_state(Slasher.STUN, 200)
 	var lc := sl.last_clang
 	var tip_c: Vector3 = lc.get("tip", Vector3.ZERO)
-	# The tip at the contact must still be outside the crate (the swing stopped at the touch).
 	var local := crate.global_transform.affine_inverse() * tip_c
 	var inside := absf(local.x) < 0.5 - 0.02 and absf(local.z) < 0.5 - 0.02 and local.y < 1.0
 	var at: Vector3 = lc.get("at", Vector3.ZERO)
@@ -2068,7 +1923,6 @@ func _test_clang_crate() -> void:
 		"sparks=%d hitstops=%d shake=%.2f" % [
 			sl.clang.last_spark_count, sl.juice.hitstops - stops0, sl.juice._shake_amp])
 
-	# The stun: game time from the contact until Hinge is free again.
 	var from_tip := sl._bounce_from
 	var mdir := sl._bounce_dir
 	var stun_game := 0.0
@@ -2086,7 +1940,7 @@ func _test_clang_crate() -> void:
 		wobble = maxf(wobble, sl.pose().stagger)
 	var stun_ok := (absf(stun_game + sl.get_physics_process_delta_time() - sl.settings.stun_time) < 0.035
 		or absf(stun_game - sl.settings.stun_time) < 0.035)
-	check("clang: HINGE is stunned for STUN TIME (0.3 s) and then free",
+	check("clang: the player is stunned for STUN TIME (0.3 s) and then free",
 		absf(sl.settings.stun_time - 0.3) < 0.001 and stun_ok and sl.state == Slasher.IDLE
 		and not player.stunned, "stunned %.3f s of game time" % stun_game)
 	check("clang: the blade recoils back along the line, the body wobbles, dizzy stars",
@@ -2097,7 +1951,6 @@ func _test_clang_crate() -> void:
 	await steps(2)
 
 
-# Stick and draw input do nothing while stunned, both work again after.
 func _test_clang_input_ignored() -> void:
 	var sl := _sl()
 	var p := _open_spot(3.2)
@@ -2111,7 +1964,6 @@ func _test_clang_input_ignored() -> void:
 	var face0 := player.facing
 	var swings0 := sl.swings
 
-	# The stick (the test drives the same input the stick gives) and a new stroke while stunned.
 	player.use_override = true
 	player.override_input = Vector2(1, 0)
 	_touch(_px(Vector3(-1.0, 0, 0.8)), true)
@@ -2135,7 +1987,6 @@ func _test_clang_input_ignored() -> void:
 		"moved %.3f m in %d frames, swings +%d, state=%d ignored=%s" % [
 			moved_in_stun, frames, sl.swings - swings0, sl.state, ignored])
 
-	# Free again: the same stick input moves him, a new stroke draws.
 	await steps(20)
 	var moved_after := player.global_position.distance_to(pos0)
 	player.override_input = Vector2.ZERO
@@ -2147,13 +1998,12 @@ func _test_clang_input_ignored() -> void:
 	var draws := sl.state == Slasher.DRAW
 	_touch(_px(Vector3(0.0, 0, -1.2)), false)
 	await _wait_idle(400)
-	check("clang: after the stun HINGE moves and swings again", moved_after > 0.2 and draws,
+	check("clang: after the stun the player moves and swings again", moved_after > 0.2 and draws,
 		"moved %.2f m, new stroke=%s" % [moved_after, draws])
 	crate.queue_free()
 	await _settle_slash()
 
 
-# First pushable body whose prop script path contains `kind`.
 func _pushable(kind: String) -> RigidBody3D:
 	for n in get_tree().get_nodes_in_group("pushable"):
 		var rb := n as RigidBody3D
@@ -2166,7 +2016,6 @@ func _pushable(kind: String) -> RigidBody3D:
 	return null
 
 
-# Move a rigid body (keeps its height) and stop it.
 func _place_rb(rb: RigidBody3D, at: Vector3) -> void:
 	rb.global_position = Vector3(at.x, rb.global_position.y, at.z)
 	rb.linear_velocity = Vector3.ZERO
@@ -2174,7 +2023,6 @@ func _place_rb(rb: RigidBody3D, at: Vector3) -> void:
 	rb.sleeping = false
 
 
-# One swing through the dummy then a drum: cut first, then the clang and a shove.
 func _test_clang_dummy_then_barrel() -> void:
 	var sl := _sl()
 	var d := sl.spawner.dummy if sl.spawner != null else null
@@ -2190,7 +2038,6 @@ func _test_clang_dummy_then_barrel() -> void:
 	d.global_position = p + Vector3(-0.7, 0, -1.5)
 	await _stand(p)
 
-	# Record the order of cut / clang events through one swing.
 	var order: Array[String] = []
 	var on_cut := func(_dd: CyborgDummy, _r: String) -> void: order.append("cut")
 	var on_clang := func(_a: Vector3, _p: Node3D, _k: float) -> void: order.append("clang")
@@ -2200,7 +2047,7 @@ func _test_clang_dummy_then_barrel() -> void:
 	var start := barrel.global_position
 	await _swing_across(1.5, 1.9)
 	await _wait_state(Slasher.STUN, 200)
-	await _wait_idle(600)   # The clang hit-stop is real time: let the game clock run past the stun.
+	await _wait_idle(600)   # the clang hit-stop is real time, let the clock run past the stun
 	await steps(20)
 	sl.cut.disconnect(on_cut)
 	sl.clanged.disconnect(on_clang)
@@ -2212,14 +2059,12 @@ func _test_clang_dummy_then_barrel() -> void:
 		first_cut >= 0 and clang_at > first_cut and not cut_after and sl.bounces == b0 + 1
 		and sl.last_clang.get("collider") == barrel, "order=%s" % [order])
 
-	# The shove.
 	var moved := barrel.global_position - start
 	moved.y = 0.0
 	check("clang: a pushable drum gets a shove along the swing",
 		moved.length() > 0.12 and moved.x > 0.05 and sl.shoves > 0,
 		"moved %.2f m %s" % [moved.length(), moved])
 
-	# Put elements back.
 	await _wait_idle(400)
 	_place_rb(barrel, home)
 	if is_instance_valid(d) and d.alive:
@@ -2227,7 +2072,6 @@ func _test_clang_dummy_then_barrel() -> void:
 	await _settle_slash()
 
 
-# A single lying tyre is below junk HEIGHT, the blade swings over it.
 func _test_clang_tyre() -> void:
 	var sl := _sl()
 	var tyre := _pushable("tire_stack")
@@ -2243,7 +2087,6 @@ func _test_clang_tyre() -> void:
 	var s0 := sl.shoves
 	var start := tyre.global_position
 
-	# Swing, note any stun, did it run the full line.
 	await _swing_across(1.6)
 	var stunned := false
 	for i in 120:
@@ -2264,7 +2107,6 @@ func _test_clang_tyre() -> void:
 	await _settle_slash()
 
 
-# A real tyre stack of `count` tyres placed at `at` for a test.
 func _test_tyres(at: Vector3, count: int) -> JunkProp:
 	var t := (load("res://props/tire_stack.tscn") as PackedScene).instantiate() as JunkProp
 	t.name = "TestTyres%d" % count
@@ -2274,7 +2116,6 @@ func _test_tyres(at: Vector3, count: int) -> JunkProp:
 	return t
 
 
-# Stacked tyres reach above the knee, so they clang.
 func _test_clang_tyre_stack() -> void:
 	var sl := _sl()
 	var p := _open_spot(3.2)
@@ -2295,8 +2136,6 @@ func _test_clang_tyre_stack() -> void:
 	await _settle_slash()
 
 
-# Only junk the blade really reaches: high junk HEIGHT passes over a crate's low ray,.
-# But a really low blade still clips a lying tyre.
 func _test_clang_low_swing() -> void:
 	var sl := _sl()
 	var p := _open_spot(3.2)
@@ -2307,11 +2146,11 @@ func _test_clang_low_swing() -> void:
 	var space := player.get_world_3d().direct_space_state
 	var gy := player.global_position.y
 
-	# A high blade (0.8 m) passing over the tyre: no contact.
+	# high blade, 0.8 m over the tyre
 	var hi := sl.prop_contact(p + Vector3(-0.3, gy + 1.0, -0.3), p + Vector3(-1.8, gy + 0.8, -1.6),
 		p + Vector3(0.3, gy + 1.0, -0.3), p + Vector3(1.8, gy + 0.8, -1.6))
 
-	# A really low blade (tip 0.15 m, hand 0.35 m, a deep crouch): it clips the tyre.
+	# tip 0.15 m, hand 0.35 m, a deep crouch
 	var lo := sl.prop_contact(p + Vector3(-0.3, gy + 0.35, -0.6),
 		p + Vector3(-1.8, gy + 0.15, -1.6), p + Vector3(0.3, gy + 0.35, -0.6),
 		p + Vector3(1.8, gy + 0.15, -1.6))
@@ -2322,7 +2161,6 @@ func _test_clang_low_swing() -> void:
 	await steps(2)
 
 
-# A thin 8 cm post as junk: a light pole with its collision swapped for a thin cylinder.
 func _thin_post(at: Vector3) -> JunkProp:
 	var jp := (load("res://props/light_pole.tscn") as PackedScene).instantiate() as JunkProp
 	jp.name = "TestPost"
@@ -2342,7 +2180,6 @@ func _thin_post(at: Vector3) -> JunkProp:
 	return jp
 
 
-# A fast blade never skips through a thin post.
 func _test_clang_no_tunnel() -> void:
 	var sl := _sl()
 	var p := _open_spot(3.2)
@@ -2351,7 +2188,6 @@ func _test_clang_no_tunnel() -> void:
 	var post := _thin_post(p + Vector3(0.3, 0, -1.5))
 	await steps(3)
 
-	# The sweep itself: one 3.8 m jump past the post in a single frame.
 	var h0 := p + Vector3(-0.3, 1.0, -0.3)
 	var h1 := p + Vector3(0.3, 1.0, -0.3)
 	var t0 := p + Vector3(-1.9, 0.8, -1.5)
@@ -2363,7 +2199,7 @@ func _test_clang_no_tunnel() -> void:
 		naive and not c.is_empty() and c.get("prop") == post and float(c.get("f", 1.0)) < 0.7,
 		"found=%s f=%.2f" % [not c.is_empty(), float(c.get("f", -1.0))])
 
-	# A real swing at the fastest SWING SPEED (60 m/s, full ease = the fastest peak).
+	# swing_ease 1 is the fastest peak
 	var speed0 := sl.settings.swing_speed
 	var ease0 := sl.settings.swing_ease
 	await _stand(p)
@@ -2373,15 +2209,13 @@ func _test_clang_no_tunnel() -> void:
 	await _swing_across(1.5, 1.9)
 	var hit := await _wait_state(Slasher.STUN, 200)
 
-	# Where the post sits along the line (the tip must not have passed it).
-	var post_s := 1.9 + 0.3
+	var post_s := 1.9 + 0.3   # the post along the line
 	check("no tunnelling: a max-speed swing still stops at a thin post",
 		hit and sl.bounces == b0 + 1 and sl.last_clang.get("prop") == post
 		and sl.swing_s <= post_s + 0.12,
 		"s=%.2f post at %.2f speed=%.0f m/s" % [
 			sl.swing_s, post_s, float(sl.last_clang.get("speed", 0.0))])
 
-	# Put the settings back.
 	await _wait_idle(400)
 	sl.settings.swing_speed = speed0
 	sl.settings.swing_ease = ease0
@@ -2389,7 +2223,6 @@ func _test_clang_no_tunnel() -> void:
 	await _settle_slash()
 
 
-# Clang sliders exist and land in COPY VALUES.
 func _test_clang_settings() -> void:
 	var sl := _sl()
 	var st := load("res://settings/slash.tres") as SlashSettings

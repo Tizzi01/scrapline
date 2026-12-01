@@ -1,6 +1,6 @@
 @tool
 extends JunkProp
-# Wooden crate or a small stack, solid box per crate (never walk onto it).
+# wooden crate or a small stack
 
 @export_range(0.4, 2.0) var size := 1.0:
 	set(v):
@@ -27,7 +27,7 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 	var y := 0.0
 
 	if stack >= 2:
-		# The modelled stack: a crate and a smaller one turned on top (1 m model, scaled).
+		# 1 m model, scaled
 		art(kit, "crate", "crate_stack", Transform3D(sc, Vector3.ZERO), cols)
 		shapes.append(box_shape(Vector3(size, size, size), Vector3(0, size * 0.5, 0)))
 		var s2 := size * 0.86
@@ -39,7 +39,6 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 		shapes.append(box_shape(Vector3(size, size, size), Vector3(0, size * 0.5, 0)))
 		y = size
 
-	# Third crate on top, smaller and twisted.
 	if stack >= 3:
 		var s3 := size * rng.randf_range(0.66, 0.74)
 		var off := Vector3(rng.randf_range(-0.06, 0.06), y, rng.randf_range(-0.06, 0.06))

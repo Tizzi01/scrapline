@@ -1,12 +1,12 @@
 @tool
 extends JunkProp
-# Oil drum, upright ones can be pushable (stays upright), tipped ones are static.
+# oil drum, tipped ones are static
 
 @export var tipped := false:
 	set(v):
 		tipped = v
 		_changed()
-@export var paint := Color(0, 0, 0, 0): ## Alpha 0 = pick from the theme.
+@export var paint := Color(0, 0, 0, 0):   # alpha 0 = theme pick
 	set(v):
 		paint = v
 		_changed()
@@ -25,14 +25,13 @@ func footprint() -> float:
 
 
 func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkTheme) -> void:
-	# Colour: 2 in 4 paint, else rust or oily steel.
 	var base_col := paint
 	if base_col.a <= 0.0:
 		var pick := rng.randi() % 4
 		base_col = th.paint(rng) if pick < 2 else (th.rust if pick == 2 else th.oil.lerp(th.steel_dark, 0.5))
 	var cols := art_palette(th, JunkTheme.vary(base_col, rng), th.paint(rng))
 
-	# Rust rising from the ground, upright only.
+	# rust from the ground up
 	kit.use_low = rust > 0.0 and not tipped
 	kit.low_col = th.rust_dark
 	kit.low_h = 0.7 * rust

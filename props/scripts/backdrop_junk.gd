@@ -1,7 +1,6 @@
 @tool
 extends Node3D
-# Filler junk outside the fence: bales and tyre stacks, one MultiMesh each, no collision.
-# Strip runs along local +X, `depth` deep toward local -Z.
+# filler junk outside the fence, strip along local +x, depth toward -z
 
 @export var length := 30.0:
 	set(v):
@@ -19,7 +18,7 @@ extends Node3D
 	set(v):
 		tires = v
 		_rebuild()
-@export_range(0.0, 1.0) var darken := 0.25: ## Outside elements sits a part darker (depth by value).
+@export_range(0.0, 1.0) var darken := 0.25:
 	set(v):
 		darken = v
 		_rebuild()
@@ -45,14 +44,13 @@ func _rebuild() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = variation if variation != 0 else hash(name) + 7
 
-	# One bale mesh in white-ish so per-instance colour tints it.
+	# white mesh, the instance colour does the tint
 	var bk := MeshKit.new(rng, th)
 	var white := JunkTheme.new()
 	white.paints = PackedColorArray([Color(1, 1, 1), Color(0.9, 0.9, 0.88), Color(0.8, 0.8, 0.78)])
 	white.rust = Color(0.85, 0.85, 0.85)
 	BaleStack.bale_parts(bk, Transform3D(), 1.35, rng, white, 0.3)
 
-	# Two-tyre stack, also white.
 	var tk := MeshKit.new(rng, th)
 	var tcols := PropArt.palette(white, Color(1, 1, 1), Color(1, 1, 1))
 	tcols[PropArt.RUBBER] = Color(1, 1, 1)
@@ -62,7 +60,6 @@ func _rebuild() -> void:
 		var part := "tyre" if i == 0 else "tyre_worn"
 		PropArt.add(tk, "tyre", part, Transform3D(tb, pos), tcols, 0.0, white)
 
-	# Per-instance colours, darkened.
 	var k := 1.0 - darken
 	var bale_col := func(c_rng: RandomNumberGenerator) -> Color:
 		var c := th.paint(c_rng) if c_rng.randf() > 0.35 else th.rust
@@ -76,7 +73,6 @@ func _rebuild() -> void:
 	_multi(tk.commit(), tires, rng, tire_col)
 
 
-# Scatter and copies of mesh over the strip.
 func _multi(mesh: Mesh, n: int, rng: RandomNumberGenerator, colour: Callable) -> void:
 	if n <= 0:
 		return
@@ -94,7 +90,7 @@ func _multi(mesh: Mesh, n: int, rng: RandomNumberGenerator, colour: Callable) ->
 	var mmi := MultiMeshInstance3D.new()
 	mmi.multimesh = mm
 	mmi.material_override = Looks.solid()
-	# No shadows, it's dark out there anyway (saves a draw call).
+	# no shadows, dark out there anyway
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.set_meta("generated", true)
 	add_child(mmi)

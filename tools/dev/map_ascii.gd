@@ -1,6 +1,5 @@
 extends SceneTree
-# Dev: prints the yard as text, '#' blocked, '.' open, 'o' pocket, 'S' spawn, plus the open share.
-# Godot --headless --path . --fixed-fps 60 -s res://tools/dev/map_ascii.gd.
+# the yard as text, # blocked . open o pocket S spawn
 const R := 0.38
 const STEP := 0.5
 var main: Node
@@ -20,7 +19,6 @@ func _process(_d: float) -> bool:
 	if frames < 10:
 		return false
 
-	# Player-sized cylinder query.
 	var player: Node3D = main.get_node("Player")
 	var space := (player as CollisionObject3D).get_world_3d().direct_space_state
 	var q := PhysicsShapeQueryParameters3D.new()
@@ -30,7 +28,6 @@ func _process(_d: float) -> bool:
 	q.shape = s
 	q.exclude = [(player as CollisionObject3D).get_rid()]
 
-	# Which centre spots are free (rigid props, walls and enemies don't count).
 	var hx := ch.arena_size.x * 0.5 - R
 	var hz := ch.arena_size.y * 0.5 - R
 	var nx := int(hx * 2.0 / STEP)
@@ -49,7 +46,7 @@ func _process(_d: float) -> bool:
 					blocked = true
 			free[Vector2i(i, j)] = not blocked
 
-	# Draw it, 'o' = free but boxed in on 3+ sides.
+	# o = boxed in on 3+ sides
 	var n_free := 0
 	var lines := []
 	for j in nz + 1:
@@ -81,7 +78,7 @@ func _process(_d: float) -> bool:
 	return true
 
 
-# Free spots (0.25 m grid) not inside any 2 x 2 m all-free square = a lane under ~2.8 m wide.
+# a lane under ~2.8 m wide
 func narrow_cells(
 	space: PhysicsDirectSpaceState3D, q: PhysicsShapeQueryParameters3D, hx: float, hz: float
 ) -> String:

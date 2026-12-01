@@ -1,6 +1,6 @@
 @tool
 extends JunkProp
-# Stack of tyres, a single tyre (count 1) can be pushable.
+# stack of tyres
 
 @export_range(1, 7) var count := 3:
 	set(v):
@@ -17,7 +17,7 @@ func can_push() -> bool:
 
 
 func casts_shadow() -> bool:
-	return count > 1  # A single lying tyre is 25 cm tall: the ground stain grounds it.
+	return count > 1  # one tyre is 25 cm, the stain grounds it
 
 
 func push_mass() -> float:
@@ -32,19 +32,17 @@ func _build(kit: MeshKit, shapes: Array, rng: RandomNumberGenerator, th: JunkThe
 	kit.ao_h = 0.7
 	var cols := art_palette(th, th.rubber, th.paint(rng))
 	cols[PropArt.RUBBER] = main_col(JunkTheme.vary(th.rubber, rng, 0.15))
-	var step := radius * 0.54 * 0.97   # Model: 1 m radius, 0.54 m tall.
+	var step := radius * 0.54 * 0.97   # model is 1 m radius, 0.54 m tall
 	var sc := Vector3.ONE * radius
 	var n := count
 	var y := 0.0
 
-	# 4+ starts with the modelled slumped stack of four.
 	if count >= 4:
 		var turn := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(sc)
 		art(kit, "tyre", "tyre_stack", Transform3D(turn, Vector3.ZERO), cols)
 		n = count - 4
 		y = 4.0 * step
 
-	# The rest one by one, slightly off and tilted, alternating worn / new.
 	for i in n:
 		var off := Vector3(rng.randf_range(-0.05, 0.05), y + i * step, rng.randf_range(-0.05, 0.05))
 		var tilt_x := deg_to_rad(rng.randf_range(-2.5, 2.5))

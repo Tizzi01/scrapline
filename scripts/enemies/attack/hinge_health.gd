@@ -1,7 +1,5 @@
 class_name HingeHealth
 extends Node
-# Hinge's hearts, getting hit, knockback and respawn.
-# Lives as a child of the Player, the AttackDirector adds it.
 
 signal changed(hp: int, max_hp: int)
 signal died
@@ -27,7 +25,6 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	invuln = maxf(0.0, invuln - delta)
 
-	# Knockback slide, walls still block it.
 	if knock_t > 0.0:
 		knock_t -= delta
 		player.move_and_collide(knock * delta)
@@ -43,7 +40,6 @@ func take_hit(dmg: int, dir: Vector3) -> void:
 	invuln = settings.invuln_time
 	changed.emit(hp, settings.max_hp)
 
-	# Shove him away from the robot, short stun.
 	player.stunned = true
 	knock = dir * settings.knockback / 0.15
 	knock_t = 0.15
@@ -55,14 +51,12 @@ func take_hit(dmg: int, dir: Vector3) -> void:
 		_die()
 
 
-# Quick squash so the hit reads.
 func _squash() -> void:
 	var tw := create_tween()
 	tw.tween_property(player.pivot, "scale", base_scale * Vector3(1.25, 0.8, 1.25), 0.05)
 	tw.tween_property(player.pivot, "scale", base_scale, 0.18).set_trans(Tween.TRANS_BACK)
 
 
-# Flatten, wait, pop back up with full hearts.
 func _die() -> void:
 	alive = false
 	player.stunned = true
@@ -82,7 +76,6 @@ func _respawn() -> void:
 	changed.emit(hp, settings.max_hp)
 
 
-# Red flash on Hinge and tiny freeze and camera shake so you feel it.
 func _hurt_fx(dir: Vector3) -> void:
 	var juice := get_tree().current_scene.get_node_or_null("Slash/Juice") as Juice
 	if juice != null:
@@ -98,7 +91,6 @@ func _hurt_fx(dir: Vector3) -> void:
 	for m in meshes:
 		(m as MeshInstance3D).material_overlay = red
 
-	# Clear it after a blink.
 	await get_tree().create_timer(0.12).timeout
 	for m in meshes:
 		if is_instance_valid(m):

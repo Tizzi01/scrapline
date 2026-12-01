@@ -1,16 +1,15 @@
 class_name GooFx
 extends Node3D
-# Glowing green goo: cartoony drop bursts and flat ground splats that pop in and fade (never gore).
-# Colours from the theme, amounts from slash.tres, everything calls burst() on the one GooFx.
+# glowing green goo, cartoony, never gore
 
 @export var max_splats := 40
-@export var drops_per_burst := 22      ## At goo_amount 1.
-@export var splats_per_burst := 4      ## At goo_amount 1.
-@export var splat_size := Vector2(0.16, 0.42)  ## Min / max radius (m).
+@export var drops_per_burst := 22      # at goo_amount 1
+@export var splats_per_burst := 4
+@export var splat_size := Vector2(0.16, 0.42)
 
 var settings: SlashSettings
 var splats: Array[Node3D] = []
-var bursts := 0                         # Counters (tests).
+var bursts := 0                         # tests
 static var _drop_mat: StandardMaterial3D
 static var _splat_mat: StandardMaterial3D
 static var _drop_mesh: SphereMesh
@@ -60,7 +59,6 @@ static func drop_mesh() -> SphereMesh:
 	return _drop_mesh
 
 
-# Burst at pos, flying mostly along the flat cut dir and up.
 func burst(pos: Vector3, dir: Vector3, strength := 1.0) -> void:
 	var amt := (settings.goo_amount if settings != null else 1.0) * strength * Quality.goo_scale
 	if amt <= 0.01:
@@ -69,7 +67,6 @@ func burst(pos: Vector3, dir: Vector3, strength := 1.0) -> void:
 	var d := Vector3(dir.x, 0.0, dir.z)
 	d = d.normalized() if d.length() > 0.01 else Vector3.FORWARD
 
-	# The drops.
 	var p := CPUParticles3D.new()
 	p.name = "GooBurst"
 	p.mesh = drop_mesh()
@@ -88,7 +85,6 @@ func burst(pos: Vector3, dir: Vector3, strength := 1.0) -> void:
 	p.scale_amount_min = 0.55
 	p.scale_amount_max = 1.5
 
-	# Shrink out at the end.
 	var curve := Curve.new()
 	curve.add_point(Vector2(0.0, 1.0))
 	curve.add_point(Vector2(0.7, 0.85))
@@ -100,18 +96,16 @@ func burst(pos: Vector3, dir: Vector3, strength := 1.0) -> void:
 	p.emitting = true
 	get_tree().create_timer(p.lifetime + 0.3, false).timeout.connect(p.queue_free)
 
-	# Splats land a moment later where the drops come down (ahead of the cut, spread sideways).
 	var n := maxi(1, roundi(splats_per_burst * amt))
 	var side := d.cross(Vector3.UP)
 	for i in n:
 		var dist := _rng.randf_range(0.25, 1.7) * (0.6 + 0.4 * minf(amt, 2.0))
 		var at := Vector3(pos.x, 0.0, pos.z) + d * dist + side * _rng.randf_range(-0.6, 0.6)
-		var r := _rng.randf_range(splat_size.x, splat_size.y) * (0.75 if i > 0 else 1.15)  # First one bigger.
+		var r := _rng.randf_range(splat_size.x, splat_size.y) * (0.75 if i > 0 else 1.15)  # first one bigger
 		var delay := 0.08 + dist * 0.12
 		get_tree().create_timer(delay, false).timeout.connect(splat.bind(at, r))
 
 
-# Short trickle of drops from a flying part, stops by itself.
 static func drip(parent: Node3D, seconds: float) -> CPUParticles3D:
 	var p := CPUParticles3D.new()
 	p.name = "GooDrip"
@@ -130,28 +124,25 @@ static func drip(parent: Node3D, seconds: float) -> CPUParticles3D:
 	parent.add_child(p)
 	p.emitting = true
 
-	# Turn it off after `seconds`.
 	parent.get_tree().create_timer(seconds, false).timeout.connect(func() -> void:
 		if is_instance_valid(p):
 			p.emitting = false)
 	return p
 
 
-# One flat goo splat on the ground (pops in, stays, fades).
 func splat(at: Vector3, radius: float) -> Node3D:
 	var th := JunkTheme.get_default()
 	var mi := MeshInstance3D.new()
 	mi.name = "GooSplat"
-	mi.mesh = _pooled_splat(th)   # A few unit shapes built once (no mesh building per splat).
+	mi.mesh = _pooled_splat(th)
 	var mat := splat_material().duplicate() as StandardMaterial3D
 	mi.material_override = mat
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
-	mi.global_position = Vector3(at.x, 0.018 + 0.0015 * (splats.size() % 6), at.z)  # Tiny y steps, no z-fight.
+	mi.global_position = Vector3(at.x, 0.018 + 0.0015 * (splats.size() % 6), at.z)  # tiny y steps, no z-fight
 	mi.rotation.y = _rng.randf_range(0.0, TAU)
 	mi.scale = Vector3(0.2 * radius, 1.0, 0.2 * radius)
 
-	# Pop, hold, fade, free.
 	var life := settings.splat_life if settings != null else 6.0
 	var tw := mi.create_tween()
 	tw.tween_property(mi, "scale", Vector3(1.15 * radius, 1.0, 1.15 * radius), 0.07)
@@ -162,7 +153,6 @@ func splat(at: Vector3, radius: float) -> Node3D:
 		splats.erase(mi)
 		mi.queue_free())
 
-	# Cap, oldest go first.
 	splats.append(mi)
 	while splats.size() > mini(max_splats, Quality.max_splats):
 		var old: Node3D = splats.pop_front()
@@ -185,7 +175,6 @@ func _splat_mesh(radius: float, th: JunkTheme) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 
-	# Wobbly lobed outline.
 	var segs := 20
 	var ph := _rng.randf_range(0.0, TAU)
 	var lob := _rng.randi_range(4, 7)
@@ -195,10 +184,9 @@ func _splat_mesh(radius: float, th: JunkTheme) -> ArrayMesh:
 		var f := 1.0 + 0.22 * sin(lob * a + ph) + 0.08 * sin(3.0 * a + ph * 2.0)
 		pts.append(Vector3(cos(a), 0, sin(a)) * radius * f)
 
-	# Fan from the centre, bright core to dark edge.
 	var core := th.goo.lerp(th.goo_dark, 0.15)
 	var edge := th.goo_dark
-	MeshKit.new()  # Makes sure MeshKit._wind is measured.
+	MeshKit.new()  # makes sure MeshKit._wind is measured
 	for i in segs:
 		var a := pts[i]
 		var b := pts[(i + 1) % segs]
@@ -211,7 +199,6 @@ func _splat_mesh(radius: float, th: JunkTheme) -> ArrayMesh:
 			st.set_normal(Vector3.UP)
 			st.add_vertex(tri[k])
 
-	# A few satellite drops.
 	for j in 3:
 		var a := _rng.randf_range(0.0, TAU)
 		var c := Vector3(cos(a), 0, sin(a)) * radius * _rng.randf_range(1.25, 1.6)

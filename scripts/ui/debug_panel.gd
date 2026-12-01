@@ -1,7 +1,6 @@
 class_name DebugPanel
 extends Control
-# Debug panels: CAMERA (camera and look sliders, presets, fps readout) and SLASH (every slash value).
-# Every slider shows "value (default x)", tap the value = back to default, RESET = all back.
+# CAMERA and SLASH debug panels
 
 var rig: CamRig
 var toggle: Button
@@ -10,33 +9,32 @@ var copy_box: TextEdit
 var copy_note: Label
 var fps_label: Label
 var outline_btn: Button
-var sliders := {}        # Key to FSlider.
-var values := {}         # Key to value Button (tap = default).
-var cam_defaults := {}   # Key to value at start (for RESET).
+var sliders := {}
+var values := {}
+var cam_defaults := {}
 var reset_btn: Button
-var preset_buttons := {} # Name to Button.
+var preset_buttons := {}
 var last_copy := ""
 var _fps_t := 0.0
-var on_look_changed: Callable  # Main.gd, re-applies the sun for the look.
-var sun: DirectionalLight3D     # Chapter sun for SHADOW SOFT, set before setup().
+var on_look_changed: Callable
+var sun: DirectionalLight3D   # set before setup()
 
-# ---- slash panel stuff (step 2)
 var slasher: Slasher
 var spawner: DummySpawner
 var stick: FloatStick
 var slash_toggle: Button
 var slash_panel: PanelContainer
-var slash_sliders := {}   # Key to FSlider.
-var slash_values := {}    # Key to value Button (tap = default).
-var slash_rows := {}      # Key to row VBox (name and value, slider, hint).
+var slash_sliders := {}
+var slash_values := {}
+var slash_rows := {}
 var slash_reset_btn: Button
 var advanced_btn: Button
 var advanced_box: VBoxContainer
 var advanced_open := false
-var mode_buttons := {}    # 0 / 1 to Button.
-var style_buttons := {}   # 0 draw then release / 1 live to Button.
-var quality_buttons := {} # -1 auto / 0 low / 1 med / 2 high -> Button
-var quality: Quality      # Main.gd sets it.
+var mode_buttons := {}
+var style_buttons := {}
+var quality_buttons := {}   # -1 auto, 0 low, 1 med, 2 high
+var quality: Quality
 var walker_btn: Button
 var slash_copy_box: TextEdit
 var slash_last_copy := ""
@@ -46,14 +44,12 @@ const ROWS := [
 	["distance", "DISTANCE", 8.0, 45.0, 0.5, "%.1f m"],
 	["fov", "FOV", 15.0, 75.0, 1.0, "%d deg"],
 	["smoothing", "SMOOTHING", 0.0, 0.6, 0.01, "%.2f s"],
-	["outline_width", "LINE WIDTH", 0.0, 0.08, 0.001, "%.3f m"],  # Theme outline_width, live.
-	["shadow_soft", "SHADOW SOFT", 0.0, 6.0, 0.1, "%.1f"],         # Theme shadow_blur, live.
-	["sun_height", "SUN HEIGHT", 15.0, 89.0, 1.0, "%d deg"],      # Theme sun_elevation, live.
-	["ground_var", "GROUND VAR", 0.0, 2.0, 0.05, "%.2f"],          # Theme ground_variation, live.
+	["outline_width", "LINE WIDTH", 0.0, 0.08, 0.001, "%.3f m"],
+	["shadow_soft", "SHADOW SOFT", 0.0, 6.0, 0.1, "%.1f"],
+	["sun_height", "SUN HEIGHT", 15.0, 89.0, 1.0, "%d deg"],
+	["ground_var", "GROUND VAR", 0.0, 2.0, 0.05, "%.2f"],
 ]
 
-
-# ---- camera panel
 
 func setup(r: CamRig) -> void:
 	rig = r
@@ -62,7 +58,6 @@ func setup(r: CamRig) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var top := UIStyle.top_inset(get_viewport_rect().size)
 
-	# Toggle button top right.
 	toggle = Button.new()
 	toggle.name = "CamToggle"
 	toggle.text = "CAMERA"
@@ -77,7 +72,6 @@ func setup(r: CamRig) -> void:
 	toggle.pressed.connect(func() -> void: set_open(not panel.visible))
 	add_child(toggle)
 
-	# The panel itself.
 	panel = PanelContainer.new()
 	panel.name = "CamPanel"
 	var sb := StyleBoxFlat.new()
@@ -98,13 +92,11 @@ func setup(r: CamRig) -> void:
 	v.add_theme_constant_override("separation", 6)
 	panel.add_child(v)
 
-	# Fps line.
 	fps_label = Label.new()
 	fps_label.add_theme_font_size_override("font_size", 28)
 	fps_label.add_theme_color_override("font_color", UIStyle.MUTED)
 	v.add_child(fps_label)
 
-	# Sliders, grab the start values first so RESET has them.
 	for row in ROWS:
 		cam_defaults[row[0]] = _value(row[0])
 	for row in ROWS:
@@ -133,7 +125,6 @@ func setup(r: CamRig) -> void:
 		sliders[key] = s
 		values[key] = vl
 
-	# Presets.
 	var ph := HBoxContainer.new()
 	ph.add_theme_constant_override("separation", 12)
 	for pname in ["TOP 90", "STEEP 70", "ARCHERO 55"]:
@@ -148,7 +139,6 @@ func setup(r: CamRig) -> void:
 		preset_buttons[pname] = b
 	v.add_child(ph)
 
-	# Outline / copy / reset row.
 	var oh := HBoxContainer.new()
 	oh.add_theme_constant_override("separation", 12)
 	outline_btn = Button.new()
@@ -174,19 +164,18 @@ func setup(r: CamRig) -> void:
 	oh.add_child(reset_btn)
 	v.add_child(oh)
 
-	# Copy box and note.
 	copy_box = TextEdit.new()
 	copy_box.name = "CopyBox"
 	copy_box.editable = false
 	copy_box.context_menu_enabled = true
-	copy_box.custom_minimum_size = Vector2(0, 124)  # Two lines, the line got longer.
+	copy_box.custom_minimum_size = Vector2(0, 124)
 	copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	v.add_child(copy_box)
 	copy_note = Label.new()
 	copy_note.add_theme_font_size_override("font_size", 26)
 	copy_note.add_theme_color_override("font_color", UIStyle.MUTED)
 	copy_note.autowrap_mode = TextServer.AUTOWRAP_WORD
-	copy_note.text = "Tap COPY VALUES, then paste the line to us. Tap a value to put that slider back to its default; RESET puts them all back."
+	copy_note.text = "tap a value to reset it, RESET resets all"
 	v.add_child(copy_note)
 
 	panel.visible = false
@@ -209,15 +198,12 @@ func set_open(on: bool) -> void:
 	sync()
 
 
-# ---- slash panel
-
 func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	slasher = sl
 	spawner = sp
 	stick = st
 	var top := UIStyle.top_inset(get_viewport_rect().size)
 
-	# Toggle, sits left of the CAMERA one.
 	slash_toggle = Button.new()
 	slash_toggle.name = "SlashToggle"
 	slash_toggle.text = "SLASH"
@@ -231,7 +217,6 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	slash_toggle.pressed.connect(func() -> void: set_slash_open(not slash_panel.visible))
 	add_child(slash_toggle)
 
-	# Panel and scroll.
 	slash_panel = PanelContainer.new()
 	slash_panel.name = "SlashPanel"
 	var sb := StyleBoxFlat.new()
@@ -258,7 +243,6 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	v.add_theme_constant_override("separation", 4)
 	scroll.add_child(v)
 
-	# Control mode buttons.
 	var mh := HBoxContainer.new()
 	mh.add_theme_constant_override("separation", 12)
 	for m in [[0, "A  STICK + DRAW"], [1, "B  ONE FINGER"]]:
@@ -274,10 +258,9 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 		mode_buttons[mm] = b
 	v.add_child(mh)
 
-	# Draw style buttons.
 	var sh := HBoxContainer.new()
 	sh.add_theme_constant_override("separation", 12)
-	for m in [[0, "DRAW, RELEASE"], [1, "LIVE"]]:   # Both modes: A swings, B dashes.
+	for m in [[0, "DRAW, RELEASE"], [1, "LIVE"]]:
 		var b := Button.new()
 		b.text = m[1]
 		b.toggle_mode = true
@@ -290,7 +273,6 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 		style_buttons[ss] = b
 	v.add_child(sh)
 
-	# Quality buttons.
 	var qh := HBoxContainer.new()
 	qh.add_theme_constant_override("separation", 8)
 	var ql := Label.new()
@@ -311,7 +293,6 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 		quality_buttons[qq] = b
 	v.add_child(qh)
 
-	# Walker / copy / reset row.
 	var bh := HBoxContainer.new()
 	bh.add_theme_constant_override("separation", 12)
 	walker_btn = Button.new()
@@ -338,20 +319,18 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	bh.add_child(slash_reset_btn)
 	v.add_child(bh)
 
-	# Copy box and note.
 	slash_copy_box = TextEdit.new()
 	slash_copy_box.editable = false
 	slash_copy_box.custom_minimum_size = Vector2(0, 150)
 	slash_copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	v.add_child(slash_copy_box)
 	var note := Label.new()
-	note.text = "Tap a value to put that slider back to its default. RESET puts every slider back."
+	note.text = "tap a value to reset it, RESET resets all"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD
 	note.add_theme_font_size_override("font_size", 24)
 	note.add_theme_color_override("font_color", UIStyle.MUTED)
 	v.add_child(note)
 
-	# Basic rows (row[7] = basic), then the advanced toggle and hidden box.
 	v.add_child(_heading("BASIC"))
 	advanced_box = VBoxContainer.new()
 	advanced_box.add_theme_constant_override("separation", 4)
@@ -374,14 +353,12 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	sync_slash()
 
 
-# One slash row: name and value on top, slider, plain hint under it.
 func _slash_row(row: Array) -> VBoxContainer:
 	var key: String = row[0]
 	var box := VBoxContainer.new()
 	box.name = "Row_" + key
 	box.add_theme_constant_override("separation", 0)
 
-	# Name and value.
 	var top := HBoxContainer.new()
 	var l := Label.new()
 	l.text = row[1]
@@ -393,7 +370,6 @@ func _slash_row(row: Array) -> VBoxContainer:
 	top.add_child(vl)
 	box.add_child(top)
 
-	# Slider.
 	var sl2 := FSlider.new()
 	sl2.custom_minimum_size = Vector2(0, 70)
 	sl2.name = "Slash_" + key
@@ -403,7 +379,6 @@ func _slash_row(row: Array) -> VBoxContainer:
 	sl2.changed.connect(func(val: float) -> void: _on_slash_slider(key, val))
 	box.add_child(sl2)
 
-	# Hint and gap.
 	var hint := Label.new()
 	hint.text = String(row[6])
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -429,7 +404,6 @@ func _heading(text: String) -> Label:
 	return h
 
 
-# Slider value as a flat button, tap = back to default.
 func _value_button(on_tap: Callable) -> Button:
 	var b := Button.new()
 	b.flat = true
@@ -441,9 +415,6 @@ func _value_button(on_tap: Callable) -> Button:
 	return b
 
 
-# ---- value text
-
-# "22.0 m/s (default 22.0)", value with unit, default as a plain number.
 static func value_text(fmt: String, val: float, def: float) -> String:
 	return "%s (default %s)" % [_fmt(fmt, val), _num(fmt, def)]
 
@@ -460,7 +431,6 @@ static func _num(fmt: String, val: float) -> String:
 	return pre + (spec % (roundi(val) if spec.ends_with("d") else val))
 
 
-# Changed values get the accent colour, the rest muted.
 static func _style_value(b: Button, changed: bool) -> void:
 	var c := UIStyle.accent() if changed else UIStyle.MUTED
 	for k in [
@@ -470,15 +440,12 @@ static func _style_value(b: Button, changed: bool) -> void:
 		b.add_theme_color_override(k, c)
 
 
-# ---- slash actions
-
 func set_advanced(on: bool) -> void:
 	advanced_open = on
 	advanced_box.visible = on
 	advanced_btn.text = ("HIDE ADVANCED" if on else "ADVANCED (%d more)" % advanced_box.get_child_count())
 
 
-# Every slash slider back to the start value (mode, style, quality stay).
 func reset_slash() -> void:
 	for row in SlashSettings.SLIDERS:
 		slasher.settings.set(row[0], slasher.defaults.get(row[0]))
@@ -490,7 +457,6 @@ func reset_slash_slider(key: String) -> void:
 	sync_slash()
 
 
-# Every camera slider back to the start value.
 func reset_camera() -> void:
 	for row in ROWS:
 		_on_slider(row[0], cam_defaults[row[0]])
@@ -520,7 +486,6 @@ func set_style(st: int) -> void:
 	sync_slash()
 
 
-# -1 = auto (from fps), 0 / 1 / 2 = low / med / high
 func set_quality(q: int) -> void:
 	if quality != null:
 		if q < 0:
@@ -545,7 +510,6 @@ func sync_slash() -> void:
 		return
 	var st := slasher.settings
 
-	# Sliders and value buttons.
 	for row in SlashSettings.SLIDERS:
 		var key: String = row[0]
 		var val: float = st.get(key)
@@ -555,7 +519,6 @@ func sync_slash() -> void:
 		vb.text = value_text(row[5], val, def)
 		_style_value(vb, absf(val - def) > float(row[4]) * 0.5)
 
-	# Toggle buttons.
 	for m in mode_buttons:
 		(mode_buttons[m] as Button).button_pressed = (m == st.mode)
 	for m in style_buttons:
@@ -576,19 +539,17 @@ func _on_slash_copy() -> void:
 	slash_copy_box.select_all()
 
 
-# ---- camera actions
-
 func _on_slider(key: String, val: float) -> void:
 	if key == "outline_width":
 		Looks.set_outline_width(val)
 	elif key == "sun_height":
-		JunkTheme.get_default().sun_elevation = val  # Runtime only, not saved.
+		JunkTheme.get_default().sun_elevation = val   # runtime only
 		if on_look_changed.is_valid():
 			on_look_changed.call()
 	elif key == "ground_var":
 		Looks.set_ground_variation(val)
 	elif key == "shadow_soft":
-		JunkTheme.get_default().shadow_blur = val   # Runtime only, survives OUTLINE ON/OFF.
+		JunkTheme.get_default().shadow_blur = val
 		if sun != null:
 			sun.shadow_blur = val
 	else:
@@ -649,17 +610,12 @@ func _on_copy() -> void:
 	last_copy = copy_values_text()
 	copy_box.text = last_copy
 	var ok := _to_clipboard(last_copy)
-	copy_note.text = (
-		"Copied. Paste it to us (it is also in the box above)." if ok
-		else "Select the text in the box above and copy it (Ctrl+C)."
-	)
+	copy_note.text = "copied" if ok else "ctrl+c the box above"
 	copy_box.select_all()
 
 
-# ---- clipboard + fps
-
 static func _to_clipboard(text: String) -> bool:
-	# Web build, only works on a secure page.
+	# web clipboard only on https
 	if OS.has_feature("web"):
 		var ok = JavaScriptBridge.eval(
 			"!!(window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText)", true
@@ -681,7 +637,7 @@ func _process(delta: float) -> void:
 	_fps_t -= delta
 	if _fps_t > 0.0 or panel == null or not panel.visible:
 		return
-	_fps_t = 0.5  # Refresh twice a second.
+	_fps_t = 0.5
 	var dc := RenderingServer.get_rendering_info(
 		RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME
 	)

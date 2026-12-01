@@ -1,7 +1,6 @@
 class_name StrokeLine
 extends MeshInstance3D
-# Dashed preview of the line being drawn, on the ground, follows Hinge.
-# Mesh only rebuilds when the line grows, dashes / cut / fade are shader uniforms.
+# dashes, cut and fade are shader uniforms
 
 const WIDTH := 0.075
 var am := ArrayMesh.new()
@@ -36,7 +35,6 @@ func follow(hero: Vector3) -> void:
 	global_position = Vector3(hero.x, 0.03, hero.z)
 
 
-# Rebuild from the stroke (call when it grew).
 func set_stroke(st: SwingStroke) -> void:
 	am.clear_surfaces()
 	shown_pts = st.size()
@@ -57,7 +55,7 @@ func set_stroke(st: SwingStroke) -> void:
 	uv.resize(n * 2)
 	idx.resize((n - 1) * 6)
 
-	# Two verts per point, either side of the line, uv.x = arc length.
+	# uv.x = arc length
 	for i in n:
 		var a := st.pts[maxi(0, i - 1)]
 		var b := st.pts[mini(n - 1, i + 1)]
@@ -69,7 +67,6 @@ func set_stroke(st: SwingStroke) -> void:
 		uv[i * 2] = Vector2(st.cum[i], 0.0)
 		uv[i * 2 + 1] = Vector2(st.cum[i], 1.0)
 
-	# Two tris per segment.
 	for i in n - 1:
 		var k := i * 6
 		idx[k] = i * 2
@@ -87,12 +84,10 @@ func set_stroke(st: SwingStroke) -> void:
 	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 
 
-# Blade passed `s` metres along the line, hide the part behind it.
 func set_cut(s: float) -> void:
 	mat.set_shader_parameter("cut_s", s)
 
 
-# Fade out over `seconds` (after the swing).
 func fade_out(seconds: float) -> void:
 	_fade_v = 1.0 / maxf(seconds, 0.01)
 
