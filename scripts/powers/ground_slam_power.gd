@@ -1,0 +1,65 @@
+class_name GroundSlamPower
+extends Power
+# shockwave ring + cuts all enemies within radius
+
+@export var radius: float = 5.5
+@export var shake_strength: float = 0.5
+@export var shake_duration: float = 0.5
+
+
+func _ready() -> void:
+	label = "SLAM"
+	cooldown_time = 9.0
+	key = 5
+
+
+func _activate(ctx: Dictionary) -> void:
+	var player := ctx.get("player") as Player
+	var spawner := ctx.get("spawner") as DummySpawner
+	var juice := ctx.get("juice") as Juice
+	if player == null or spawner == null:
+		return
+
+	var origin := player.global_position
+
+	_ring(origin)
+
+	if juice != null:
+		juice.shake(shake_strength, shake_duration)
+
+	await get_tree().physics_frame
+
+	for e in spawner.all():
+		if not e.alive:
+			continue
+		var diff := e.global_position - origin
+		diff.y = 0.0
+		if diff.length() > radius:
+			continue
+		var dir := diff.normalized() if diff.length() > 0.01 else Vector3(1, 0, 0)
+		dir.y = 0.3
+		e.apply_cut(["torso", "l_arm", "r_arm"], dir, 1.8)
+
+
+func _ring(origin: Vector3) -> void:
+	var p := CPUParticles3D.new()
+	p.emitting = true
+	p.one_shot = true
+	p.amount = 48
+	p.lifetime = 0.5
+	p.explosiveness = 1.0
+	p.spread = 5.0
+	p.direction = Vector3.ZERO
+	p.gravity = Vector3.ZERO
+	p.initial_velocity_min = 6.0
+	p.initial_velocity_max = 10.0
+	p.scale_amount_min = 0.1
+	p.scale_amount_max = 0.25
+	p.color = Color(0.9, 0.6, 0.15, 1.0)
+	p.emission_shape = CPUParticles3D.EMISSION_SHAPE_RING
+	p.emission_ring_radius = 0.3
+	p.emission_ring_height = 0.05
+	p.emission_ring_axis = Vector3.UP
+	get_tree().current_scene.add_child(p)
+	p.global_position = origin + Vector3.UP * 0.1
+	get_tree().create_timer(1.0, true, false, true).timeout.connect(p.queue_free)
