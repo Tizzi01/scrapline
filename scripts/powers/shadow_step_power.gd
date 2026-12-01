@@ -54,25 +54,33 @@ func _spawn_afterimages(player: Player) -> void:
 	var model: Node3D = player.get_node_or_null("ModelPivot") as Node3D
 	if model == null:
 		return
-
 	for i in afterimage_count:
-		var ghost := model.duplicate() as Node3D
-		if ghost == null:
-			continue
-		get_tree().current_scene.add_child(ghost)
-		ghost.global_transform = model.global_transform
+		_one_afterimage(model, float(i))
 
-		for mi in ghost.find_children("*", "MeshInstance3D", true, false):
-			var m := mi as MeshInstance3D
-			var mat := StandardMaterial3D.new()
-			mat.albedo_color = Color(0.24, 0.45, 1.0, 0.45 - i * 0.08)
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			m.material_override = mat
 
-		var delay := float(i) * 0.05
-		var tw := ghost.create_tween()
-		tw.tween_interval(delay)
-		tw.tween_property(ghost, "modulate:a", 0.0, 0.3)
-		tw.tween_callback(ghost.queue_free)
+func _one_afterimage(model: Node3D, idx: float) -> void:
+	var ghost := model.duplicate() as Node3D
+	if ghost == null:
+		return
+	get_tree().current_scene.add_child(ghost)
+	ghost.global_transform = model.global_transform
+
+	var init_a := 0.45 - idx * 0.07
+	var mats: Array[StandardMaterial3D] = []
+	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
+		var m := mi as MeshInstance3D
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.24, 0.45, 1.0, init_a)
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		m.material_override = mat
+		mats.append(mat)
+
+	var tw := create_tween()
+	tw.tween_interval(idx * 0.05)
+	tw.tween_method(func(a: float) -> void:
+		for mat in mats:
+			mat.albedo_color.a = a,
+		init_a, 0.0, 0.3)
+	tw.tween_callback(ghost.queue_free)

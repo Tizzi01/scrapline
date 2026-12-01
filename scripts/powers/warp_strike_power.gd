@@ -65,22 +65,28 @@ func _activate(ctx: Dictionary) -> void:
 
 
 func _ghost(player: Player) -> void:
-	var pivot := player.get_node_or_null("ModelPivot")
+	var pivot := player.get_node_or_null("ModelPivot") as Node3D
 	if pivot == null:
 		return
-	var ghost := pivot.duplicate()
+	var ghost := pivot.duplicate() as Node3D
+	if ghost == null:
+		return
 	get_tree().current_scene.add_child(ghost)
 	ghost.global_transform = pivot.global_transform
 
-	var mat := StandardMaterial3D.new()
-	mat.albedo_color = Color(0.6, 0.0, 0.9, 0.5)
-	mat.flags_unshaded = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mats: Array[StandardMaterial3D] = []
 	for mi in ghost.find_children("*", "MeshInstance3D", true, false):
+		var mat := StandardMaterial3D.new()
+		mat.albedo_color = Color(0.6, 0.0, 0.9, 0.5)
+		mat.flags_unshaded = true
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		(mi as MeshInstance3D).material_override = mat
+		mats.append(mat)
 
 	var tw := create_tween()
-	tw.tween_method(func(a: float) -> void: mat.albedo_color.a = a, 0.5, 0.0, 0.4)
+	tw.tween_method(func(a: float) -> void:
+		for mat in mats: mat.albedo_color.a = a,
+		0.5, 0.0, 0.4)
 	tw.tween_callback(ghost.queue_free)
 
 
