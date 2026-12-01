@@ -36,6 +36,7 @@ extends Resource
 @export_range(0.4, 1.8, 0.05) var max_stride := 1.0  ## longest lunge, foot to foot (m), past it he walks
 @export_range(0.1, 0.6, 0.01) var lunge_depth := 0.32  ## how low the hips may drop in a long lunge (m)
 @export_range(0.0, 1.0, 0.05) var blade_arc := 0.6  ## starts high, dips mid cut, rises at the end (m)
+@export_range(0.0, 1.5, 0.05) var stroke_follow := 1.0  ## how much the blade goes up and down with the shape u draw
 @export_range(0.0, 2.0, 0.05) var windup := 1.0  ## how far the blade is raised and pulled back first (x)
 @export_range(0.0, 2.0, 0.05) var follow_through := 1.0  ## how far the blade carries on past the line end (x)
 @export_range(0.0, 1.0, 0.05) var blade_snap := 0.35  ## blade trails the hand early, snaps ahead late
@@ -165,6 +166,8 @@ const SLIDERS := [
 		"how hard cut-off parts fly away", false],
 	["body_twist", "BODY TWIST", 0.0, 1.5, 0.05, "%.2f",
 		"how much his hips, waist and chest turn into the swing", false],
+	["stroke_follow", "STROKE FOLLOW", 0.0, 1.5, 0.05, "%.2f",
+		"how much the blade goes up and down with the shape you draw", false],
 	["waist_turn", "WAIST TURN", 30.0, 180.0, 5.0, "%d deg",
 		"how far he twists at the waist before his feet turn", false],
 	["settle", "SETTLE", 0.1, 1.0, 0.05, "%.2f",
