@@ -6,6 +6,9 @@ extends Resource
 @export_enum("STICK + DRAW", "ONE FINGER") var mode := 0
 @export_enum("DRAW THEN RELEASE", "LIVE") var draw_style := 0
 @export_range(1.0, 5.0, 0.05) var ring_radius := 2.6
+@export var dash_return := true
+@export_range(0.0, 6.0, 0.1) var dash_reach := 3.0
+@export_range(0.0, 1.0, 0.05) var return_delay := 0.15
 @export_range(0.25, 1.0, 0.05) var stroke_turns := 0.75   #ink = this x circumference, also caps the turn
 @export_range(0.0, 40.0, 1.0) var arm_px := 10.0
 @export_range(0.0, 1.0, 0.05) var min_stroke := 0.3
@@ -164,6 +167,8 @@ const SLIDERS := [
 		"how hard cut-off parts fly away", false],
 	["body_twist", "BODY TWIST", 0.0, 1.5, 0.05, "%.2f",
 		"how much his hips, waist and chest turn into the swing", false],
+	["dash_reach", "DASH REACH", 0.0, 6.0, 0.1, "%.1f m",
+		"how far past the ring he dashes out for a cut (then dashes back)", false],
 	["stroke_follow", "STROKE FOLLOW", 0.0, 1.5, 0.05, "%.2f",
 		"how much the blade goes up and down with the shape you draw", false],
 	["waist_turn", "WAIST TURN", 30.0, 180.0, 5.0, "%d deg",

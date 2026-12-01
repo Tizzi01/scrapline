@@ -7,7 +7,8 @@ signal swing_started
 signal swing_ended(length: float)
 signal clanged(at: Vector3, prop: Node3D, power: float)
 
-enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER, STUN, PLAN }
+enum { IDLE, ARMED, DRAW, SWING, DASH, RECOVER, STUN, PLAN, TRAVEL, HOME }
+# plan = one finger line drawn, dash on lift. travel and home = the far cut dash out and back
 enum { WIND, PATH, OVER }
 
 @export var tuning: SlashSettings
@@ -70,6 +71,9 @@ var _over_d := 0.1
 var _wind_from := Vector3.ZERO
 var _wind_h := 0.8
 var _back := Vector3.BACK
+var _stand := Vector3.INF   # far cut stand spot, INF = where he is
+var _home := Vector3.INF
+var _trip_t := 0.0
 var _hop := false
 var _arc_k := 1.0
 var _arc_c0 := 1.0
@@ -206,7 +210,17 @@ func press(screen: Vector2) -> void:
 
 	var rel := _start_world - hero_pos()
 	rel.y = 0.0
+
+	var d := rel.length()
+	if (settings.dash_return and not live_style() and d > settings.ring_radius
+			and d <= settings.ring_radius + settings.dash_reach):
+		_home = hero_pos()
+		_stand = _home + rel - rel / d * settings.ring_radius * 0.5
+		rel = _start_world - _stand
+		rel.y = 0.0
 	if not stroke.begin(rel, settings.ring_radius, max_len(), settings.max_rotation()):
+		_stand = Vector3.INF
+		_home = Vector3.INF
 		return
 	_meter_start = SwingRing.angle_of(rel)
 	ring.set_alpha(settings.ring_alpha_draw)
@@ -255,8 +269,13 @@ func release(_screen: Vector2) -> void:
 			state = IDLE
 	elif state == DRAW:
 		if stroke.length >= settings.min_stroke:
-			_begin_path_swing()
+			if _stand != Vector3.INF:
+				_start_trip()
+			else:
+				_begin_path_swing()
 		else:
+			_stand = Vector3.INF
+			_home = Vector3.INF
 			state = IDLE
 			line.clear()
 			_meter_off()
@@ -273,6 +292,8 @@ func cancel() -> void:
 	_finger_down = false
 	_drawing = false
 	state = IDLE
+	_stand = Vector3.INF
+	_home = Vector3.INF
 	juice.draw_slowmo = 1.0
 	juice._apply()
 
@@ -323,6 +344,8 @@ func blade_len() -> float:
 
 
 func hero_pos() -> Vector3:
+	if _stand != Vector3.INF:
+		return _stand   # far cut, the line hangs off the stand spot
 	return (Vector3(player.global_position.x, 0.0, player.global_position.z)
 			if player != null else Vector3.ZERO)
 
@@ -1302,6 +1325,57 @@ func _end_stun() -> void:
 	_drive(false)
 	swing_ended.emit(stroke_len)
 
+	if _home != Vector3.INF:
+		recover_left = 0.0
+		_start_home()
+
+
+func _start_trip() -> void:
+	state = TRAVEL
+	_trip_t = 0.0
+	if player != null:
+		player.collision_mask = Player.MASK_DASH
+		player.dash_to = Vector3(_stand.x, player.global_position.y, _stand.z)
+
+
+func _step_travel(dt: float) -> void:
+	_trip_t += dt
+	var p := Vector3(player.global_position.x, 0.0, player.global_position.z) if player != null else _stand
+	if p.distance_to(_stand) < 0.15 or _trip_t > 0.6:
+		if player != null:
+			player.dash_to = Vector3.INF
+			player.collision_mask = Player.MASK_NORMAL
+		_stand = p   # blocked, cut from where he got to
+		_begin_path_swing()
+
+
+func _start_home() -> void:
+	state = HOME
+	_trip_t = 0.0
+	_stand = Vector3.INF
+	stroke.reset()
+	line.clear()
+	if player != null:
+		player.collision_mask = Player.MASK_DASH
+		player.dash_to = Vector3(_home.x, player.global_position.y, _home.z)
+
+
+func _step_home(dt: float) -> void:
+	_trip_t += dt
+	recover_left -= dt
+	ring.set_ready(1.0 - maxf(recover_left, 0.0) / maxf(0.001, recover_total))
+	var p := Vector3(player.global_position.x, 0.0, player.global_position.z) if player != null else _home
+	if p.distance_to(_home) < 0.2 or _trip_t > 0.8:
+		if player != null:
+			player.dash_to = Vector3.INF
+			player.collision_mask = Player.MASK_NORMAL
+		_home = Vector3.INF
+		if recover_left > 0.0:
+			state = RECOVER
+		else:
+			state = IDLE
+			ring.set_ready(1.0)
+
 
 func _drive(active: bool, tip_w := Vector3.ZERO, tan := Vector3.ZERO, off := Vector3.ZERO,
 		drop := 0.0, hop := 0.0, hold := false) -> void:
@@ -1321,7 +1395,8 @@ func _drive(active: bool, tip_w := Vector3.ZERO, tan := Vector3.ZERO, off := Vec
 func _physics_process(dt: float) -> void:
 	if player != null:
 		ring.follow(player.global_position)
-		line.follow(player.global_position)
+		var h := hero_pos()
+		line.follow(Vector3(h.x, player.global_position.y, h.z))
 
 	if absf(ring.radius - settings.ring_radius) > 0.001:
 		ring.set_radius(settings.ring_radius)
@@ -1338,10 +1413,16 @@ func _physics_process(dt: float) -> void:
 		RECOVER:
 			recover_left -= dt
 			ring.set_ready(1.0 - recover_left / maxf(0.001, recover_total))
-			if recover_left <= 0.0:
+			if _home != Vector3.INF and recover_total - recover_left >= settings.return_delay:
+				_start_home()
+			elif recover_left <= 0.0:
 				state = IDLE
 				ring.set_ready(1.0)
 				stroke.reset()
+		TRAVEL:
+			_step_travel(dt)
+		HOME:
+			_step_home(dt)
 		DRAW:
 			pass
 		_:

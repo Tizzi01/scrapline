@@ -77,6 +77,8 @@ func _ready() -> void:
 	await _test_clang_low_swing()
 	await _test_clang_no_tunnel()
 
+	await _test_far_cut()
+
 	print("TESTS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
 
@@ -1073,9 +1075,12 @@ func _test_slash_mode_a() -> void:
 	await _wait_idle()
 
 	swings0 = sl.swings
+	var dash_was := sl.settings.dash_return
+	sl.settings.dash_return = false
 	await _draw_line(_seg(Vector3(r + 0.8, 0, 0), Vector3(0.5, 0, -0.5), 8))
 	await steps(3)
-	check("a stroke that starts outside the ring is ignored",
+	sl.settings.dash_return = dash_was
+	check("dash return off: a stroke that starts outside the ring is ignored",
 		sl.state == Slasher.IDLE and sl.swings == swings0 and sl.stroke.is_empty(),
 		"state=%d swings=%d" % [sl.state, sl.swings - swings0])
 
@@ -2069,6 +2074,35 @@ func _test_clang_dummy_then_barrel() -> void:
 	_place_rb(barrel, home)
 	if is_instance_valid(d) and d.alive:
 		d.global_position = d_home
+	await _settle_slash()
+
+
+func _test_far_cut() -> void:
+	var sl := _sl()
+	await _settle_slash()
+	player.teleport(Vector3(-4.0, 0, 7.5))
+	player.facing = 0.0
+	rig.snap()
+	await steps(40)
+	var home := Vector3(player.global_position.x, 0, player.global_position.z)
+	var swings0 := sl.swings
+	await _draw_line(_seg(Vector3(-0.9, 0, -3.6), Vector3(0.9, 0, -3.8), 10))
+	var went := 0.0
+	var traveled := false
+	var homed := false
+	for i in 400:
+		await steps(1)
+		var p := Vector3(player.global_position.x, 0, player.global_position.z)
+		went = maxf(went, p.distance_to(home))
+		traveled = traveled or sl.state == Slasher.TRAVEL
+		homed = homed or sl.state == Slasher.HOME
+		if i > 10 and sl.state == Slasher.IDLE:
+			break
+	var back := Vector3(player.global_position.x, 0, player.global_position.z).distance_to(home)
+	check("FAR CUT: a line past the ring, he ninja dashes out, cuts it, and dashes back to his spot",
+		traveled and homed and sl.swings > swings0 and went > 1.0 and back < 0.3,
+		"went out %.2f m, ended %.2f m from his spot, swings %d, travel=%s home=%s" % [
+			went, back, sl.swings - swings0, traveled, homed])
 	await _settle_slash()
 
 
