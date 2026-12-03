@@ -12,12 +12,12 @@
 [ext_resource type="PackedScene" path="res://props/scrap_pile.tscn" id="10_scrap_pile"]
 [ext_resource type="PackedScene" path="res://props/tire_stack.tscn" id="11_tire_stack"]
 [ext_resource type="PackedScene" path="res://props/ground_decal.tscn" id="12_ground_decal"]
-[ext_resource type="Script" uid="uid://d1ajqeckx4lmv" path="res://scenes/chapters/junkyard_chapter.gd" id="ch_script"]
-[ext_resource type="Resource" path="res://themes/foundry.tres" id="ch_theme"]
-[ext_resource type="Script" uid="uid://d2k71ld5stbaj" path="res://scenes/chapters/junk_ground.gd" id="ground_script"]
 [ext_resource type="PackedScene" path="res://props/furnace.tscn" id="20_furnace"]
 [ext_resource type="PackedScene" path="res://props/molten_pool.tscn" id="21_pool"]
 [ext_resource type="PackedScene" path="res://props/ingot_stack.tscn" id="22_ingots"]
+[ext_resource type="Script" uid="uid://d1ajqeckx4lmv" path="res://scenes/chapters/junkyard_chapter.gd" id="ch_script"]
+[ext_resource type="Resource" path="res://themes/foundry.tres" id="ch_theme"]
+[ext_resource type="Script" uid="uid://d2k71ld5stbaj" path="res://scenes/chapters/junk_ground.gd" id="ground_script"]
 
 [sub_resource type="Environment" id="Env_sky"]
 background_mode = 1
@@ -221,27 +221,12 @@ transform = Transform3D(0.866025, 0, 0.5, 0, 1, 0, -0.5, 0, 0.866025, -3.8, 0, -
 [node name="Car3" parent="Props" unique_id=574259321 instance=ExtResource("4_car_shell")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.4, 0, -0.6)
 
-[node name="CarFlipped" parent="Props" unique_id=1769633491 instance=ExtResource("4_car_shell")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 5.98, 0, -11.9)
-flipped = true
-
 [node name="PileEast" parent="Props" unique_id=1286301431 instance=ExtResource("10_scrap_pile")]
 transform = Transform3D(0.766044, 0, 0.642788, 0, 1, 0, -0.642788, 0, 0.766044, 9.6, 0, 10.2)
 radius = 1.4
 
 [node name="PileSouthWest" parent="Props" unique_id=221771059 instance=ExtResource("10_scrap_pile")]
 transform = Transform3D(0.984808, 0, 0.173648, 0, 1, 0, -0.173648, 0, 0.984808, -6, 0, 3.6)
-
-[node name="Tires1" parent="Props" unique_id=1369016270 instance=ExtResource("11_tire_stack")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.95, 0, -12.4)
-count = 4
-
-[node name="Tires2" parent="Props" unique_id=467993934 instance=ExtResource("11_tire_stack")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1, 0, -12.4)
-
-[node name="Tires3" parent="Props" unique_id=1413246737 instance=ExtResource("11_tire_stack")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.9, 0, -12.4)
-count = 2
 
 [node name="Tires4" parent="Props" unique_id=1175234086 instance=ExtResource("11_tire_stack")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.45, 0, 12.45)
@@ -260,13 +245,6 @@ count = 2
 
 [node name="Tires9" parent="Props" unique_id=231300974 instance=ExtResource("11_tire_stack")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10.45, 0, 11.5)
-
-[node name="Tires10" parent="Props" unique_id=484301235 instance=ExtResource("11_tire_stack")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.35, 0, 12.4)
-
-[node name="Tires11" parent="Props" unique_id=652425388 instance=ExtResource("11_tire_stack")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 3.3, 0, 12.4)
-count = 2
 
 [node name="BalesNW" parent="Props" unique_id=1695463054 instance=ExtResource("2_bale_stack")]
 transform = Transform3D(0.994522, 0, 0.104528, 0, 1, 0, -0.104528, 0, 0.994522, -10.2, 0, -12.2)
@@ -368,22 +346,31 @@ gizmo_extents = 0.6
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0, 0.6)
 gizmo_extents = 0.6
 
-[node name="Furnaces" type="Node3D" parent="."]
+[node name="Furnaces" type="Node3D" parent="." unique_id=1864827566]
 
-[node name="FurnaceBack" parent="Furnaces" instance=ExtResource("20_furnace")]
+[node name="FurnaceBack" parent="Furnaces" unique_id=960500628 instance=ExtResource("20_furnace")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, -11.6)
 
-[node name="FurnaceSide" parent="Furnaces" instance=ExtResource("20_furnace")]
+[node name="FurnaceSide" parent="Furnaces" unique_id=271952626 instance=ExtResource("20_furnace")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -9.6, 0, 5.2)
 
-[node name="PoolNorth" parent="Furnaces" instance=ExtResource("21_pool")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.0, 0, -8.6)
+[node name="PoolNorth" parent="Furnaces" unique_id=2031134070 instance=ExtResource("21_pool")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4, 0, -8.6)
 
-[node name="PoolEast" parent="Furnaces" instance=ExtResource("21_pool")]
+[node name="PoolEast" parent="Furnaces" unique_id=38367758 instance=ExtResource("21_pool")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.4, 0, 3.4)
 
-[node name="IngotsWest" parent="Furnaces" instance=ExtResource("22_ingots")]
+[node name="IngotsWest" parent="Furnaces" unique_id=923314214 instance=ExtResource("22_ingots")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, -5.5)
 
-[node name="IngotsMid" parent="Furnaces" instance=ExtResource("22_ingots")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.0, 0, -7.0)
+[node name="IngotsMid" parent="Furnaces" unique_id=1401594196 instance=ExtResource("22_ingots")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 0, -7)
+
+[node name="IngotsNorth" parent="Furnaces" instance=ExtResource("22_ingots")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.0, 0, -12.2)
+
+[node name="IngotsSouth" parent="Furnaces" instance=ExtResource("22_ingots")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, 12.2)
+
+[node name="IngotsEast" parent="Furnaces" instance=ExtResource("22_ingots")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.0, 0, -12.0)
