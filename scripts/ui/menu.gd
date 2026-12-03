@@ -29,6 +29,9 @@ func _ready() -> void:
 	_gap(vbox, 16)
 	_btn(vbox, "POWERS LAB", "res://scenes/main2.tscn")
 	_caption(vbox, "powers & combos — work in progress")
+	_gap(vbox, 16)
+	_btn(vbox, "FOUNDRY", "res://scenes/main3.tscn")
+	_caption(vbox, "new map, watch out for the molten pools")
 
 
 func _title(parent: Control, text: String, size: int) -> void:
