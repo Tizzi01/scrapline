@@ -1,0 +1,57 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/conveyor_belt.gd" id="1_belt"]
+[ext_resource type="Shader" path="res://art/shaders/conveyor.gdshader" id="2_shader"]
+
+[sub_resource type="PlaneMesh" id="Plane_belt"]
+resource_local_to_scene = true
+size = Vector2(1.2, 6)
+
+[sub_resource type="ShaderMaterial" id="Mat_belt"]
+resource_local_to_scene = true
+shader = ExtResource("2_shader")
+shader_parameter/speed = 1.5
+shader_parameter/length_m = 6.0
+
+[sub_resource type="StandardMaterial3D" id="Mat_rail"]
+albedo_color = Color(0.2, 0.19, 0.18, 1)
+metallic = 0.6
+roughness = 0.5
+
+[sub_resource type="BoxShape3D" id="Box_body"]
+resource_local_to_scene = true
+size = Vector3(1.2, 0.03, 6)
+
+[sub_resource type="BoxShape3D" id="Box_carry"]
+resource_local_to_scene = true
+size = Vector3(1.2, 1.6, 6)
+
+[node name="Conveyor" type="Node3D"]
+script = ExtResource("1_belt")
+
+[node name="Belt" type="MeshInstance3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.031, 0)
+mesh = SubResource("Plane_belt")
+surface_material_override/0 = SubResource("Mat_belt")
+
+[node name="RailL" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.64, 0.02, 0)
+size = Vector3(0.08, 0.04, 6)
+material = SubResource("Mat_rail")
+
+[node name="RailR" type="CSGBox3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.64, 0.02, 0)
+size = Vector3(0.08, 0.04, 6)
+material = SubResource("Mat_rail")
+
+[node name="Body" type="StaticBody3D" parent="."]
+
+[node name="Shape" type="CollisionShape3D" parent="Body"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.015, 0)
+shape = SubResource("Box_body")
+
+[node name="Carry" type="Area3D" parent="."]
+
+[node name="Shape" type="CollisionShape3D" parent="Carry"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.8, 0)
+shape = SubResource("Box_carry")

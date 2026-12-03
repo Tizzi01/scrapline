@@ -15,6 +15,8 @@
 [ext_resource type="PackedScene" path="res://props/furnace.tscn" id="20_furnace"]
 [ext_resource type="PackedScene" path="res://props/molten_pool.tscn" id="21_pool"]
 [ext_resource type="PackedScene" path="res://props/ingot_stack.tscn" id="22_ingots"]
+[ext_resource type="PackedScene" path="res://props/steam_vent.tscn" id="23_vent"]
+[ext_resource type="PackedScene" path="res://props/conveyor.tscn" id="24_conveyor"]
 [ext_resource type="Script" uid="uid://d1ajqeckx4lmv" path="res://scenes/chapters/junkyard_chapter.gd" id="ch_script"]
 [ext_resource type="Resource" path="res://themes/foundry.tres" id="ch_theme"]
 [ext_resource type="Script" uid="uid://d2k71ld5stbaj" path="res://scenes/chapters/junk_ground.gd" id="ground_script"]
@@ -374,3 +376,18 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, 12.2)
 
 [node name="IngotsEast" parent="Furnaces" instance=ExtResource("22_ingots")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.0, 0, -12.0)
+
+[node name="Machines" type="Node3D" parent="."]
+
+[node name="VentWest" parent="Machines" instance=ExtResource("23_vent")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0, -2.0)
+
+[node name="VentEast" parent="Machines" instance=ExtResource("23_vent")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.0, 0, 3.6)
+
+[node name="VentNorth" parent="Machines" instance=ExtResource("23_vent")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, -9.8)
+
+[node name="BeltSouth" parent="Machines" instance=ExtResource("24_conveyor")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.5, 0, 9.0)
+length = 5.0
