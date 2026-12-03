@@ -25,6 +25,11 @@ func _ready() -> void:
 	for i in 10:
 		await get_tree().physics_frame
 
+	# park the vents, only a test fires them
+	for v in _vents():
+		v.every = 1000.0
+		v.state = SteamVent.State.IDLE
+
 	_test_level_is_foundry()
 	_test_props_are_there()
 	_test_pools_have_burn()
@@ -34,6 +39,13 @@ func _ready() -> void:
 	await _test_no_burn_outside()
 	await _test_pool_spits_bits()
 	_test_out_dir_points_away()
+	_test_machines_are_there()
+	await _test_vent_cycles()
+	await _test_vent_throws_bits()
+	await _test_vent_shoves_hinge()
+	await _test_belt_carries_bits()
+	await _test_belt_carries_hinge()
+	await _test_stopped_belt_holds_still()
 
 	print("FOUNDRY: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -122,7 +134,10 @@ func _test_props_dont_overlap() -> void:
 	var ball := SphereShape3D.new()
 	ball.radius = 0.6
 
-	for c in level.get_node("Furnaces").get_children():
+	var placed: Array = level.get_node("Furnaces").get_children()
+	placed.append_array(level.get_node("Machines").get_children())
+
+	for c in placed:
 		var q := PhysicsShapeQueryParameters3D.new()
 		q.shape = ball
 		q.transform = Transform3D(Basis(), (c as Node3D).global_position + Vector3.UP * 0.7)
@@ -199,3 +214,146 @@ func _test_out_dir_points_away() -> void:
 	var at := burn.global_position + Vector3(2.0, 1.0, 0.0)
 	var d := burn.out_dir(at)
 	check("molten: knockback points away from the middle", d.is_equal_approx(Vector3.RIGHT), str(d))
+
+
+func _vents() -> Array[SteamVent]:
+	var out: Array[SteamVent] = []
+	for c in level.get_node("Machines").get_children():
+		if c is SteamVent:
+			out.append(c)
+	return out
+
+
+func _belts() -> Array[ConveyorBelt]:
+	var out: Array[ConveyorBelt] = []
+	for c in level.get_node("Machines").get_children():
+		if c is ConveyorBelt:
+			out.append(c)
+	return out
+
+
+# a box so it slides instead of rolling
+func _make_bit(at: Vector3) -> RigidBody3D:
+	var bit := RigidBody3D.new()
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(0.25, 0.25, 0.25)
+	shape.shape = box
+	bit.add_child(shape)
+	main.add_child(bit)
+	bit.global_position = at
+	return bit
+
+
+func _park_hinge() -> void:
+	player.global_position = level.get_node("Spawns/PlayerSpawn").global_position
+	for i in 20:
+		await get_tree().physics_frame
+
+
+func _test_machines_are_there() -> void:
+	check("machines: three steam vents", _vents().size() == 3, str(_vents().size()))
+	check("machines: one conveyor belt", _belts().size() == 1, str(_belts().size()))
+
+
+func _test_vent_cycles() -> void:
+	var v := _vents()[0]
+	var fired := [false]
+	var saw_warn := [false]
+	v.blasted.connect(func(_at: Vector3) -> void: fired[0] = true)
+
+	v.every = 0.2
+	v.warn_time = 0.15
+	for i in 40:
+		await get_tree().physics_frame
+		if v.state == SteamVent.State.WARN:
+			saw_warn[0] = true
+		if fired[0]:
+			break
+
+	check("vent: hisses before it blasts", saw_warn[0])
+	check("vent: blasts on its own timer", fired[0])
+	v.every = 1000.0
+
+
+func _test_vent_throws_bits() -> void:
+	var v := _vents()[1]
+	var bit := _make_bit(v.global_position + Vector3(0.1, 0.3, 0.0))
+	for i in 5:
+		await get_tree().physics_frame
+
+	v.fire()
+	var top := 0.0
+	for i in 20:
+		await get_tree().physics_frame
+		top = maxf(top, bit.linear_velocity.y)
+
+	check("vent: a loose bit gets thrown up", top > 3.0, "top speed %.2f" % top)
+	bit.queue_free()
+
+
+func _test_vent_shoves_hinge() -> void:
+	var v := _vents()[2]
+	var health := _health()
+	health.hp = health.settings.max_hp
+	health.invuln = 0.0
+
+	player.global_position = v.global_position + Vector3(0.25, 0.0, 0.0)
+	for i in 3:
+		await get_tree().physics_frame
+
+	v.fire()
+	for i in 20:
+		await get_tree().physics_frame
+
+	var d := Vector2(player.global_position.x - v.global_position.x,
+		player.global_position.z - v.global_position.z).length()
+	check("vent: the player gets shoved off the grate", d > 1.0, "now %.2f from the middle" % d)
+	check("vent: plain steam does not cost a heart", health.hp == health.settings.max_hp,
+		"hp %d" % health.hp)
+	await _park_hinge()
+
+
+func _test_belt_carries_bits() -> void:
+	var belt := _belts()[0]
+	var dir := belt.push().normalized()
+	var bit := _make_bit(belt.global_position + Vector3(0.0, 0.2, 0.0))
+	var start := bit.global_position
+
+	for i in 60:
+		await get_tree().physics_frame
+
+	var moved := (bit.global_position - start).dot(dir)
+	check("belt: a loose bit rides along", moved > 0.5, "moved %.2f" % moved)
+	bit.queue_free()
+
+
+func _test_belt_carries_hinge() -> void:
+	var belt := _belts()[0]
+	var dir := belt.push().normalized()
+	player.global_position = belt.global_position
+	await get_tree().physics_frame
+	var start := player.global_position
+
+	for i in 30:
+		await get_tree().physics_frame
+
+	var moved := (player.global_position - start).dot(dir)
+	check("belt: the player gets carried", moved > 0.4, "moved %.2f" % moved)
+	await _park_hinge()
+
+
+func _test_stopped_belt_holds_still() -> void:
+	var belt := _belts()[0]
+	belt.set_running(false)
+	player.global_position = belt.global_position
+	await get_tree().physics_frame
+	var start := player.global_position
+
+	for i in 30:
+		await get_tree().physics_frame
+
+	var moved := player.global_position.distance_to(start)
+	check("belt: a stopped belt carries nothing", moved < 0.05, "moved %.2f" % moved)
+	belt.set_running(true)
+	await _park_hinge()
