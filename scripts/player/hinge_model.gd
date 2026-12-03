@@ -8,7 +8,7 @@ extends Node3D
 @export var run_speed_min := 0.75                         ## Run clip time scale at a slow jog
 @export var run_speed_max := 1.15                         ## ... and at full speed
 @export var sword: PackedScene = preload("res://art/hero/katana_A.glb")  ## sword GLB, empty = rig's old sword
-@export_range(0.0, 0.5, 0.01) var tip_clearance := 0.1    ## blade tip never goes lower than this (m)
+@export_range(0.0, 0.5, 0.01) var tip_clearance := 0.1    ## blade tip never goes lower than this
 
 const OUTLINE_SHADER := preload("res://art/hero/hinge_outline.gdshader")
 
@@ -24,14 +24,14 @@ var _amount := 0.0
 var _outline_state := -1
 
 # ---- procedural swing (SwingPose solves the body, slasher feeds drive_swing every physics frame)
-const BODY_OFF := 0.6        # body faces this far (rad) left of the blade, right-hand slash
+const BODY_OFF := 0.6        # body faces this far left of the blade, right-hand slash
 var swing_pose: SwingPose
 var swing_active := false    # written by SwingPose
 var swing_w := 0.0           # 0 = pure animation .. 1 = full swing solve (written by SwingPose)
 var swing_hold := false      # facing held by the swing (PlayerVisual leaves the pivot alone)
 var edge_axis := Vector3.LEFT       # where the glowing edge faces, WeaponSocket.R space (measured)
 var sword_axis := Vector3.FORWARD   # sword direction in WeaponSocket.R space (measured from the mesh)
-var blade_len := 0.9                # grip to tip (m), measured (slasher sizes the trail with it)
+var blade_len := 0.9                # grip to tip, measured (slasher sizes the trail with it)
 var sword_node: Node3D              # the attached sword (null = the rig's old skinned one)
 var sword_mats: Array[BaseMaterial3D] = []  # its plain (outlined, toon) materials
 
@@ -183,7 +183,7 @@ func _measure_sword(sk: Skeleton3D) -> Vector3:
 
 
 # slasher calls this every physics frame of a swing (and once with active = false after)
-# tip target (world), tan = its travel dir, off = body offset (world flat), drop/hop (m), hold = mode A
+# tip target (world), tan = its travel dir, off = body offset (world flat), drop/hop, hold = mode A
 func drive_swing(active: bool, tip: Vector3, tan: Vector3, off: Vector3, drop: float, hop: float,
 		hold: bool, tune: SlashSettings) -> void:
 	if swing_pose != null:

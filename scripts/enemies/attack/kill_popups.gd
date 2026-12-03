@@ -4,8 +4,8 @@ extends Node3D
 # this node sits in main.tscn, listens to the ScoreKeeper
 
 @export var score_path: NodePath = ^"../ScoreKeeper"
-@export_range(0.3, 3.0, 0.1) var float_time := 0.9      ## how long the number hangs around (s)
-@export_range(0.2, 3.0, 0.1) var rise := 1.2             ## how high it floats up (m)
+@export_range(0.3, 3.0, 0.1) var float_time := 0.9      ## how long the number hangs around
+@export_range(0.2, 3.0, 0.1) var rise := 1.2             ## how high it floats up
 @export var normal_color := Color(1.0, 0.95, 0.85)
 @export var perfect_color := Color(1.0, 0.8, 0.2)
 

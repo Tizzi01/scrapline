@@ -10,7 +10,7 @@ var norms := PackedVector3Array()
 var cols := PackedColorArray()
 var rng: RandomNumberGenerator
 var face_jitter := 0.05
-var ao_h := 0.9          # height (m) where the ground darkening fades out
+var ao_h := 0.9          # height where the ground darkening fades out
 var ao_min := 0.62       # brightness right at the ground
 var use_low := false     # blend toward low_col near the ground (rust rising from the dirt)
 var low_col := Color.BLACK

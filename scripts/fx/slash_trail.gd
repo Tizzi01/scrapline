@@ -4,7 +4,7 @@ extends MeshInstance3D
 # Slasher feeds add_sample() each physics frame while the blade moves, one draw call
 
 var life := 0.13                       # seconds a sample lives (settings.trail_time)
-var hilts := PackedVector3Array()      # per sample: blade start, tip, age (s)
+var hilts := PackedVector3Array()      # per sample: blade start, tip, age
 var tips := PackedVector3Array()
 var ages := PackedFloat32Array()
 var samples: Array:                    # (tests) one entry per live sample

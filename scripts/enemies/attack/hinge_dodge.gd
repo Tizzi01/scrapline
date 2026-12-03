@@ -4,10 +4,10 @@ extends Node
 # this node sits in main.tscn, knobs right here in the inspector
 
 @export var player_path: NodePath = ^"../Player"
-@export_range(0.5, 5.0, 0.1) var distance := 2.4       ## how far the dodge goes (m)
-@export_range(0.05, 0.6, 0.01) var time := 0.18        ## how long the dash takes (s)
-@export_range(0.0, 1.0, 0.05) var safe_time := 0.35    ## cant get hit for this long (s)
-@export_range(0.0, 3.0, 0.05) var cooldown := 0.7      ## rest before the next dodge (s)
+@export_range(0.5, 5.0, 0.1) var distance := 2.4       ## how far the dodge goes
+@export_range(0.05, 0.6, 0.01) var time := 0.18        ## how long the dash takes
+@export_range(0.0, 1.0, 0.05) var safe_time := 0.35    ## cant get hit for this long
+@export_range(0.0, 3.0, 0.05) var cooldown := 0.7      ## rest before the next dodge
 
 var player: Player
 var health: HingeHealth

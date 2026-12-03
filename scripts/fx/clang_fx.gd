@@ -6,8 +6,8 @@ extends Node3D
 
 @export var sparks_per_burst := 24     ## at SPARKS 1
 @export var star_count := 3
-@export var star_radius := 0.36        ## orbit radius over the head (m)
-@export var star_height := 2.0         ## orbit height over HINGE's feet (m, he is 1.73 m)
+@export var star_radius := 0.36        ## orbit radius over the head
+@export var star_height := 2.0         ## orbit height over HINGE's feet (he is 1.73 m)
 
 var bursts := 0                         # counters (tests)
 var last_spark_count := 0

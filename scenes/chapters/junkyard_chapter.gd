@@ -9,7 +9,7 @@ signal built
 
 @export var palette: JunkTheme  ## colours, sun, fog. empty = themes/junkyard.tres
 
-@export var arena_size := Vector2(22, 26):  ## walkable floor (m, x by z), safety walls on its edge
+@export var arena_size := Vector2(22, 26):  ## walkable floor (x by z), safety walls on its edge
 	set(v):
 		arena_size = v
 		if is_inside_tree():

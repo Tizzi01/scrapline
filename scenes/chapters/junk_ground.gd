@@ -5,7 +5,7 @@ extends Node3D
 # the yard floor: dirt with stains + tyre tracks, dark frame past the fence, concrete pad
 # meshes are made from these knobs, oil puddles and decals are normal child nodes
 
-@export var margin := 16.0:  ## ground drawn past the fence (m)
+@export var margin := 16.0:  ## ground drawn past the fence
 	set(v):
 		margin = v
 		_editor_rebuild()
@@ -28,7 +28,7 @@ extends Node3D
 		tracks = v
 		_editor_rebuild()
 
-@export var track_gauge := 1.6:  ## distance between the two tyre lines (m)
+@export var track_gauge := 1.6:  ## distance between the two tyre lines
 	set(v):
 		track_gauge = v
 		_editor_rebuild()

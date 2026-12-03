@@ -3,8 +3,8 @@ extends RefCounted
 # one drawn stroke, pure data (no nodes so the tests can poke it directly)
 # points are flat offsets from HINGE, ink + winding caps live here
 
-const MIN_STEP := 0.04      # points closer than this (m) get skipped
-const SUB_STEP := 0.12      # long finger jumps get split into steps this long (m)
+const MIN_STEP := 0.04      # points closer than this get skipped
+const SUB_STEP := 0.12      # long finger jumps get split into steps this long
 const CENTRE := 0.12        # points this close to HINGE dont count toward the rotation
 
 var pts := PackedVector3Array()
@@ -13,7 +13,7 @@ var length := 0.0
 var radius := 2.6
 var ink := 12.0
 var max_rot := TAU * 0.75
-var rot := 0.0                     # winding so far (rad, signed, around HINGE)
+var rot := 0.0                     # winding so far (signed, around HINGE)
 var rot_min := 0.0
 var rot_max := 0.0
 var full := false                  # ink or rotation used up

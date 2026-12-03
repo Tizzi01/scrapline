@@ -6,7 +6,7 @@ extends Node3D
 @export var max_splats := 40
 @export var drops_per_burst := 22      ## at goo_amount 1
 @export var splats_per_burst := 4      ## at goo_amount 1
-@export var splat_size := Vector2(0.16, 0.42)  ## min / max radius (m)
+@export var splat_size := Vector2(0.16, 0.42)  ## min / max radius
 
 var settings: SlashSettings
 var splats: Array[Node3D] = []

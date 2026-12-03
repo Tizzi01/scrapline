@@ -16,11 +16,11 @@ var hold := false                 # mode A: facing held during the swing, handed
 var tip_target := Vector3.ZERO    # world
 var tip_tan := Vector3.ZERO       # world, flat, the way the tip moves
 var root_target := Vector3.ZERO   # world flat body offset (step back / lunge)
-var drop_target := 0.0            # hips drop (m)
-var hop := 0.0                    # hop height now (m)
+var drop_target := 0.0            # hips drop
+var hop := 0.0                    # hop height now
 var tune: SlashSettings
 var stance_on := false            # mode A: plant one foot, lunge with the other
-var roll := 0.0                   # wrist roll of the blade about its own axis (rad)
+var roll := 0.0                   # wrist roll of the blade about its own axis
 var lean_extra := 0.0             # added to blade_lean, <0 blade trails, >0 snaps ahead
 var grip_target := 0.0            # 0..1, off hand joins the grip (wide cuts)
 
@@ -30,9 +30,9 @@ var root_off := Vector3.ZERO      # applied (spring) body offset, world flat
 var _root_off_v := Vector3.ZERO
 var drop := 0.0
 var _drop_v := 0.0
-var root_yaw := 0.0               # whole-body turn on top of ModelPivot (rad)
+var root_yaw := 0.0               # whole-body turn on top of ModelPivot
 var _root_yaw_v := 0.0
-var twist := 0.0                  # waist twist on top of the root turn (rad)
+var twist := 0.0                  # waist twist on top of the root turn
 var _twist_v := 0.0
 var _total := 0.0                 # unwrapped yaw the chest wants (vs the pivot)
 var _total_prev := 0.0
@@ -51,17 +51,17 @@ var _stagger_t := 0.0
 var last_tip := Vector3.ZERO      # KAGE tip as posed this frame (world)
 var last_hand := Vector3.ZERO     # sword hand (world)
 var has_tip := false
-var tip_error := 0.0              # flat tip -> target distance (m, while solving)
-var last_twist := 0.0             # chest twist applied last frame (rad)
-var last_look := 0.0              # head turn applied last frame (rad)
+var tip_error := 0.0              # flat tip -> target distance (while solving)
+var last_twist := 0.0             # chest twist applied last frame
+var last_look := 0.0              # head turn applied last frame
 var tip_lift := 0.0               # hand lift keeping a long blade off the ground (running)
-var min_tip_y := 99.0             # lowest tip height seen (m, tests)
+var min_tip_y := 99.0             # lowest tip height seen (tests)
 var steps_taken := 0
-var foot_slide := 0.0             # biggest slide of a planted foot since reset (m, tests)
+var foot_slide := 0.0             # biggest slide of a planted foot since reset (tests)
 var feet := [{}, {}]              # per foot: plant, planted, t, from, to
 var grip := 0.0                   # off-hand grip weight applied (0..1)
-var stride := 0.0                 # planted foot -> lunging foot now (m, tests)
-var max_stride_seen := 0.0        # longest stance since reset (m, tests)
+var stride := 0.0                 # planted foot -> lunging foot now (tests)
+var max_stride_seen := 0.0        # longest stance since reset (tests)
 var walk_steps := 0               # planted foot steps (only when a lunge can't reach)
 var lunge_steps := 0              # lunge strides of the front foot
 var slide_steps := 0              # back foot sliding up behind a long lunge
@@ -70,26 +70,26 @@ var _stance := false
 var _start_mid := Vector3.ZERO
 var _leg_len := 0.85
 var _hip_h := 0.85
-var _stance_drop := 0.0           # hip drop the planned stride needs (m)
+var _stance_drop := 0.0           # hip drop the planned stride needs
 var _stance_floor := 0.0          # hips can't sit higher than this drop for the stride now
-var pelvis_extra := 0.0           # extra hip drop so no planted foot is out of reach (m, tests)
+var pelvis_extra := 0.0           # extra hip drop so no planted foot is out of reach (tests)
 var _stance_settled := false      # after the swing: feet back under him, animation takes over
 
-const BODY_OFF := 0.6             # body faces this far (rad) left of the blade, right-hand cut
+const BODY_OFF := 0.6             # body faces this far left of the blade, right-hand cut
 
 # ---- tuning
 @export_group("Feet")
-@export var step_dist := 0.2  ## a planted foot steps when its natural spot is this far away (m)
-@export var step_time := 0.11  ## how long one step takes (s)
-@export var step_lift := 0.07  ## how high the foot lifts on a step (m)
+@export var step_dist := 0.2  ## a planted foot steps when its natural spot is this far away
+@export var step_time := 0.11  ## how long one step takes
+@export var step_lift := 0.07  ## how high the foot lifts on a step
 
 @export_group("Stance")
-@export var stance_drop := 0.06  ## hips sit this much lower during a swing, soft knees (m)
-@export var hip_joint_room := 0.09  ## room for the hip joints off the body centre (m)
-@export var lunge_foot_speed := 9.0  ## max speed of the lunge foot's landing spot in the air (m/s)
-@export var walk_margin := 0.2  ## planted foot steps only this far past the longest lunge (m)
-@export var retreat_margin := 0.05  ## backing off a close line: back foot steps this early (m)
-@export var slide_margin := 0.05  ## long lunge: back foot slides up once the hips fall this short (m)
+@export var stance_drop := 0.06  ## hips sit this much lower during a swing, soft knees
+@export var hip_joint_room := 0.09  ## room for the hip joints off the body centre
+@export var lunge_foot_speed := 9.0  ## max speed of the lunge foot's landing spot in the air
+@export var walk_margin := 0.2  ## planted foot steps only this far past the longest lunge
+@export var retreat_margin := 0.05  ## backing off a close line: back foot steps this early
+@export var slide_margin := 0.05  ## long lunge: back foot slides up once the hips fall this short
 
 
 func setup(sk: Skeleton3D, sword_axis: Vector3, edge_axis := Vector3.LEFT) -> void:

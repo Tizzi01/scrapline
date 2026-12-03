@@ -16,11 +16,11 @@ enum { WIND, PATH, OVER }
 @export var player_path: NodePath
 @export var rig_path: NodePath
 @export var spawner_path: NodePath
-@export var blade_height := 0.95    ## ONE FINGER: dash blade height (m)
-@export var hilt := 0.45            ## fallback blade start from HINGE's centre (m), no pose yet
-@export var reach_near := 1.05      ## tip closer than this = step back (m, for a 1.09 m blade)
-@export var reach_far := 1.6        ## tip farther than this = lunge (m, for a 1.09 m blade)
-@export var body_gap := 0.85        ## step / lunge keeps him this far from a robot's centre (m)
+@export var blade_height := 0.95    ## ONE FINGER: dash blade height
+@export var hilt := 0.45            ## fallback blade start from HINGE's centre, no pose yet
+@export var reach_near := 1.05      ## tip closer than this = step back (for a 1.09 m blade)
+@export var reach_far := 1.6        ## tip farther than this = lunge (for a 1.09 m blade)
+@export var body_gap := 0.85        ## step / lunge keeps him this far from a robot's centre
 @export var clang_sound: AudioStream ## clang when the blade hits junk (empty = silent)
 @export var sweep_step := 0.1       ## junk sweep checked at least every this many m (no tunnelling)
 @export var low_ray_y := 0.15       ## extra sweep this high off the ground, so a lying tyre is hit
@@ -57,10 +57,10 @@ var swings := 0
 var bounces := 0            # swings that bounced off junk
 var shoves := 0             # pushable props knocked by a bounce
 var last_clang := {}        # at, normal, prop, collider, f, speed, power, tip
-var stun_left := 0.0        # game time left in the stun (s)
+var stun_left := 0.0        # game time left in the stun
 var stun_total := 0.0
 var last_impact := 1.0      # impact strength of the last cut (1 = at impact_ref_speed)
-var last_hit_speed := 0.0   # blade tip speed at the last cut (m/s)
+var last_hit_speed := 0.0   # blade tip speed at the last cut
 
 # ---- the tip + timeline
 var tip := Vector3.ZERO     # tip TARGET this frame (world), on the drawn line during PATH
@@ -87,7 +87,7 @@ var _arc_bulge := 0.0       # biggest bump in that shape
 const PROF_N := 24
 
 const LAST_RESORT_REACH := 0.3   # a tip closer than this (flat, m) can't be reached even pulled in
-var _over_time := 0.09      # follow through time (s)
+var _over_time := 0.09      # follow through time
 var _grip := 0.0            # off hand on the grip for this stroke (wide cuts)
 var _line_prev := Vector3.ZERO   # last frame's point on the DRAWN line (ground), what gets cut
 var _tip_prev := Vector3.ZERO
@@ -398,7 +398,7 @@ func tip_height_for(rel: Vector3) -> float:
 	return lerpf(settings.tip_height * close_h, settings.tip_height, k)
 
 
-# hip drop (m) for a tip at `rel`, low close cuts and deep lunges bend the knees
+# hip drop for a tip at `rel`, low close cuts and deep lunges bend the knees
 func crouch_for(rel: Vector3) -> float:
 	var d := Vector2(rel.x, rel.z).length()
 	var near := 1.0 - smoothstep(0.45, 1.25, d)
@@ -434,7 +434,7 @@ func _lifted_flat(rel: Vector3) -> Vector3:
 	return Vector3(p.x - hero_pos().x, 0.0, p.z - hero_pos().z)
 
 
-# body offset for the line between s0 and s1 (m), so he gets there before the tip does
+# body offset for the line between s0 and s1, so he gets there before the tip does
 # mean = false: the biggest move (wind-up), true: the average (keeps zigzags in reach)
 func _window_offset(s0: float, s1: float, mean := false) -> Vector3:
 	s0 = maxf(s0, 0.0)
@@ -1264,7 +1264,7 @@ func _junk_ray(space: PhysicsDirectSpaceState3D, a: Vector3, b: Vector3, min_top
 	return {}
 
 
-# how high a junk body's collision reaches over HINGE's ground (m), measured where it is right now
+# how high a junk body's collision reaches over HINGE's ground, measured where it is right now
 func top_height(body: Object) -> float:
 	var co := body as CollisionObject3D
 	if co == null:

@@ -1,6 +1,6 @@
 class_name ChainHUD
 extends Node
-# after a power that starts a combo, shows a countdown bar naming the power(s) that finish it
+# after a power that starts a combo, shows a countdown bar naming the power that finish it
 
 const WINDOW := ComboSystem.WINDOW
 

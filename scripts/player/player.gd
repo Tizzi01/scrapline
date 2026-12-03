@@ -17,7 +17,7 @@ var dash_to := Vector3.INF                 # one finger dash: slasher sets the n
 var stunned := false                       # blade bounced off junk, no move input (slasher sets it)
 const MASK_NORMAL := 1 | 4                 # props + walls, and enemies (layer 3) block the player
 const MASK_DASH := 1                       # a dash goes through enemies (it cuts them)
-@export var max_dash_speed := 45.0         ## one finger dash speed cap (m/s), even if the line jumps
+@export var max_dash_speed := 45.0         ## one finger dash speed cap, even if the line jumps
 
 @onready var pivot: PlayerVisual = $ModelPivot
 

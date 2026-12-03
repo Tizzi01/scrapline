@@ -3,7 +3,7 @@ extends Power
 # pull all robots toward hinge, then detonate: kills the ones that reach him
 
 @export var pull_duration: float = 1.2   ## how long they get sucked in
-@export var pull_force: float = 18.0     ## pull speed (m/s, scales with distance)
+@export var pull_force: float = 18.0     ## pull speed (scales with distance)
 @export var kill_radius: float = 1.8     ## within this range = instant kill on detonation
 
 var _pulling := false

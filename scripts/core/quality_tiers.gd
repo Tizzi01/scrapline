@@ -8,7 +8,7 @@ extends Resource
 @export var max_mpix := PackedFloat32Array([99.0, 99.0, 99.0])  ## 3D pixel cap (millions), only if scale < 1
 @export var max_dpr := PackedFloat32Array([1.0, 1.0, 1.5])      ## web: canvas pixel ratio cap (min 1)
 @export var msaa := PackedInt32Array([0, 1, 1])                  ## 0 = off, 1 = 2x
-@export var shadow_size := PackedInt32Array([1024, 2048, 4096])  ## sun shadow map (px)
+@export var shadow_size := PackedInt32Array([1024, 2048, 4096])  ## sun shadow map
 @export var shadow_filter := PackedInt32Array([0, 1, 3])         ## 0 hard .. 5 ultra soft
 @export var max_debris := PackedInt32Array([6, 10, 18])          ## cut parts at once (oldest go first)
 @export var max_splats := PackedInt32Array([12, 22, 36])         ## goo splats on the ground at once

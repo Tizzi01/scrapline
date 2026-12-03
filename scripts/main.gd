@@ -275,7 +275,7 @@ func _demo_slash() -> void:
 func _demo_line() -> void:
 	player.teleport(Vector3(-4.0, 0, 7.5))
 	player.facing = 0.0
-	if _query().contains("zoom="):   # &zoom=8: a closer camera (m) to look at the pose
+	if _query().contains("zoom="):   # &zoom=8: a closer camera to look at the pose
 		rig.settings.distance = _query_num("zoom", rig.settings.distance)
 		rig.apply()
 	rig.snap()

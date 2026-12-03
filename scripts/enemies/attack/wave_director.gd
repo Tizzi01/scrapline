@@ -12,7 +12,7 @@ extends Node
 @export_range(1, 10, 1) var first_count := 2               ## robots in wave 1
 @export_range(0, 5, 1) var extra_per_wave := 1             ## how many more each wave
 @export_range(1, 12, 1) var max_count := 8                 ## cap so it never gets silly
-@export_range(3.0, 12.0, 0.5) var spawn_distance := 6.5    ## how far from hinge they pop in (m)
+@export_range(3.0, 12.0, 0.5) var spawn_distance := 6.5    ## how far from hinge they pop in
 
 var player: Player
 var spawner: DummySpawner
