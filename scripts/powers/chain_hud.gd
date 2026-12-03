@@ -1,5 +1,6 @@
 class_name ChainHUD
 extends Node
+# combo countdown bar
 
 const WINDOW := ComboSystem.WINDOW
 

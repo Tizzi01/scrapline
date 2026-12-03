@@ -8,7 +8,7 @@ signal built
 
 @export var palette: JunkTheme   # empty = themes/junkyard.tres
 
-@export var arena_size := Vector2(22, 26):
+@export var arena_size := Vector2(22, 26):   # x by z
 	set(v):
 		arena_size = v
 		if is_inside_tree():

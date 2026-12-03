@@ -4,7 +4,7 @@ extends Node3D
 
 # the yard floor
 
-@export var margin := 16.0:
+@export var margin := 16.0:   # ground past the fence
 	set(v):
 		margin = v
 		_editor_rebuild()

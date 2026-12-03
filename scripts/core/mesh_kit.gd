@@ -9,7 +9,7 @@ var norms := PackedVector3Array()
 var cols := PackedColorArray()
 var rng: RandomNumberGenerator
 var face_jitter := 0.05
-var ao_h := 0.9
+var ao_h := 0.9   # ground darkening fades out here
 var ao_min := 0.62
 var use_low := false
 var low_col := Color.BLACK

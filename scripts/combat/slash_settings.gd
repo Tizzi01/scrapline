@@ -22,13 +22,13 @@ extends Resource
 @export_range(3.0, 40.0, 0.5) var impact_ref_speed := 14.0
 
 @export_group("Body solve")
-@export_range(0.3, 1.4, 0.02) var tip_height := 0.8
-@export_range(0.0, 1.2, 0.05) var step_back := 0.0
+@export_range(0.3, 1.4, 0.02) var tip_height := 0.8   #close cuts go lower
+@export_range(0.0, 1.2, 0.05) var step_back := 0.0   #0 = feet stay planted
 @export_range(0.0, 1.0, 0.05) var arm_pull_in := 1.0
 @export_range(0.0, 40.0, 1.0) var waist_lean_back := 18.0
 @export_range(0.0, 1.6, 0.05) var lunge := 1.0
 @export_range(0.0, 0.4, 0.01) var crouch := 0.16
-@export_range(90.0, 300.0, 5.0) var hop_threshold := 200.0
+@export_range(90.0, 300.0, 5.0) var hop_threshold := 200.0   #deg, 300 = never
 @export_range(0.0, 0.3, 0.01) var hop_height := 0.12
 @export_range(0.0, 1.0, 0.05) var ik_stiffness := 1.0
 @export_range(0.0, 0.3, 0.01) var follow_lag := 0.07
@@ -57,7 +57,7 @@ extends Resource
 
 @export_group("Juice")
 @export_range(0.0, 2.5, 0.05) var hit_impact := 1.0   #hit-stop, kick and flash in one knob
-@export_range(0.0, 120.0, 1.0) var hitstop_ms := 40.0
+@export_range(0.0, 120.0, 1.0) var hitstop_ms := 40.0   #real time, at the ref speed
 @export_range(0.0, 0.6, 0.01) var shake := 0.14
 @export_range(0.02, 0.5, 0.01) var shake_time := 0.16
 @export_range(0.05, 1.0, 0.01) var kill_slowmo := 0.3
@@ -73,18 +73,18 @@ extends Resource
 @export_group("Clang (junk props)")
 @export_range(0.0, 1.0, 0.01) var stun_time := 0.3
 @export_range(0.0, 2.0, 0.05) var bounce_strength := 1.0
-@export_range(0.0, 1.6, 0.05) var clang_height := 0.45
+@export_range(0.0, 1.6, 0.05) var clang_height := 0.45   #junk lower than this never stops the blade
 @export_range(0.0, 150.0, 1.0) var clang_hitstop_ms := 90.0
 @export_range(0.0, 3.0, 0.05) var sparks := 1.0
 @export_range(0.0, 1.5, 0.05) var bounce_back := 0.8
-@export_range(0.03, 0.3, 0.01) var recoil_time := 0.11
+@export_range(0.03, 0.3, 0.01) var recoil_time := 0.11   #the rest of the stun is wobble
 @export_range(0.0, 0.6, 0.01) var stagger_back := 0.32
 @export_range(0.0, 0.6, 0.01) var clang_shake := 0.28
 @export_range(0.0, 6.0, 0.1) var prop_shove := 2.2
 
 @export_group("Body swing")
 @export_range(0.0, 1.5, 0.05) var body_twist := 1.0
-@export_range(30.0, 180.0, 5.0) var waist_turn := 150.0
+@export_range(30.0, 180.0, 5.0) var waist_turn := 150.0   #deg before the feet turn
 @export_range(0.1, 1.0, 0.05) var settle := 0.45   #spring damping, 1 = no wobble
 @export_range(4.0, 40.0, 0.5) var body_speed := 18.0   #1/s
 @export_range(0.0, 2.0, 0.05) var cloth_lag := 1.0

@@ -7,7 +7,7 @@ extends Resource
 @export_range(1.0, 15.0, 0.5) var notice_range := 7.0
 @export_range(0.5, 3.0, 0.05) var attack_range := 1.3
 @export_range(0.2, 4.0, 0.05) var chase_speed := 1.6
-@export_range(0.1, 2.0, 0.05) var windup_time := 0.7
+@export_range(0.1, 2.0, 0.05) var windup_time := 0.7      # the tell, longer = easier to dodge
 @export_range(0.05, 1.0, 0.01) var swing_time := 0.18
 @export_range(0.1, 3.0, 0.05) var recover_time := 0.9
 @export_range(0.0, 3.0, 0.1) var cooldown := 0.6

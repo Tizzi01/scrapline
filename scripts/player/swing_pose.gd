@@ -70,7 +70,7 @@ var _stance_floor := 0.0
 var pelvis_extra := 0.0
 var _stance_settled := false
 
-const BODY_OFF := 0.6
+const BODY_OFF := 0.6             # body faces this far left of the blade
 
 @export_group("Feet")
 @export var step_dist := 0.2
@@ -79,11 +79,11 @@ const BODY_OFF := 0.6
 
 @export_group("Stance")
 @export var stance_drop := 0.06
-@export var hip_joint_room := 0.09
-@export var lunge_foot_speed := 9.0
-@export var walk_margin := 0.2
-@export var retreat_margin := 0.05
-@export var slide_margin := 0.05
+@export var hip_joint_room := 0.09   #room for the hip joints off the body centre
+@export var lunge_foot_speed := 9.0   #max speed of the lunge foot's landing spot in the air
+@export var walk_margin := 0.2   #planted foot steps only this far past the longest lunge
+@export var retreat_margin := 0.05   #backing off a close line: back foot steps this early
+@export var slide_margin := 0.05   #long lunge: back foot slides up once the hips fall this short
 
 
 func setup(sk: Skeleton3D, sword_axis: Vector3, edge_axis := Vector3.LEFT) -> void:

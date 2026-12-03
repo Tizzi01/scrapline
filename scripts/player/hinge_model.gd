@@ -22,14 +22,14 @@ var _target := 0.0
 var _amount := 0.0
 var _outline_state := -1
 
-const BODY_OFF := 0.6
+const BODY_OFF := 0.6   # body faces this far left of the blade
 var swing_pose: SwingPose
 var swing_active := false
 var swing_w := 0.0   # 0 anim, 1 full swing solve
 var swing_hold := false
 var edge_axis := Vector3.LEFT   # socket space, measured
 var sword_axis := Vector3.FORWARD   # socket space, measured
-var blade_len := 0.9
+var blade_len := 0.9   # grip to tip, measured
 var sword_node: Node3D
 var sword_mats: Array[BaseMaterial3D] = []
 

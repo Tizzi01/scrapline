@@ -17,7 +17,7 @@ enum { WIND, PATH, OVER }
 @export var spawner_path: NodePath
 @export var blade_height := 0.95
 @export var hilt := 0.45
-@export var reach_near := 1.05
+@export var reach_near := 1.05       #for a 1.09 m blade
 @export var reach_far := 1.6
 @export var body_gap := 0.85
 @export var clang_sound: AudioStream
@@ -401,6 +401,7 @@ func _lifted_flat(rel: Vector3) -> Vector3:
 	return Vector3(p.x - hero_pos().x, 0.0, p.z - hero_pos().z)
 
 
+# mean: average instead of the biggest move, keeps zigzags in reach
 func _window_offset(s0: float, s1: float, mean := false) -> Vector3:
 	s0 = maxf(s0, 0.0)
 	var best := root_offset_for(stroke.at(s0))

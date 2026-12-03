@@ -2,7 +2,7 @@ class_name BlackHolePower
 extends Power
 
 @export var pull_duration: float = 1.2
-@export var pull_force: float = 18.0
+@export var pull_force: float = 18.0   # scales with distance
 @export var kill_radius: float = 1.8
 
 var _pulling := false

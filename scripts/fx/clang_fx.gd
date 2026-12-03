@@ -6,7 +6,7 @@ extends Node3D
 @export var sparks_per_burst := 24     # at sparks 1
 @export var star_count := 3
 @export var star_radius := 0.36
-@export var star_height := 2.0
+@export var star_height := 2.0         # over the players feet, hes 1.73 m
 
 var bursts := 0                         # tests
 var last_spark_count := 0

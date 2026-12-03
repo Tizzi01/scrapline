@@ -4,7 +4,7 @@ extends Node
 @export var player_path: NodePath = ^"../Player"
 @export_range(0.5, 5.0, 0.1) var distance := 2.4
 @export_range(0.05, 0.6, 0.01) var time := 0.18
-@export_range(0.0, 1.0, 0.05) var safe_time := 0.35
+@export_range(0.0, 1.0, 0.05) var safe_time := 0.35    # cant get hit for this long
 @export_range(0.0, 3.0, 0.05) var cooldown := 0.7
 
 var player: Player
