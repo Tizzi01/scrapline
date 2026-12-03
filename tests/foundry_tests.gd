@@ -28,6 +28,7 @@ func _ready() -> void:
 	_test_level_is_foundry()
 	_test_props_are_there()
 	_test_pools_have_burn()
+	_test_less_junk_than_junkyard()
 	await _test_props_dont_overlap()
 	await _test_pool_burns_hinge()
 	await _test_no_burn_outside()
@@ -82,12 +83,37 @@ func _test_props_are_there() -> void:
 
 	check("foundry: two furnaces", furnaces == 2, str(furnaces))
 	check("foundry: two molten pools", _pools().size() == 2, str(_pools().size()))
-	check("foundry: two ingot stacks", ingots == 2, str(ingots))
+	check("foundry: five ingot stacks", ingots == 5, str(ingots))
 
 
 func _test_pools_have_burn() -> void:
 	for p in _pools():
 		check("foundry: %s burns" % p.name, p.get_node("Burn") is MoltenHurt)
+
+
+func _test_less_junk_than_junkyard() -> void:
+	var yard := _count_in_file("res://scenes/chapters/junkyard.tscn")
+	var foundry := _count_in_file("res://scenes/chapters/foundry.tscn")
+
+	check("foundry: fewer tyre stacks than the junkyard",
+		foundry["tyres"] < yard["tyres"], "%d vs %d" % [foundry["tyres"], yard["tyres"]])
+	check("foundry: fewer cars than the junkyard",
+		foundry["cars"] < yard["cars"], "%d vs %d" % [foundry["cars"], yard["cars"]])
+
+
+func _count_in_file(path: String) -> Dictionary:
+	var state := (load(path) as PackedScene).get_state()
+	var out := {"tyres": 0, "cars": 0}
+
+	for i in state.get_node_count():
+		var inst := state.get_node_instance(i)
+		if inst == null:
+			continue
+		if inst.resource_path.ends_with("tire_stack.tscn"):
+			out["tyres"] += 1
+		elif inst.resource_path.ends_with("car_shell.tscn"):
+			out["cars"] += 1
+	return out
 
 
 func _test_props_dont_overlap() -> void:
