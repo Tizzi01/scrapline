@@ -16,6 +16,8 @@
 [ext_resource type="Resource" path="res://themes/foundry.tres" id="ch_theme"]
 [ext_resource type="Script" uid="uid://d2k71ld5stbaj" path="res://scenes/chapters/junk_ground.gd" id="ground_script"]
 [ext_resource type="PackedScene" path="res://props/furnace.tscn" id="20_furnace"]
+[ext_resource type="PackedScene" path="res://props/molten_pool.tscn" id="21_pool"]
+[ext_resource type="PackedScene" path="res://props/ingot_stack.tscn" id="22_ingots"]
 
 [sub_resource type="Environment" id="Env_sky"]
 background_mode = 1
@@ -369,7 +371,19 @@ gizmo_extents = 0.6
 [node name="Furnaces" type="Node3D" parent="."]
 
 [node name="FurnaceBack" parent="Furnaces" instance=ExtResource("20_furnace")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.5, 0, -11.6)
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.2, 0, -11.6)
 
 [node name="FurnaceSide" parent="Furnaces" instance=ExtResource("20_furnace")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -9.6, 0, 6.5)
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -9.6, 0, 5.2)
+
+[node name="PoolNorth" parent="Furnaces" instance=ExtResource("21_pool")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -4.0, 0, -8.6)
+
+[node name="PoolEast" parent="Furnaces" instance=ExtResource("21_pool")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 8.4, 0, 3.4)
+
+[node name="IngotsWest" parent="Furnaces" instance=ExtResource("22_ingots")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, -5.5)
+
+[node name="IngotsMid" parent="Furnaces" instance=ExtResource("22_ingots")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1.0, 0, -7.0)

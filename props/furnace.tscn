@@ -1,4 +1,4 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="Script" path="res://scripts/fx/furnace_glow.gd" id="1_glow"]
 
@@ -14,6 +14,36 @@ roughness = 0.6
 [sub_resource type="StandardMaterial3D" id="Mat_glow"]
 shading_mode = 0
 albedo_color = Color(1, 0.45, 0.12, 1)
+
+[sub_resource type="StandardMaterial3D" id="Mat_ember"]
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+
+[sub_resource type="QuadMesh" id="Quad_ember"]
+material = SubResource("Mat_ember")
+size = Vector2(0.07, 0.07)
+
+[sub_resource type="Gradient" id="Grad_ember"]
+colors = PackedColorArray(1, 0.85, 0.4, 1, 1, 0.4, 0.08, 1, 0.5, 0.1, 0.02, 0)
+
+[sub_resource type="StandardMaterial3D" id="Mat_smoke"]
+transparency = 1
+shading_mode = 0
+vertex_color_use_as_albedo = true
+billboard_mode = 3
+particles_anim_h_frames = 1
+particles_anim_v_frames = 1
+
+[sub_resource type="QuadMesh" id="Quad_smoke"]
+material = SubResource("Mat_smoke")
+size = Vector2(0.7, 0.7)
+
+[sub_resource type="Gradient" id="Grad_smoke"]
+colors = PackedColorArray(0.2, 0.16, 0.15, 0, 0.18, 0.15, 0.14, 0.55, 0.25, 0.22, 0.2, 0)
+offsets = PackedFloat32Array(0, 0.25, 1)
 
 [node name="Furnace" type="Node3D"]
 script = ExtResource("1_glow")
@@ -61,3 +91,32 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 1.8)
 light_color = Color(1, 0.55, 0.22, 1)
 light_energy = 2.2
 omni_range = 7.0
+
+[node name="Embers" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.0, 1.05)
+amount = 24
+lifetime = 1.6
+randomness = 0.5
+mesh = SubResource("Quad_ember")
+emission_shape = 3
+emission_box_extents = Vector3(0.6, 0.4, 0.05)
+direction = Vector3(0, 1, 1)
+spread = 35.0
+gravity = Vector3(0, 1.2, 0)
+initial_velocity_min = 0.6
+initial_velocity_max = 1.6
+color_ramp = SubResource("Grad_ember")
+
+[node name="Smoke" type="CPUParticles3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 5.6, -0.3)
+amount = 10
+lifetime = 3.5
+mesh = SubResource("Quad_smoke")
+direction = Vector3(0.3, 1, 0)
+spread = 12.0
+gravity = Vector3(0.25, 0.4, 0)
+initial_velocity_min = 0.5
+initial_velocity_max = 0.9
+scale_amount_min = 0.8
+scale_amount_max = 2.4
+color_ramp = SubResource("Grad_smoke")
