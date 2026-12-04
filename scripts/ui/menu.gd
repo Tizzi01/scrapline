@@ -28,10 +28,13 @@ func _ready() -> void:
 	_btn(vbox, "PLAY", "res://scenes/main.tscn")
 	_gap(vbox, 16)
 	_btn(vbox, "POWERS LAB", "res://scenes/main2.tscn")
-	_caption(vbox, "powers & combos — work in progress")
+	_caption(vbox, "powers & combos, work in progress")
 	_gap(vbox, 16)
 	_btn(vbox, "FOUNDRY", "res://scenes/main3.tscn")
 	_caption(vbox, "new map, watch out for the molten pools")
+	_gap(vbox, 16)
+	_btn(vbox, "PLAYGROUND", "res://scenes/main4.tscn")
+	_caption(vbox, "blank arena, spawn robots and try every power")
 
 
 func _title(parent: Control, text: String, size: int) -> void:
