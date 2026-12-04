@@ -12,11 +12,12 @@
 [ext_resource type="PackedScene" path="res://props/scrap_pile.tscn" id="10_scrap_pile"]
 [ext_resource type="PackedScene" path="res://props/tire_stack.tscn" id="11_tire_stack"]
 [ext_resource type="PackedScene" path="res://props/ground_decal.tscn" id="12_ground_decal"]
-[ext_resource type="PackedScene" path="res://props/furnace.tscn" id="20_furnace"]
+[ext_resource type="PackedScene" uid="uid://7xtb4oljiofn" path="res://props/furnace.tscn" id="20_furnace"]
 [ext_resource type="PackedScene" path="res://props/molten_pool.tscn" id="21_pool"]
 [ext_resource type="PackedScene" path="res://props/ingot_stack.tscn" id="22_ingots"]
 [ext_resource type="PackedScene" path="res://props/steam_vent.tscn" id="23_vent"]
 [ext_resource type="PackedScene" path="res://props/conveyor.tscn" id="24_conveyor"]
+[ext_resource type="PackedScene" path="res://props/steam_gauge.tscn" id="25_gauge"]
 [ext_resource type="Script" uid="uid://d1ajqeckx4lmv" path="res://scenes/chapters/junkyard_chapter.gd" id="ch_script"]
 [ext_resource type="Resource" path="res://themes/foundry.tres" id="ch_theme"]
 [ext_resource type="Script" uid="uid://d2k71ld5stbaj" path="res://scenes/chapters/junk_ground.gd" id="ground_script"]
@@ -368,26 +369,44 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.5, 0, -5.5)
 [node name="IngotsMid" parent="Furnaces" unique_id=1401594196 instance=ExtResource("22_ingots")]
 transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 1, 0, -7)
 
-[node name="IngotsNorth" parent="Furnaces" instance=ExtResource("22_ingots")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.0, 0, -12.2)
+[node name="IngotsNorth" parent="Furnaces" unique_id=1681212793 instance=ExtResource("22_ingots")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, -12.2)
 
-[node name="IngotsSouth" parent="Furnaces" instance=ExtResource("22_ingots")]
+[node name="IngotsSouth" parent="Furnaces" unique_id=59935350 instance=ExtResource("22_ingots")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 2.8, 0, 12.2)
 
-[node name="IngotsEast" parent="Furnaces" instance=ExtResource("22_ingots")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6.0, 0, -12.0)
+[node name="IngotsEast" parent="Furnaces" unique_id=397692625 instance=ExtResource("22_ingots")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, 6, 0, -12)
 
-[node name="Machines" type="Node3D" parent="."]
+[node name="Machines" type="Node3D" parent="." unique_id=138272255]
 
-[node name="VentWest" parent="Machines" instance=ExtResource("23_vent")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0, -2.0)
+[node name="VentWest" parent="Machines" unique_id=409407615 instance=ExtResource("23_vent")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -6.5, 0, -2)
 
-[node name="VentEast" parent="Machines" instance=ExtResource("23_vent")]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5.0, 0, 3.6)
+[node name="VentEast" parent="Machines" unique_id=19107824 instance=ExtResource("23_vent")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 5, 0, 3.6)
 
-[node name="VentNorth" parent="Machines" instance=ExtResource("23_vent")]
+[node name="VentNorth" parent="Machines" unique_id=872504498 instance=ExtResource("23_vent")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.5, 0, -9.8)
 
-[node name="BeltSouth" parent="Machines" instance=ExtResource("24_conveyor")]
-transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.5, 0, 9.0)
+[node name="BeltSouth" parent="Machines" unique_id=771996934 instance=ExtResource("24_conveyor")]
+transform = Transform3D(0, 0, 1, 0, 1, 0, -1, 0, 0, -5.5, 0, 9)
 length = 5.0
+
+[node name="GaugeWest" parent="Machines" unique_id=1234413434 instance=ExtResource("25_gauge")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -7.7, 0, -2)
+vent_path = NodePath("../VentWest")
+face_names = PackedStringArray("Face")
+dark_names = PackedStringArray("Dial")
+
+[node name="GaugeEast" parent="Machines" unique_id=1710492976 instance=ExtResource("25_gauge")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 6.2, 0, 3.6)
+vent_path = NodePath("../VentEast")
+face_names = PackedStringArray("Face")
+dark_names = PackedStringArray("Dial")
+
+[node name="GaugeNorth" parent="Machines" unique_id=1598305858 instance=ExtResource("25_gauge")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 0, -9.8)
+vent_path = NodePath("../VentNorth")
+face_names = PackedStringArray("Face")
+dark_names = PackedStringArray("Dial")

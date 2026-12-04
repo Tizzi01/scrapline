@@ -46,6 +46,11 @@ func _ready() -> void:
 	await _test_belt_carries_bits()
 	await _test_belt_carries_hinge()
 	await _test_stopped_belt_holds_still()
+	_test_gauges_are_there()
+	await _test_gauge_rests_low()
+	await _test_gauge_climbs_in_warn()
+	await _test_gauge_shakes_in_warn()
+	await _test_gauge_pins_then_drops()
 
 	print("FOUNDRY: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -357,3 +362,98 @@ func _test_stopped_belt_holds_still() -> void:
 	check("belt: a stopped belt carries nothing", moved < 0.05, "moved %.2f" % moved)
 	belt.set_running(true)
 	await _park_hinge()
+
+
+func _gauges() -> Array[PressureGauge]:
+	var out: Array[PressureGauge] = []
+	for c in level.get_node("Machines").get_children():
+		if c is PressureGauge:
+			out.append(c)
+	return out
+
+
+func _test_gauges_are_there() -> void:
+	var gauges := _gauges()
+	check("gauge: three gauges", gauges.size() == 3, str(gauges.size()))
+
+	var seen := {}
+	for g in gauges:
+		if g.vent() != null:
+			seen[g.vent()] = true
+	check("gauge: every vent has its own dial", seen.size() == _vents().size(), str(seen.size()))
+
+	for g in gauges:
+		if g.vent() == null:
+			continue
+		var d := g.global_position.distance_to(g.vent().global_position)
+		check("gauge: %s stands next to its vent" % g.name, d > 0.8 and d < 2.0, "%.2f away" % d)
+
+
+func _test_gauge_rests_low() -> void:
+	var g := _gauges()[0]
+	g.vent().state = SteamVent.State.IDLE
+	for i in 30:
+		await get_tree().process_frame
+
+	check("gauge: needle rests low when the vent is quiet", absf(g.pressure - g.rest) < 0.05,
+		"pressure %.2f" % g.pressure)
+
+
+func _test_gauge_climbs_in_warn() -> void:
+	var g := _gauges()[0]
+	var v := g.vent()
+	v.warn_time = 1.0
+	v.state = SteamVent.State.WARN
+	v._t = 0.0
+
+	var early := 0.0
+	var late := 0.0
+	for i in 20:
+		await get_tree().physics_frame
+		if i == 5:
+			early = g.pressure
+	late = g.pressure
+
+	check("gauge: needle climbs during the hiss", late > early + 0.1,
+		"early %.2f late %.2f" % [early, late])
+	check("gauge: needle reads the hiss progress", late > 0.3, "pressure %.2f" % late)
+	v.state = SteamVent.State.IDLE
+
+
+func _test_gauge_shakes_in_warn() -> void:
+	var g := _gauges()[1]
+	var v := g.vent()
+	v.warn_time = 10.0
+	v.state = SteamVent.State.WARN
+	v._t = 8.0
+
+	var needle := g.get_node("Needle") as Node3D
+	var last := needle.rotation.z
+	var last_step := 0.0
+	var turns := 0
+	for i in 30:
+		await get_tree().process_frame
+		var step := needle.rotation.z - last
+		if signf(step) != signf(last_step) and absf(step) > 0.0005:
+			turns += 1
+		last_step = step
+		last = needle.rotation.z
+
+	check("gauge: needle shakes near the top of the hiss", turns >= 5, "%d direction changes" % turns)
+	v.state = SteamVent.State.IDLE
+	v.warn_time = 1.0
+
+
+func _test_gauge_pins_then_drops() -> void:
+	var g := _gauges()[2]
+	var v := g.vent()
+	v.blast_time = 0.7
+	v.fire()
+	for i in 6:
+		await get_tree().physics_frame
+	check("gauge: needle pins at the top in a blast", g.pressure >= 0.99, "pressure %.2f" % g.pressure)
+
+	for i in 120:
+		await get_tree().physics_frame
+	check("gauge: needle drops back after the blast", g.pressure < g.rest + 0.1,
+		"pressure %.2f" % g.pressure)
