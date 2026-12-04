@@ -7,18 +7,24 @@ extends CsgLook
 @export var shake := 0.05
 @export var settle := 2.0         # per second
 @export var sweep_deg := 240.0
+@export var glow := 1.4
 
 var pressure := 0.0   # 0 empty, 1 pinned
 
 var _vent: SteamVent
 var _needle: Node3D
+var _glow: OmniLight3D
 var _t := 0.0
 
 
 func _ready() -> void:
 	super()
 	_needle = get_node_or_null("Needle")
+	_glow = get_node_or_null("Glow")
 	_paint_needle()
+	if _glow != null:
+		_glow.light_color = theme_res().accent
+		_glow.light_energy = 0.0
 	if Engine.is_editor_hint():
 		return
 	_vent = get_node_or_null(vent_path) as SteamVent
@@ -46,6 +52,10 @@ func _process(delta: float) -> void:
 		rattle = randf_range(-shake, shake) * 0.4
 
 	_point(clampf(pressure + rattle, 0.0, 1.05))
+
+	if _glow != null:
+		var k := clampf((pressure - rest) / (1.0 - rest), 0.0, 1.0)
+		_glow.light_energy = glow * k * k
 
 
 # 0 points down left, 1 down right
