@@ -25,7 +25,7 @@ enum { WIND, PATH, OVER }
 @export var sweep_step := 0.1       ## junk sweep checked at least every this many m (no tunnelling)
 @export var low_ray_y := 0.15       ## extra sweep this high off the ground, so a lying tyre is hit
 
-var settings: SlashSettings
+var settings: SlashSettings 
 var defaults: SlashSettings     # what the game started with (panel RESET / "default" labels)
 var player: Player
 var rig: CamRig
@@ -46,7 +46,7 @@ var phase := WIND
 var live := false           # this swing follows the finger (LIVE style)
 var blade := 0.0            # blade yaw (world, Player.facing convention), HINGE -> tip
 var omega := 0.0
-var stroke_len := 0.0       # metres used in this stroke
+var stroke_len := 0.0       # metres used in this stroke, marking this sopt need to come back to it later
 var recover_left := 0.0
 var recover_total := 0.0
 
@@ -614,6 +614,7 @@ func _start_swing_common() -> void:
 	trail.clear()
 	trail.life = settings.trail_time
 	_hop = rad_to_deg(stroke.sweep()) >= settings.hop_threshold
+	Sfx.play_at(self, "swing", hero_pos() + Vector3(0, 0.8, 0), 0.1)
 	swing_started.emit()
 
 
@@ -1380,9 +1381,10 @@ func _shove(collider: Object, mdir: Vector3, normal: Vector3, k: float) -> void:
 	shoves += 1
 
 
-# sound hook, plays `stream` at `at` if set (none yet so its silent)
+# the clang when the blade hits junk: the inspector slot if one is set, else the shared sfx library
 func _play_sound(stream: AudioStream, at: Vector3, k: float) -> void:
 	if stream == null:
+		Sfx.play_at(self, "clang", at, 0.08, linear_to_db(clampf(0.6 + 0.4 * k, 0.5, 1.2)))
 		return
 	var p := AudioStreamPlayer3D.new()
 	p.stream = stream

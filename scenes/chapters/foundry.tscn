@@ -14,6 +14,7 @@
 [ext_resource type="PackedScene" path="res://props/ground_decal.tscn" id="12_ground_decal"]
 [ext_resource type="PackedScene" uid="uid://7xtb4oljiofn" path="res://props/furnace.tscn" id="20_furnace"]
 [ext_resource type="PackedScene" path="res://props/molten_pool.tscn" id="21_pool"]
+[ext_resource type="PackedScene" uid="uid://c2bltnlynqxeq" path="res://props/crane_hook.tscn" id="22_abnsh"]
 [ext_resource type="PackedScene" path="res://props/ingot_stack.tscn" id="22_ingots"]
 [ext_resource type="PackedScene" path="res://props/steam_vent.tscn" id="23_vent"]
 [ext_resource type="PackedScene" path="res://props/conveyor.tscn" id="24_conveyor"]
@@ -410,3 +411,6 @@ transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2.7, 0, -9.8)
 vent_path = NodePath("../VentNorth")
 face_names = PackedStringArray("Face")
 dark_names = PackedStringArray("Dial")
+
+[node name="CraneHook" parent="Machines" unique_id=1630807023 instance=ExtResource("22_abnsh")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1.5)

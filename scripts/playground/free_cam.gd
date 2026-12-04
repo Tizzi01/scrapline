@@ -1,8 +1,8 @@
 class_name FreeCam
 extends Node
-# the playground's free camera: drag to orbit around hinge, wheel or pinch to zoom
+# the playground's free camera: right-drag (two fingers on a phone) orbits around hinge,
+# the wheel or a pinch zooms. the left button and the stick keep playing the game as normal
 # the CamRig is paused while this is on, turning it off snaps the camera straight back
-# the stick and the slash finger are off meanwhile, so a drag never also swings the blade
 
 const PITCH_MIN := 5.0
 const PITCH_MAX := 85.0
@@ -20,7 +20,7 @@ var distance := 12.0
 
 var _touches := {}            # finger index -> screen position
 var _pinch_len := 0.0
-var _stick_was_on := true
+var _pinch_mid := Vector2.ZERO
 
 
 func start(cam_rig: CamRig, s: FloatStick, si: SlashInput) -> void:
@@ -31,19 +31,10 @@ func start(cam_rig: CamRig, s: FloatStick, si: SlashInput) -> void:
 	distance = clampf(rig.settings.distance, DIST_MIN, DIST_MAX)
 	yaw = 0.0
 	rig.set_process(false)
-	if stick != null:
-		_stick_was_on = stick.enabled
-		stick.set_enabled(false)
-	if slash_input != null:
-		slash_input.set_process_input(false)
 	apply()
 
 
 func stop() -> void:
-	if stick != null:
-		stick.set_enabled(_stick_was_on)
-	if slash_input != null:
-		slash_input.set_process_input(true)
 	if rig != null:
 		rig.set_process(true)
 		rig.snap()
@@ -77,8 +68,8 @@ func zoom(factor: float) -> void:
 	distance = clampf(distance * factor, DIST_MIN, DIST_MAX)
 
 
-# the admin bar and the power buttons take their own taps first (gui input), the rest lands here
-# mouse drags arrive as touches too (emulate_touch_from_mouse), so only the wheel is read from the mouse
+# the left button is the sword, so the camera only listens to the right button and the wheel
+# on a phone one finger still slashes, two fingers together orbit, spreading them zooms
 func _unhandled_input(e: InputEvent) -> void:
 	if e is InputEventMouseButton:
 		var mb := e as InputEventMouseButton
@@ -89,6 +80,11 @@ func _unhandled_input(e: InputEvent) -> void:
 		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
 			zoom(1.1)
 
+	elif e is InputEventMouseMotion:
+		var mm := e as InputEventMouseMotion
+		if mm.button_mask & MOUSE_BUTTON_MASK_RIGHT:
+			orbit(mm.relative)
+
 	elif e is InputEventScreenTouch:
 		var t := e as InputEventScreenTouch
 		if t.pressed:
@@ -96,17 +92,21 @@ func _unhandled_input(e: InputEvent) -> void:
 		else:
 			_touches.erase(t.index)
 		_pinch_len = _pinch_distance()
+		_pinch_mid = _pinch_middle()
 
 	elif e is InputEventScreenDrag:
 		var d := e as InputEventScreenDrag
+		if not _touches.has(d.index):
+			return
 		_touches[d.index] = d.position
-		if _touches.size() == 1:
-			orbit(d.relative)
-		elif _touches.size() >= 2:
+		if _touches.size() >= 2:
 			var now := _pinch_distance()
+			var mid := _pinch_middle()
 			if _pinch_len > 1.0 and now > 1.0:
 				zoom(pow(_pinch_len / now, PINCH_SPEED))
+				orbit(mid - _pinch_mid)
 			_pinch_len = now
+			_pinch_mid = mid
 
 	elif e is InputEventMagnifyGesture:
 		zoom(1.0 / maxf((e as InputEventMagnifyGesture).factor, 0.01))
@@ -117,3 +117,10 @@ func _pinch_distance() -> float:
 		return 0.0
 	var pts := _touches.values()
 	return (pts[0] as Vector2).distance_to(pts[1] as Vector2)
+
+
+func _pinch_middle() -> Vector2:
+	if _touches.size() < 2:
+		return Vector2.ZERO
+	var pts := _touches.values()
+	return ((pts[0] as Vector2) + (pts[1] as Vector2)) * 0.5

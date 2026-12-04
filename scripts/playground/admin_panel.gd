@@ -77,6 +77,7 @@ func _process(_d: float) -> void:
 # ---- the buttons
 
 func press(id: String) -> void:
+	Sfx.play(self, "tap")
 	match id:
 		"spawn":
 			spawn_one()

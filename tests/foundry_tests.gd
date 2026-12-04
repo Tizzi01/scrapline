@@ -55,6 +55,8 @@ func _ready() -> void:
 	await _test_gauge_climbs_in_warn()
 	await _test_gauge_shakes_in_warn()
 	await _test_gauge_pins_then_drops()
+	_test_hook_is_there()
+	await _test_hook_throws_hinge()
 
 	print("FOUNDRY: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -269,6 +271,54 @@ func _park_hinge() -> void:
 func _test_machines_are_there() -> void:
 	check("machines: three steam vents", _vents().size() == 3, str(_vents().size()))
 	check("machines: one conveyor belt", _belts().size() == 1, str(_belts().size()))
+
+
+func _hooks() -> Array[CraneHook]:
+	var out: Array[CraneHook] = []
+	for c in level.get_node("Machines").get_children():
+		if c is CraneHook:
+			out.append(c)
+	return out
+
+
+# one crane hook swings over the lane north of the spawn, baked into the yard look
+func _test_hook_is_there() -> void:
+	var hooks := _hooks()
+	check("hook: one crane hook in the foundry", hooks.size() == 1, str(hooks.size()))
+	if hooks.is_empty():
+		return
+	var h := hooks[0]
+	check("hook: it is baked like the other props", h.body != null and h.mesh_instance != null)
+	var spawn: Vector3 = level.spawn
+	var d := Vector2(h.global_position.x - spawn.x, h.global_position.z - spawn.z).length()
+	check("hook: it hangs a few steps from the spawn", d > 2.0 and d < 6.0, "%.2f away" % d)
+
+
+# walk under it and it throws hinge, no heart lost
+func _test_hook_throws_hinge() -> void:
+	var hooks := _hooks()
+	if hooks.is_empty():
+		return
+	var h := hooks[0]
+	var health := _health()
+	health.hp = health.settings.max_hp
+	health.invuln = 0.0
+	var caught := [0]
+	h.caught.connect(func(_b: Node3D) -> void: caught[0] += 1)
+
+	var start := h.global_position
+	player.global_position = start
+	for i in 240:
+		await get_tree().physics_frame
+		if caught[0] > 0:
+			break
+	for i in 12:
+		await get_tree().physics_frame
+	var d := Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
+	check("hook: it catches hinge under it", caught[0] > 0)
+	check("hook: hinge gets thrown along the swing", d > 1.0, "moved %.2f" % d)
+	check("hook: the throw costs no heart", health.hp == health.settings.max_hp, "hp %d" % health.hp)
+	await _park_hinge()
 
 
 # warn first, then blast, all on its own timer

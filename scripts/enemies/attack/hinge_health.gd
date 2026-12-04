@@ -53,6 +53,8 @@ func take_hit(dmg: int, dir: Vector3) -> void:
 
 	if hp == 0:
 		_die()
+	else:
+		Sfx.play(self, "hurt")
 
 
 # quick squash so the hit reads
@@ -66,6 +68,7 @@ func _squash() -> void:
 func _die() -> void:
 	alive = false
 	player.stunned = true
+	Sfx.play(self, "die", 0.0)
 	died.emit()
 
 	var tw := create_tween()
