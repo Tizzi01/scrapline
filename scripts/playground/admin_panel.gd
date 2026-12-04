@@ -20,14 +20,34 @@ const BUTTONS := [
 	["home", "RESPAWN", false],
 	["hook", "HOOK", true],
 	["hurt", "HURT", false],
+	["light", "LIGHT", true],
+	["die", "DIE", false],
+	["grid", "GRID", true],
+	["floor", "FLOOR", false],
+	["cam", "CAM", true],
 ]
 
 const HOOK_SCENE := "res://props/crane_hook.tscn"
+const GRID_SHADER := "res://art/shaders/playground_grid.gdshader"
+const FREE_CAM := preload("res://scripts/playground/free_cam.gd")
+
+# floor colour, sky colour
+const FLOORS := [
+	[Color(0.93, 0.93, 0.92), Color(0.94, 0.94, 0.93)],   # white, the default
+	[Color(0.55, 0.56, 0.58), Color(0.62, 0.63, 0.66)],   # grey
+	[Color(0.16, 0.16, 0.18), Color(0.10, 0.10, 0.12)],   # dark
+]
 
 var waves_on := false
 var bar: PanelContainer
 var buttons := {}
 var hook: CraneHook
+var light: SpotLight3D
+var grid_on := false
+var floor_step := 0
+var free_cam: Node
+var _ambient_before := 1.0
+var _grid_mat: ShaderMaterial
 
 var _built := false
 var _tools: SandboxTools
@@ -90,6 +110,16 @@ func press(id: String) -> void:
 			toggle_hook()
 		"hurt":
 			hurt()
+		"light":
+			toggle_light()
+		"die":
+			die()
+		"grid":
+			toggle_grid()
+		"floor":
+			cycle_floor()
+		"cam":
+			toggle_cam()
 	_refresh()
 
 
@@ -121,6 +151,106 @@ func hurt() -> void:
 		return
 	health.invuln = 0.0
 	health.take_hit(1, Vector3(0, 0, 1))
+
+
+func die() -> void:
+	var scene := Power.scene_of(self)
+	var health := scene.get_node_or_null("Player/HingeHealth") as HingeHealth
+	if health == null or not health.alive:
+		return
+	health.invuln = 0.0
+	health.take_hit(health.hp, Vector3(0, 0, 1))
+
+
+# ambient goes down while its on or the shadows dont read
+func toggle_light() -> void:
+	var scene := Power.scene_of(self)
+	var chapter := scene.get_node_or_null("Junkyard") as JunkyardChapter
+	if chapter == null:
+		return
+	var env: Environment = chapter.world_env.environment if chapter.world_env != null else null
+
+	if light != null:
+		light.get_parent().remove_child(light)
+		light.queue_free()
+		light = null
+		if env != null:
+			env.ambient_light_energy = _ambient_before
+		return
+
+	light = SpotLight3D.new()
+	light.name = "AdminLight"
+	light.light_energy = 6.0
+	light.light_color = Color(1.0, 0.96, 0.9)
+	light.spot_range = 30.0
+	light.spot_angle = 60.0
+	light.spot_attenuation = 0.6
+	light.shadow_enabled = true
+	light.shadow_bias = 0.05
+	chapter.add_child(light)
+	light.look_at_from_position(Vector3(3.0, 11.0, 4.0), Vector3(0.0, 0.0, 1.0), Vector3.FORWARD)
+	if env != null:
+		_ambient_before = env.ambient_light_energy
+		env.ambient_light_energy = minf(_ambient_before, 0.35)
+
+
+func toggle_grid() -> void:
+	var floor_mesh := _floor_mesh()
+	if floor_mesh == null:
+		return
+	grid_on = not grid_on
+	if grid_on:
+		if _grid_mat == null:
+			_grid_mat = ShaderMaterial.new()
+			_grid_mat.shader = load(GRID_SHADER) as Shader
+			_grid_mat.set_shader_parameter("cell", 1.0)
+			_grid_mat.set_shader_parameter("big_every", 5.0)
+		_grid_mat.set_shader_parameter("base", FLOORS[floor_step][0])
+		floor_mesh.material_override = _grid_mat
+	else:
+		floor_mesh.material_override = null
+
+
+func cycle_floor() -> void:
+	floor_step = (floor_step + 1) % FLOORS.size()
+	_apply_floor()
+
+
+func _apply_floor() -> void:
+	var floor_mesh := _floor_mesh()
+	var scene := Power.scene_of(self)
+	var chapter := scene.get_node_or_null("Junkyard") as JunkyardChapter
+	var col: Color = FLOORS[floor_step][0]
+	if floor_mesh != null and floor_mesh.mesh != null:
+		var m := floor_mesh.mesh.surface_get_material(0) as StandardMaterial3D
+		if m != null:
+			m.albedo_color = col
+	if _grid_mat != null:
+		_grid_mat.set_shader_parameter("base", col)
+	if chapter != null and chapter.world_env != null and chapter.world_env.environment != null:
+		chapter.world_env.environment.background_color = FLOORS[floor_step][1]
+
+
+func _floor_mesh() -> MeshInstance3D:
+	var scene := Power.scene_of(self)
+	return scene.get_node_or_null("Junkyard/FloorMesh") as MeshInstance3D
+
+
+func toggle_cam() -> void:
+	if free_cam != null:
+		free_cam.stop()
+		free_cam.queue_free()
+		free_cam = null
+		return
+	var scene := Power.scene_of(self)
+	var rig := scene.get_node_or_null("CamRig") as CamRig
+	if rig == null:
+		return
+	free_cam = FREE_CAM.new()
+	free_cam.name = "FreeCam"
+	add_child(free_cam)
+	free_cam.start(rig, scene.get_node_or_null("HUD/Controls/Stick") as FloatStick,
+		scene.get_node_or_null("HUD/Controls/SlashInput") as SlashInput)
 
 
 func toggle_hook() -> void:
@@ -170,6 +300,12 @@ func is_on(id: String) -> bool:
 			return _tools != null and _tools.slow
 		"hook":
 			return hook != null
+		"light":
+			return light != null
+		"grid":
+			return grid_on
+		"cam":
+			return free_cam != null
 	return false
 
 
@@ -186,7 +322,7 @@ func _build(layer: CanvasLayer) -> void:
 	bar.add_theme_stylebox_override("panel", sb)
 
 	var grid := GridContainer.new()
-	grid.columns = 7
+	grid.columns = 8
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	bar.add_child(grid)
@@ -195,10 +331,11 @@ func _build(layer: CanvasLayer) -> void:
 		var b := Button.new()
 		b.name = String(row[0]).capitalize()
 		b.text = row[1]
-		b.custom_minimum_size = Vector2(92, 44)
+		b.custom_minimum_size = Vector2(79, 44)
+		b.clip_text = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", UIStyle.bold())
-		b.add_theme_font_size_override("font_size", 16)
+		b.add_theme_font_size_override("font_size", 14)
 		b.pressed.connect(press.bind(row[0]))
 		grid.add_child(b)
 		buttons[row[0]] = b

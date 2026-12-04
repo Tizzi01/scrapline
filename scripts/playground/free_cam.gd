@@ -1,0 +1,114 @@
+class_name FreeCam
+extends Node
+
+const PITCH_MIN := 5.0
+const PITCH_MAX := 85.0
+const DIST_MIN := 3.0
+const DIST_MAX := 40.0
+const ORBIT_SPEED := 0.25     # degrees per screen pixel
+const PINCH_SPEED := 1.0
+
+var rig: CamRig
+var stick: FloatStick
+var slash_input: SlashInput
+var yaw := 0.0
+var pitch := 55.0
+var distance := 12.0
+
+var _touches := {}            # screen pos per finger
+var _pinch_len := 0.0
+var _stick_was_on := true
+
+
+func start(cam_rig: CamRig, s: FloatStick, si: SlashInput) -> void:
+	rig = cam_rig
+	stick = s
+	slash_input = si
+	pitch = clampf(rig.settings.pitch, PITCH_MIN, PITCH_MAX)
+	distance = clampf(rig.settings.distance, DIST_MIN, DIST_MAX)
+	yaw = 0.0
+	rig.set_process(false)
+	if stick != null:
+		_stick_was_on = stick.enabled
+		stick.set_enabled(false)
+	if slash_input != null:
+		slash_input.set_process_input(false)
+	apply()
+
+
+func stop() -> void:
+	if stick != null:
+		stick.set_enabled(_stick_was_on)
+	if slash_input != null:
+		slash_input.set_process_input(true)
+	if rig != null:
+		rig.set_process(true)
+		rig.snap()
+
+
+func _process(_d: float) -> void:
+	apply()
+
+
+func focus() -> Vector3:
+	return rig._goal() if rig != null else Vector3.ZERO
+
+
+func apply() -> void:
+	if rig == null or rig.cam == null:
+		return
+	var f := focus()
+	var p := deg_to_rad(pitch)
+	var y := deg_to_rad(yaw)
+	var off := Vector3(sin(y) * cos(p), sin(p), cos(y) * cos(p)) * distance
+	rig.cam.position = f + off
+	rig.cam.look_at(f, Vector3.UP)
+
+
+func orbit(delta_px: Vector2) -> void:
+	yaw -= delta_px.x * ORBIT_SPEED
+	pitch = clampf(pitch + delta_px.y * ORBIT_SPEED, PITCH_MIN, PITCH_MAX)
+
+
+func zoom(factor: float) -> void:
+	distance = clampf(distance * factor, DIST_MIN, DIST_MAX)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e is InputEventMouseButton:
+		var mb := e as InputEventMouseButton
+		if not mb.pressed:
+			return
+		if mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			zoom(0.9)
+		elif mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			zoom(1.1)
+
+	elif e is InputEventScreenTouch:
+		var t := e as InputEventScreenTouch
+		if t.pressed:
+			_touches[t.index] = t.position
+		else:
+			_touches.erase(t.index)
+		_pinch_len = _pinch_distance()
+
+	elif e is InputEventScreenDrag:
+		var d := e as InputEventScreenDrag
+		_touches[d.index] = d.position
+		if _touches.size() == 1:
+			orbit(d.relative)
+		elif _touches.size() >= 2:
+			var now := _pinch_distance()
+			if _pinch_len > 1.0 and now > 1.0:
+				zoom(pow(_pinch_len / now, PINCH_SPEED))
+			_pinch_len = now
+
+	elif e is InputEventMagnifyGesture:
+		zoom(1.0 / maxf((e as InputEventMagnifyGesture).factor, 0.01))
+
+
+func _pinch_distance() -> float:
+	if _touches.size() < 2:
+		return 0.0
+	var pts := _touches.values()
+	return (pts[0] as Vector2).distance_to(pts[1] as Vector2)
