@@ -11,16 +11,23 @@ const BUTTONS := [
 	["clear", "CLEAR", false],
 	["reset", "RESET CD", false],
 	["od", "OVERDRIVE", false],
+	["heal", "HEAL", false],
 	["waves", "WAVES", true],
 	["god", "GOD", true],
 	["free", "FREE CD", true],
 	["hold", "HOLD", true],
 	["slow", "SLOW", true],
+	["home", "RESPAWN", false],
+	["hook", "HOOK", true],
+	["hurt", "HURT", false],
 ]
+
+const HOOK_SCENE := "res://props/crane_hook.tscn"
 
 var waves_on := false
 var bar: PanelContainer
 var buttons := {}
+var hook: CraneHook
 
 var _built := false
 var _tools: SandboxTools
@@ -61,6 +68,10 @@ func press(id: String) -> void:
 		"od":
 			if _tools != null:
 				_tools.fill_overdrive()
+		"heal":
+			heal()
+		"home":
+			respawn()
 		"waves":
 			_set_waves(not waves_on)
 		"god":
@@ -75,6 +86,10 @@ func press(id: String) -> void:
 		"slow":
 			if _tools != null:
 				_tools.toggle_slow()
+		"hook":
+			toggle_hook()
+		"hurt":
+			hurt()
 	_refresh()
 
 
@@ -88,6 +103,50 @@ func spawn_one() -> void:
 	var at := player.global_position + Vector3(sin(a), 0.0, cos(a)) * spawn_distance
 	# spawn_walker shifts 4 m toward -z, undo that
 	spawner.spawn_walker(at + Vector3(0, 0, 4.0))
+
+
+func heal() -> void:
+	var scene := Power.scene_of(self)
+	var health := scene.get_node_or_null("Player/HingeHealth") as HingeHealth
+	if health == null or not health.alive:
+		return
+	health.hp = health.settings.max_hp
+	health.changed.emit(health.hp, health.settings.max_hp)
+
+
+func hurt() -> void:
+	var scene := Power.scene_of(self)
+	var health := scene.get_node_or_null("Player/HingeHealth") as HingeHealth
+	if health == null or not health.alive:
+		return
+	health.invuln = 0.0
+	health.take_hit(1, Vector3(0, 0, 1))
+
+
+func toggle_hook() -> void:
+	if hook != null:
+		hook.get_parent().remove_child(hook)
+		hook.queue_free()
+		hook = null
+		return
+	var scene := Power.scene_of(self)
+	var chapter := scene.get_node_or_null("Junkyard") as JunkyardChapter
+	if chapter == null or chapter.layout_root == null:
+		return
+	hook = (load(HOOK_SCENE) as PackedScene).instantiate() as CraneHook
+	hook.name = "CraneHook"
+	hook.position = Vector3(0, 0, 1.5)
+	chapter.layout_root.add_child(hook)
+
+
+func respawn() -> void:
+	var scene := Power.scene_of(self)
+	var player := scene.get_node_or_null("Player") as Player
+	var chapter := scene.get_node_or_null("Junkyard") as JunkyardChapter
+	if player == null or chapter == null:
+		return
+	player.teleport(chapter.spawn)
+	heal()
 
 
 func _set_waves(on: bool) -> void:
@@ -109,6 +168,8 @@ func is_on(id: String) -> bool:
 			return _tools != null and _tools.hold
 		"slow":
 			return _tools != null and _tools.slow
+		"hook":
+			return hook != null
 	return false
 
 
@@ -125,7 +186,7 @@ func _build(layer: CanvasLayer) -> void:
 	bar.add_theme_stylebox_override("panel", sb)
 
 	var grid := GridContainer.new()
-	grid.columns = 5
+	grid.columns = 7
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	bar.add_child(grid)
@@ -134,10 +195,10 @@ func _build(layer: CanvasLayer) -> void:
 		var b := Button.new()
 		b.name = String(row[0]).capitalize()
 		b.text = row[1]
-		b.custom_minimum_size = Vector2(118, 46)
+		b.custom_minimum_size = Vector2(92, 44)
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", UIStyle.bold())
-		b.add_theme_font_size_override("font_size", 17)
+		b.add_theme_font_size_override("font_size", 16)
 		b.pressed.connect(press.bind(row[0]))
 		grid.add_child(b)
 		buttons[row[0]] = b
@@ -148,8 +209,8 @@ func _build(layer: CanvasLayer) -> void:
 	bar.anchor_right = 0.5
 	bar.anchor_top = 0.0
 	bar.anchor_bottom = 0.0
-	bar.offset_left = -320.0
-	bar.offset_right = 320.0
+	bar.offset_left = -350.0
+	bar.offset_right = 350.0
 	bar.offset_top = 30.0
 	bar.offset_bottom = 30.0
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH

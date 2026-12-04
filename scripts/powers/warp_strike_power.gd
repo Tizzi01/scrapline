@@ -55,10 +55,12 @@ func _activate(ctx: Dictionary) -> void:
 
 	if juice != null:
 		juice.shake(0.25, 0.25)
+		juice.slowmo(0.35, 0.3)
 
 	await get_tree().physics_frame
 
 	var slash_dir := (origin - land).normalized()
+	var cut := 0
 	for e in enemies:
 		if not is_instance_valid(e) or not e.alive:   # a frame passed, it may be gone
 			continue
@@ -70,8 +72,12 @@ func _activate(ctx: Dictionary) -> void:
 		if perp > 2.5:
 			continue
 		e.apply_cut(["torso", "head"], slash_dir, 1.6)
+		cut += 1
 
 	_slash_line(land, origin)
+
+	if juice != null and cut > 0:
+		juice.hitstop(50.0 + 15.0 * cut)
 
 
 func _ghost(player: Player) -> void:

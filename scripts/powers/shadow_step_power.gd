@@ -58,6 +58,9 @@ func _activate(ctx: Dictionary) -> void:
 
 		if e.alive:
 			e.apply_cut(["torso", "head"], dir, 1.5)
+			var juice := ctx.get("juice") as Juice
+			if juice != null:
+				juice.hitstop(35.0)
 
 		await get_tree().physics_frame
 

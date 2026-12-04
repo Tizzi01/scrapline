@@ -40,6 +40,7 @@ func _activate(ctx: Dictionary) -> void:
 	player.set_meta("berserker_active", true)
 	_show_overlay()
 	_show_aura(player)
+	_tint(player, true)
 
 
 # untyped on purpose, player may be freed by the time the timer fires
@@ -49,8 +50,29 @@ func _end(player) -> void:
 		return
 	if is_instance_valid(player):
 		player.remove_meta("berserker_active")
+		_tint(player, false)
 	_hide_overlay()
 	_hide_aura()
+
+
+var _rage_mat: StandardMaterial3D = null
+
+
+func _tint(player: Node, on: bool) -> void:
+	if _rage_mat == null:
+		_rage_mat = StandardMaterial3D.new()
+		_rage_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_rage_mat.albedo_color = Color(1.0, 0.15, 0.1, 0.2)
+		_rage_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var pivot := player.get_node_or_null("ModelPivot")
+	if pivot == null:
+		return
+	for m in pivot.find_children("*", "MeshInstance3D", true, false):
+		var mi := m as MeshInstance3D
+		if on and mi.material_overlay == null:
+			mi.material_overlay = _rage_mat
+		elif not on and mi.material_overlay == _rage_mat:
+			mi.material_overlay = null
 
 
 func _now() -> float:

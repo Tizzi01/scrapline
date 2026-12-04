@@ -12,6 +12,7 @@ signal refused   # nothing to hit, cooldown kept
 @export var cooldown_time: float = 5.0
 @export var key: int = 1   # 10 is the 0 key
 @export var enabled := true
+@export var cast_kick := true
 
 static var overdrive := false
 static var free_cooldowns := false   # C key in the sandbox
@@ -65,8 +66,32 @@ func use(ctx: Dictionary) -> void:
 		_cd = cooldown_time
 	uses += 1
 	_play_sound()
+	cast_feel(ctx)
 	_activate(ctx)
 	activated.emit()
+
+
+func cast_feel(ctx: Dictionary) -> void:
+	if not cast_kick:
+		return
+	var juice := ctx.get("juice") as Juice
+	if juice != null:
+		juice.slowmo(0.5, 0.1)
+		juice.shake(0.1, 0.15)
+
+	var player := ctx.get("player") as Node3D
+	if player != null:
+		var pivot := player.get_node_or_null("ModelPivot") as Node3D
+		if pivot != null:
+			var tw := create_tween().set_ignore_time_scale(true)
+			tw.tween_property(pivot, "scale", Vector3(0.82, 1.22, 0.82), 0.06)
+			tw.tween_property(pivot, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	if btn != null and is_instance_valid(btn):
+		btn.pivot_offset = btn.size * 0.5
+		var bt := create_tween().set_ignore_time_scale(true)
+		bt.tween_property(btn, "scale", Vector2(1.18, 1.18), 0.05)
+		bt.tween_property(btn, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 func _play_sound() -> void:
@@ -81,6 +106,38 @@ static func play_once(owner_node: Node, stream: AudioStream) -> void:
 	owner_node.add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
+
+
+# reach ring
+static func burst_ring(owner_node: Node, origin: Vector3, reach: float, col: Color, time := 0.3) -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.86
+	torus.outer_radius = 1.0
+	torus.rings = 48   # 48 or it looks like a hexagon
+	torus.ring_segments = 6
+
+	var mi := MeshInstance3D.new()
+	mi.name = "BurstRing"
+	mi.mesh = torus
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.9)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 3.0
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = mat
+
+	scene_of(owner_node).add_child(mi)
+	mi.global_position = origin + Vector3.UP * 0.06
+	mi.scale = Vector3(0.3, 0.3, 0.3)
+
+	var tw := owner_node.create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(reach, 0.4, reach), time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, time + 0.12).set_delay(0.1)
+	tw.chain().tween_callback(mi.queue_free)
 
 
 func _activate(_ctx: Dictionary) -> void:

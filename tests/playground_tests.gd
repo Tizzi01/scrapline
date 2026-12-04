@@ -45,6 +45,9 @@ func _ready() -> void:
 	await _test_clear()
 	_test_switches()
 	await _test_waves_start_off()
+	await _test_heal_and_respawn()
+	await _test_hurt()
+	await _test_hook()
 
 	print("PLAYGROUND: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -72,7 +75,7 @@ func _test_bar_is_there() -> void:
 	check("admin: the bar is built", admin != null and admin.bar != null)
 	if admin == null:
 		return
-	check("admin: ten buttons", admin.buttons.size() == 10, str(admin.buttons.size()))
+	check("admin: fourteen buttons", admin.buttons.size() == 14, str(admin.buttons.size()))
 	var hud_layer := main.get_node_or_null("HUD/Controls")
 	check("admin: the bar lives in the hud", hud_layer != null and admin.bar.get_parent() == hud_layer)
 	var stick := main.get_node_or_null("HUD/Controls/Stick")
@@ -128,6 +131,101 @@ func _test_switches() -> void:
 	check("admin: slow motion switch", tools.slow)
 	admin.press("slow")
 	check("admin: slow motion off again", not tools.slow)
+
+
+func _test_heal_and_respawn() -> void:
+	var health := player.get_node_or_null("HingeHealth") as HingeHealth
+	if health == null:
+		health = HingeHealth.new()
+		health.name = "HingeHealth"
+		health.settings = load("res://settings/attack.tres") as AttackSettings
+		player.add_child(health)
+		await get_tree().physics_frame
+	health.hp = 1
+	admin.press("heal")
+	check("admin: heal fills the hearts", health.hp == health.settings.max_hp, "hp %d" % health.hp)
+
+	health.hp = 2
+	player.global_position = Vector3(5, 0, -5)
+	admin.press("home")
+	await get_tree().physics_frame
+	var spawn: Vector3 = main.get_node("Junkyard").spawn
+	var d := player.global_position.distance_to(spawn)
+	check("admin: respawn puts the player back on the spawn", d < 0.5, "%.2f away" % d)
+	check("admin: respawn fills the hearts too", health.hp == health.settings.max_hp, "hp %d" % health.hp)
+
+
+func _test_hurt() -> void:
+	var health := player.get_node("HingeHealth") as HingeHealth
+	health.hp = health.settings.max_hp
+	admin.press("hurt")
+	await get_tree().physics_frame
+	check("admin: hurt takes one heart", health.hp == health.settings.max_hp - 1, "hp %d" % health.hp)
+	for i in 15:
+		await get_tree().physics_frame
+	admin.press("heal")
+
+
+func _test_hook() -> void:
+	var props := main.get_node("Junkyard/Props") as Node3D
+	admin.press("hook")
+	await get_tree().physics_frame
+	var hook := props.get_node_or_null("CraneHook") as CraneHook
+	check("hook: the switch hangs a crane hook in the arena", hook != null and admin.is_on("hook"))
+	if hook == null:
+		return
+	check("hook: the frame is baked into the yard look", hook.body != null and hook.mesh_instance != null
+		and hook.mesh_instance.mesh != null and hook.mesh_instance.mesh.get_surface_count() > 0)
+	check("hook: the modelled csg is hidden after the bake",
+		not (hook.get_node("Beam") as Node3D).visible and not (hook.get_node("PostA") as Node3D).visible)
+	check("hook: the arm keeps its own dark steel",
+		(hook.get_node("Arm/Cable") as CSGShape3D).material != null and (hook.get_node("Arm/Hook") as Node3D).visible)
+
+	var arm := hook.get_node("Arm") as Node3D
+	var r0 := arm.rotation.z
+	var swung := false
+	for i in 40:
+		await get_tree().physics_frame
+		if absf(arm.rotation.z - r0) > 0.05:
+			swung = true
+			break
+	check("hook: the arm swings", swung)
+
+	var health := player.get_node("HingeHealth") as HingeHealth
+	health.hp = health.settings.max_hp
+	var caught := [0]
+	hook.caught.connect(func(_b: Node3D) -> void: caught[0] += 1)
+	var start := hook.global_position
+	player.teleport(start)
+	for i in 240:
+		await get_tree().physics_frame
+		if caught[0] > 0:
+			break
+	for i in 12:
+		await get_tree().physics_frame
+	var d := Vector2(player.global_position.x - start.x, player.global_position.z - start.z).length()
+	check("hook: it catches the player", caught[0] > 0)
+	check("hook: the player is thrown off the spot", d > 1.0, "moved %.2f" % d)
+	check("hook: a plain hook costs no heart", health.hp == health.settings.max_hp, "hp %d" % health.hp)
+	player.teleport(main.get_node("Junkyard").spawn)
+
+	var before: int = caught[0]
+	var w := spawner.spawn_walker(start + Vector3(0, 0, 4.0))
+	w.walking = false
+	for i in 240:
+		await get_tree().physics_frame
+		if caught[0] > before:
+			break
+	check("hook: it catches a robot", caught[0] > before)
+	if is_instance_valid(w):
+		w.apply_cut(["torso"], Vector3.UP, 0.6)
+	for i in 10:
+		await get_tree().physics_frame
+
+	admin.press("hook")
+	await get_tree().physics_frame
+	check("hook: the switch takes it away again",
+		props.get_node_or_null("CraneHook") == null and not admin.is_on("hook"))
 
 
 func _test_waves_start_off() -> void:

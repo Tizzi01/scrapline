@@ -28,6 +28,7 @@ func _activate(ctx: Dictionary) -> void:
 	var origin := player.global_position
 
 	_ring(origin)
+	Power.burst_ring(self, origin, radius, Color(1.0, 0.55, 0.15))
 
 	if juice != null:
 		juice.shake(shake_strength, shake_duration)

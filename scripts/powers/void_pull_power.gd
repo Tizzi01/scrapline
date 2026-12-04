@@ -39,7 +39,8 @@ func _activate(ctx: Dictionary) -> void:
 
 	while elapsed < pull_duration:
 		await get_tree().physics_frame
-		var dt := get_physics_process_delta_time()
+		# fixed step, same frame count whatever the fps or slowmo
+		var dt := 1.0 / float(Engine.physics_ticks_per_second)
 		elapsed += dt
 		var t := elapsed / pull_duration
 		if not is_instance_valid(player):
@@ -63,6 +64,7 @@ func _activate(ctx: Dictionary) -> void:
 		juice.shake(0.4, 0.5)
 
 	var center := player.global_position
+	Power.burst_ring(self, center, kill_radius, Color(0.35, 0.1, 0.6), 0.22)
 	var shattered := 0
 	for e in enemies:
 		if not is_instance_valid(e) or not e.alive:

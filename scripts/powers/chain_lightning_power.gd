@@ -24,6 +24,7 @@ func has_target(ctx: Dictionary) -> bool:
 func _activate(ctx: Dictionary) -> void:
 	var player := ctx.get("player") as Player
 	var spawner := ctx.get("spawner") as DummySpawner
+	var juice := ctx.get("juice") as Juice
 	if player == null or spawner == null:
 		return
 
@@ -52,6 +53,10 @@ func _activate(ctx: Dictionary) -> void:
 
 		prev_pos = e.global_position
 		chained += 1
+
+	if juice != null and chained > 0:
+		juice.hitstop(30.0 + 12.0 * chained)
+		juice.shake(0.15, 0.2)
 
 
 const SEGMENTS := 6
@@ -85,7 +90,11 @@ func _arc(from_pos: Vector3, to_pos: Vector3) -> void:
 		prev = p
 
 	var tw := create_tween()
-	tw.tween_property(mat, "albedo_color:a", 0.0, 0.5)
+	tw.tween_property(mat, "albedo_color:a", 0.25, 0.04)
+	tw.tween_property(mat, "albedo_color:a", 1.0, 0.04)
+	tw.tween_property(mat, "albedo_color:a", 0.3, 0.05)
+	tw.tween_property(mat, "albedo_color:a", 1.0, 0.05)
+	tw.tween_property(mat, "albedo_color:a", 0.0, 0.35)
 	tw.tween_callback(bolt.queue_free)
 
 

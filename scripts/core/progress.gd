@@ -86,6 +86,17 @@ func _heal() -> void:
 	health.changed.emit(health.hp, health.settings.max_hp)
 
 
+static func peek_caption() -> String:
+	if not save_enabled:
+		return ""
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return ""
+	var lv := int(cfg.get_value("progress", "level", 1))
+	var k := int(cfg.get_value("progress", "kills", 0))
+	return "level %d, %d robots scrapped" % [lv, k]
+
+
 func _load() -> void:
 	if not save_enabled:
 		return

@@ -38,6 +38,7 @@ func _activate(ctx: Dictionary) -> void:
 				e.apply_cut(["arm_l", "arm_r"], flat.normalized() + Vector3.UP * 0.3, 1.0)
 
 	_show_bubble(player)
+	Power.burst_ring(self, player.global_position, push_radius, Color(0.4, 0.85, 1.0), 0.25)
 
 
 func _show_bubble(player: Player) -> void:

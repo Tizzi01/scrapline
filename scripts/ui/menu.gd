@@ -26,6 +26,9 @@ func _ready() -> void:
 	_title(vbox, "SCRAPLINE 3D", 72)
 	_gap(vbox, 48)
 	_btn(vbox, "PLAY", "res://scenes/main.tscn")
+	var run := Progress.peek_caption()
+	if run != "":
+		_caption(vbox, run)
 	_gap(vbox, 16)
 	_btn(vbox, "POWERS LAB", "res://scenes/main2.tscn")
 	_caption(vbox, "powers & combos, work in progress")

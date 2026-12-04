@@ -36,6 +36,7 @@ func _ready() -> void:
 	_test_levels_get_longer()
 	_test_hud_bits()
 	await _test_level_up_heals()
+	check("progress: the menu caption stays quiet while saving is off", Progress.peek_caption() == "")
 
 	print("PROGRESS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)

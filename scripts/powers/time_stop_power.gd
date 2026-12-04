@@ -52,6 +52,10 @@ func _activate(ctx: Dictionary) -> void:
 
 	_show_overlay()
 
+	var player := ctx.get("player") as Node3D
+	if player != null:
+		Power.burst_ring(self, player.global_position, 9.0, Color(0.55, 0.85, 1.0), 0.35)
+
 	# real time, bypasses time_scale
 	_ends_at = Time.get_ticks_msec() / 1000.0 + duration
 	get_tree().create_timer(duration, true, false, true).timeout.connect(_thaw.bind(false))
