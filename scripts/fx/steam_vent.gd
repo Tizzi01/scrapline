@@ -67,6 +67,13 @@ func fire() -> void:
 	_go(State.BLAST)
 
 
+# the gauge reads this
+func warn_progress() -> float:
+	if state != State.WARN:
+		return 0.0
+	return clampf(_t / warn_time, 0.0, 1.0)
+
+
 func _push_all(delta: float) -> void:
 	for body in _area.get_overlapping_bodies():
 		if body is RigidBody3D:

@@ -1,0 +1,41 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/fx/pressure_gauge.gd" id="1_nsyfg"]
+
+[node name="SteamGauge" type="Node3D"]
+script = ExtResource("1_nsyfg")
+
+[node name="Pipe" type="CSGCylinder3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+radius = 0.07
+height = 1.1
+sides = 12
+
+[node name="Elbow" type="CSGSphere3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0)
+radius = 0.09
+
+[node name="Arm" type="CSGCylinder3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 1.1, 0.15)
+radius = 0.05
+height = 0.3
+sides = 12
+
+[node name="Dial" type="CSGCylinder3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 1.1, 0.33)
+radius = 0.2
+height = 0.08
+sides = 16
+
+[node name="Face" type="CSGCylinder3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0, 1.1, 0.38)
+radius = 0.17
+height = 0.02
+sides = 16
+
+[node name="Needle" type="Node3D" parent="."]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.1, 0.4)
+
+[node name="Tip" type="CSGBox3D" parent="Needle"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.07, 0)
+size = Vector3(0.014, 0.16, 0.02)
