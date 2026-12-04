@@ -73,6 +73,7 @@ func _process(_d: float) -> void:
 
 
 func press(id: String) -> void:
+	Sfx.play(self, "tap")
 	match id:
 		"spawn":
 			spawn_one()

@@ -331,6 +331,7 @@ func apply_cut(hits: Array[String], dir: Vector3, power := 1.0) -> String:
 
 	for h in hits:
 		_detach(h, dir, 1.0)
+	Sfx.play_at(get_parent(), "cut", global_position + Vector3(0, 1.0, 0))
 	_flash()
 	_kick(dir, 0.6 * _power)
 	return "part"
@@ -344,6 +345,7 @@ func _kill(dir: Vector3) -> void:
 			_detach(p, dir.rotated(Vector3.UP, _rng.randf_range(-0.8, 0.8)), 0.8)
 	_detach("head", dir, 1.3, true)
 	_detach("torso", dir, 0.7, true)
+	Sfx.play_at(get_parent(), "kill", global_position + Vector3(0, 1.0, 0))
 	_flash()
 	if goo != null:
 		goo.burst(global_position + Vector3(0, 1.0, 0) * settings.size, dir, 1.8 * sqrt(_power))
@@ -520,6 +522,7 @@ func _pick_target() -> Vector3:
 
 
 func pop_in() -> void:
+	Sfx.play_at(get_parent(), "spawn", global_position + Vector3(0, 0.6, 0), 0.12)
 	model.scale = Vector3(0.2, 0.2, 0.2) * settings.size
 	var tw := create_tween()
 	var grow := tw.tween_property(model, "scale", Vector3.ONE * settings.size * 1.12, 0.14)

@@ -47,6 +47,7 @@ func _ready() -> void:
 	await _test_waves_start_off()
 	await _test_heal_and_respawn()
 	await _test_hurt()
+	_test_sounds()
 	await _test_light()
 	await _test_die()
 	await _test_grid_and_floor()
@@ -170,6 +171,24 @@ func _test_hurt() -> void:
 	admin.press("heal")
 
 
+func _test_sounds() -> void:
+	var missing := []
+	for n in Sfx.GAIN:
+		if Sfx.stream(n) == null:
+			missing.append(n)
+	check("sfx: every sound in the mix has a file", missing.is_empty(), str(missing))
+	for n in Sfx.GAIN:
+		check("sfx: %s stays under +3 db so a peak never clips" % n, float(Sfx.GAIN[n]) <= 3.0)
+	var health := player.get_node("HingeHealth") as HingeHealth
+	var before := health.get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	health.hp = health.settings.max_hp
+	health.invuln = 0.0
+	health.take_hit(1, Vector3(0, 0, 1))
+	var after := health.get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	check("sfx: a hit on the player plays the hurt sound", after == before + 1, "%d -> %d" % [before, after])
+	health.hp = health.settings.max_hp
+
+
 func _test_light() -> void:
 	var chapter := main.get_node("Junkyard") as JunkyardChapter
 	var env: Environment = chapter.world_env.environment
@@ -234,7 +253,7 @@ func _test_free_cam() -> void:
 	await get_tree().process_frame
 	var fc: Node = admin.get_node_or_null("FreeCam")
 	check("cam: the switch unlocks the camera", fc != null and admin.is_on("cam") and not rig.is_processing())
-	check("cam: the stick and the slash finger are off meanwhile", not stick.enabled)
+	check("cam: the stick stays on, the left hand still plays", stick.enabled)
 	if fc == null:
 		return
 	var d0: float = cam.global_position.distance_to(fc.focus())
@@ -260,7 +279,7 @@ func _test_free_cam() -> void:
 	await get_tree().process_frame
 	check("cam: off snaps the camera back", cam.global_position.distance_to(home) < 0.5 and rig.is_processing()
 		and admin.get_node_or_null("FreeCam") == null, str(cam.global_position))
-	check("cam: the stick is back", stick.enabled)
+	check("cam: the stick is still on after", stick.enabled)
 
 
 func _test_die() -> void:

@@ -71,6 +71,7 @@ func add_xp(amount: int, at := Vector3.ZERO) -> void:
 		xp -= xp_to_next()
 		level += 1
 		leveled.emit(level)
+		Sfx.play(self, "levelup", 0.0)
 		_show_level_up()
 		_heal()
 

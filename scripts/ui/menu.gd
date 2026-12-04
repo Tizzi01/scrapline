@@ -56,7 +56,9 @@ func _btn(parent: Control, text: String, scene: String) -> void:
 	btn.custom_minimum_size = Vector2(380, 90)
 	btn.add_theme_font_override("font", load(FONT_BOLD))
 	btn.add_theme_font_size_override("font_size", 36)
-	btn.pressed.connect(func() -> void: get_tree().change_scene_to_file(scene))
+	btn.pressed.connect(func() -> void:
+		Sfx.play(self, "tap", 0.0)
+		get_tree().change_scene_to_file(scene))
 	parent.add_child(btn)
 
 
