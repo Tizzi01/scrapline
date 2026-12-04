@@ -1,0 +1,207 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" uid="uid://brhforcimw7nx" path="res://scripts/main.gd" id="1_m"]
+[ext_resource type="PackedScene" path="res://scenes/chapters/playground.tscn" id="2_j"]
+[ext_resource type="PackedScene" path="res://scenes/player.tscn" id="3_p"]
+[ext_resource type="Script" uid="uid://c2jbmxn2wg4od" path="res://scripts/camera/cam_rig.gd" id="4_c"]
+[ext_resource type="Resource" path="res://settings/camera.tres" id="5_s"]
+[ext_resource type="Script" uid="uid://uis30dmyb01g" path="res://scripts/enemies/dummy_spawner.gd" id="6_d"]
+[ext_resource type="Resource" path="res://settings/dummy.tres" id="7_ds"]
+[ext_resource type="Script" uid="uid://cct3e7itevjdl" path="res://scripts/combat/slasher.gd" id="8_sl"]
+[ext_resource type="Resource" path="res://settings/slash.tres" id="9_ss"]
+[ext_resource type="PackedScene" uid="uid://brucsft7y6pbh" path="res://scenes/ui/hud.tscn" id="10_hud"]
+[ext_resource type="PackedScene" path="res://scenes/fx/juice.tscn" id="11_juice"]
+[ext_resource type="PackedScene" path="res://scenes/fx/goo_fx.tscn" id="12_goo"]
+[ext_resource type="PackedScene" path="res://scenes/fx/slash_trail.tscn" id="13_trail"]
+[ext_resource type="PackedScene" path="res://scenes/fx/clang_fx.tscn" id="14_clang"]
+[ext_resource type="PackedScene" path="res://scenes/fx/swing_ring.tscn" id="15_ring"]
+[ext_resource type="PackedScene" path="res://scenes/fx/stroke_line.tscn" id="16_line"]
+[ext_resource type="Script" uid="uid://8m36q8woa1ve" path="res://scripts/core/quality.gd" id="17_q"]
+[ext_resource type="Resource" path="res://settings/quality.tres" id="18_qt"]
+[ext_resource type="Script" uid="uid://dpativc8x8vkt" path="res://scripts/enemies/attack/attack_director.gd" id="19_gqmmt"]
+[ext_resource type="Resource" uid="uid://c0yto6vgbvra4" path="res://settings/attack.tres" id="20_yc10j"]
+[ext_resource type="Script" uid="uid://bbny8k7g3hk8u" path="res://scripts/enemies/attack/wave_director.gd" id="21_yc10j"]
+[ext_resource type="Script" uid="uid://d1eeas42itp6i" path="res://scripts/enemies/attack/score_keeper.gd" id="22_jscy8"]
+[ext_resource type="Script" uid="uid://bvg84fi4vxedh" path="res://scripts/enemies/attack/kill_popups.gd" id="23_pm3ni"]
+[ext_resource type="Script" uid="uid://jrv0md062f2o" path="res://scripts/enemies/attack/hinge_dodge.gd" id="24_y6deb"]
+[ext_resource type="Script" uid="uid://rrgbp06wbx67" path="res://scripts/powers/power_bar.gd" id="25_pb"]
+[ext_resource type="Script" uid="uid://bs3r7eclxcufn" path="res://scripts/powers/time_stop_power.gd" id="26_ts"]
+[ext_resource type="Script" uid="uid://d1fuei4651do0" path="res://scripts/powers/shadow_step_power.gd" id="27_ss"]
+[ext_resource type="Script" uid="uid://bobldp3g0ev2x" path="res://scripts/powers/black_hole_power.gd" id="28_bh"]
+[ext_resource type="Script" uid="uid://b5n5vmqvsteiq" path="res://scripts/powers/nuke_power.gd" id="29_nk"]
+[ext_resource type="Script" uid="uid://pwm0kn3bqqq8" path="res://scripts/powers/ground_slam_power.gd" id="30_gs"]
+[ext_resource type="Script" uid="uid://ipbj4v86wy01" path="res://scripts/powers/chain_lightning_power.gd" id="31_cl"]
+[ext_resource type="Script" uid="uid://eks6dngwjfgx" path="res://scripts/powers/berserker_power.gd" id="32_bk"]
+[ext_resource type="Script" uid="uid://ctaxf5whi7v76" path="res://scripts/powers/warp_strike_power.gd" id="33_ws"]
+[ext_resource type="Script" uid="uid://rwp8c5cwcbep" path="res://scripts/powers/void_pull_power.gd" id="34_vp"]
+[ext_resource type="Script" uid="uid://d3kakbe4ugm31" path="res://scripts/powers/combo_system.gd" id="35_cs"]
+[ext_resource type="Script" uid="uid://c2oup7iudh24u" path="res://scripts/powers/power_flash.gd" id="36_pf"]
+[ext_resource type="Script" uid="uid://bkra1agogpioa" path="res://scripts/powers/chain_hud.gd" id="37_ch"]
+[ext_resource type="Script" uid="uid://ciyk11c7w6wk0" path="res://scripts/powers/kill_tracker.gd" id="38_kt"]
+[ext_resource type="Script" uid="uid://dij17lq3ubuyd" path="res://scripts/powers/cooldown_orbs.gd" id="39_co"]
+[ext_resource type="Script" uid="uid://cwoxmajnxvckk" path="res://scripts/powers/overdrive.gd" id="40_od"]
+[ext_resource type="Script" uid="uid://bsv8v4sjse5nv" path="res://scripts/powers/sandbox_tools.gd" id="41_sb"]
+[ext_resource type="Script" uid="uid://d0h7whqgry5sk" path="res://scripts/powers/power_levels.gd" id="42_pl"]
+[ext_resource type="Script" uid="uid://blhmib7s47ebo" path="res://scripts/powers/hit_sparks.gd" id="43_hs"]
+[ext_resource type="Script" uid="uid://cwvllobdwqjby" path="res://scripts/powers/multi_kill.gd" id="44_mk"]
+[ext_resource type="Script" uid="uid://b7v4q08g1ofto" path="res://scripts/powers/combo_hints.gd" id="45_ch"]
+[ext_resource type="Script" uid="uid://j4gib8u0s3bu" path="res://scripts/powers/power_help.gd" id="46_ph"]
+[ext_resource type="Script" uid="uid://bt8o205x535gc" path="res://scripts/powers/shield_power.gd" id="47_sh"]
+[ext_resource type="Script" uid="uid://dcetk8pkvi2hu" path="res://scripts/powers/power_tuning.gd" id="48_pt"]
+[ext_resource type="Script" uid="uid://ctpwa04x4wdbt" path="res://scripts/powers/rush_mode.gd" id="49_rm"]
+[ext_resource type="Script" uid="uid://dy5dnio0a8xox" path="res://scripts/powers/combo_challenge.gd" id="50_cc"]
+[ext_resource type="Script" path="res://scripts/playground/admin_panel.gd" id="51_ap"]
+
+[node name="Main4" type="Node3D"]
+script = ExtResource("1_m")
+
+[node name="Quality" type="Node" parent="."]
+script = ExtResource("17_q")
+levels = ExtResource("18_qt")
+
+[node name="Junkyard" parent="." instance=ExtResource("2_j")]
+
+[node name="Player" parent="." instance=ExtResource("3_p")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
+
+[node name="CamRig" type="Node3D" parent="."]
+script = ExtResource("4_c")
+settings = ExtResource("5_s")
+target_path = NodePath("../Player")
+
+[node name="Camera" type="Camera3D" parent="CamRig"]
+transform = Transform3D(1, 0, 0, 0, 0.573576, 0.819152, 0, -0.819152, 0.573576, 0, 16.364, 15.398)
+current = true
+fov = 42.0
+near = 0.5
+far = 220.0
+
+[node name="Dummies" type="Node3D" parent="."]
+script = ExtResource("6_d")
+settings = ExtResource("7_ds")
+spawn_marker = NodePath("../Junkyard/Spawns/DummySpawn")
+
+[node name="Slash" type="Node3D" parent="."]
+script = ExtResource("8_sl")
+tuning = ExtResource("9_ss")
+player_path = NodePath("../Player")
+rig_path = NodePath("../CamRig")
+spawner_path = NodePath("../Dummies")
+
+[node name="Juice" parent="Slash" instance=ExtResource("11_juice")]
+
+[node name="Goo" parent="Slash" instance=ExtResource("12_goo")]
+
+[node name="Trail" parent="Slash" instance=ExtResource("13_trail")]
+
+[node name="Clang" parent="Slash" instance=ExtResource("14_clang")]
+top_level = true
+
+[node name="Ring" parent="Slash" instance=ExtResource("15_ring")]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022, 4.5)
+top_level = true
+cast_shadow = 0
+
+[node name="StrokeLine" parent="Slash" instance=ExtResource("16_line")]
+
+[node name="DashLine" type="MeshInstance3D" parent="Slash"]
+
+[node name="HUD" parent="." instance=ExtResource("10_hud")]
+
+[node name="AttackDirector" type="Node" parent="."]
+script = ExtResource("19_gqmmt")
+settings = ExtResource("20_yc10j")
+
+[node name="WaveDirector" type="Node" parent="."]
+script = ExtResource("21_yc10j")
+
+[node name="ScoreKeeper" type="Node" parent="."]
+script = ExtResource("22_jscy8")
+
+[node name="KillPopups" type="Node3D" parent="."]
+script = ExtResource("23_pm3ni")
+
+[node name="HingeDodge" type="Node" parent="."]
+script = ExtResource("24_y6deb")
+
+[node name="Powers" type="Node" parent="."]
+script = ExtResource("25_pb")
+player_path = NodePath("../Player")
+
+[node name="TimeStop" type="Node" parent="Powers"]
+script = ExtResource("26_ts")
+
+[node name="ShadowStep" type="Node" parent="Powers"]
+script = ExtResource("27_ss")
+
+[node name="BlackHole" type="Node" parent="Powers"]
+script = ExtResource("28_bh")
+
+[node name="Nuke" type="Node" parent="Powers"]
+script = ExtResource("29_nk")
+
+[node name="GroundSlam" type="Node" parent="Powers"]
+script = ExtResource("30_gs")
+
+[node name="ChainLightning" type="Node" parent="Powers"]
+script = ExtResource("31_cl")
+
+[node name="Berserker" type="Node" parent="Powers"]
+script = ExtResource("32_bk")
+
+[node name="WarpStrike" type="Node" parent="Powers"]
+script = ExtResource("33_ws")
+
+[node name="VoidPull" type="Node" parent="Powers"]
+script = ExtResource("34_vp")
+
+[node name="Shield" type="Node" parent="Powers"]
+script = ExtResource("47_sh")
+
+[node name="ComboSystem" type="Node" parent="Powers"]
+script = ExtResource("35_cs")
+
+[node name="PowerFlash" type="Node" parent="Powers"]
+script = ExtResource("36_pf")
+
+[node name="ChainHUD" type="Node" parent="Powers"]
+script = ExtResource("37_ch")
+
+[node name="KillTracker" type="Node" parent="Powers"]
+script = ExtResource("38_kt")
+
+[node name="CooldownOrbs" type="Node" parent="Powers"]
+script = ExtResource("39_co")
+
+[node name="Overdrive" type="Node" parent="Powers"]
+script = ExtResource("40_od")
+
+[node name="SandboxTools" type="Node" parent="Powers"]
+script = ExtResource("41_sb")
+
+[node name="PowerLevels" type="Node" parent="Powers"]
+script = ExtResource("42_pl")
+
+[node name="HitSparks" type="Node" parent="Powers"]
+script = ExtResource("43_hs")
+
+[node name="MultiKill" type="Node" parent="Powers"]
+script = ExtResource("44_mk")
+
+[node name="ComboHints" type="Node" parent="Powers"]
+script = ExtResource("45_ch")
+
+[node name="PowerHelp" type="Node" parent="Powers"]
+script = ExtResource("46_ph")
+
+[node name="PowerTuning" type="Node" parent="Powers"]
+script = ExtResource("48_pt")
+
+[node name="RushMode" type="Node" parent="Powers"]
+script = ExtResource("49_rm")
+
+[node name="ComboChallenge" type="Node" parent="Powers"]
+script = ExtResource("50_cc")
+
+[node name="AdminPanel" type="Node" parent="Powers"]
+script = ExtResource("51_ap")

@@ -1,0 +1,48 @@
+[gd_scene format=3 uid="uid://cnhs1ija2vxjs"]
+
+[ext_resource type="Script" uid="uid://d1ajqeckx4lmv" path="res://scenes/chapters/junkyard_chapter.gd" id="1_3r6vy"]
+[ext_resource type="Resource" path="res://themes/playground.tres" id="2_theme"]
+
+[sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_i0s8l"]
+
+[sub_resource type="StandardMaterial3D" id="StandardMaterial3D_viwij"]
+
+[sub_resource type="PlaneMesh" id="PlaneMesh_i0s8l"]
+material = SubResource("StandardMaterial3D_viwij")
+size = Vector2(40, 40)
+
+[node name="Playground" type="Node3D" unique_id=1976042894]
+script = ExtResource("1_3r6vy")
+palette = ExtResource("2_theme")
+
+[node name="Lighting" type="Node3D" parent="." unique_id=579823417]
+
+[node name="Sky" type="WorldEnvironment" parent="Lighting" unique_id=1966228214]
+
+[node name="Sun" type="DirectionalLight3D" parent="Lighting" unique_id=513293255]
+
+[node name="Walls" type="StaticBody3D" parent="." unique_id=122846229]
+
+[node name="North" type="CollisionShape3D" parent="Walls" unique_id=400665276]
+
+[node name="South" type="CollisionShape3D" parent="Walls" unique_id=462567926]
+
+[node name="West" type="CollisionShape3D" parent="Walls" unique_id=803138397]
+
+[node name="East" type="CollisionShape3D" parent="Walls" unique_id=730236103]
+
+[node name="Floor" type="CollisionShape3D" parent="Walls" unique_id=1374883950]
+shape = SubResource("WorldBoundaryShape3D_i0s8l")
+
+[node name="FloorMesh" type="MeshInstance3D" parent="." unique_id=98094143]
+mesh = SubResource("PlaneMesh_i0s8l")
+
+[node name="Props" type="Node3D" parent="." unique_id=2122073353]
+
+[node name="Spawns" type="Node3D" parent="." unique_id=702200583]
+
+[node name="PlayerSpawn" type="Marker3D" parent="Spawns" unique_id=1009242047]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
+
+[node name="DummySpawn" type="Marker3D" parent="Spawns" unique_id=2145287617]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 0, 0.6)
