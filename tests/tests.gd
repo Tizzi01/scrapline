@@ -13,6 +13,7 @@ const R := 0.38   # player radius (scenes/player.tscn)
 
 func _ready() -> void:
 	# boot the real main scene
+	Progress.save_enabled = false   # main now has progression, never touch the real save
 	Player.ensure_actions()
 	main = load("res://scenes/main.tscn").instantiate()
 	add_child(main)

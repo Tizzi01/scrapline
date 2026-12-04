@@ -11,6 +11,7 @@ var level: Node
 
 
 func _ready() -> void:
+	Progress.save_enabled = false   # the level now has progression, never touch the real save
 	Player.ensure_actions()
 	main = load("res://scenes/main3.tscn").instantiate()
 	add_child(main)
