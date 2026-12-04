@@ -122,6 +122,17 @@ PROPS (each its own scene, built from exported values and the MODELLED meshes)
   Every prop builds ONE mesh (one draw call) with the shared vertex-colour material, plus its
   collision shapes (boxes and cylinders). Solid props: StaticBody3D. Pushable: RigidBody3D.
 
+  PROPS MODELLED IN THE EDITOR (scripts/fx/csg_look.gd, CsgLook extends JunkProp)
+    Model the shape out of CSGCylinder3D / CSGBox3D / CSGSphere3D children in the editor, put
+    CsgLook (or a script that extends it) on the root. At load it pours every csg child into the
+    same toon mesh the Blender props use (theme steel colour, rust from the floor, face jitter,
+    ground AO, the outline pass, batching, the clang) and hides the csg so nothing draws twice.
+    Children named in face_names get face_color (pale dial face), dark_names get steel_dark.
+    First one: props/steam_gauge.tscn (PressureGauge extends CsgLook): the pipe, elbow, arm, dial
+    and face are csg; the Needle pivot with its Tip box is left alone and turned by the script.
+    Rust, tint, outline_scale and palette work like on any JunkProp. Chapter theme still comes
+    from the chapter (foundry.tres in main3).
+
 THE MODELS (art/props/*.glb, made in Blender with Python)
   Source: tools/blender/build_props.py (bmesh, background mode, never a window). Rebuild:
     "D:\The app\tools\blender\blender-5.3.0-windows-x64\blender.exe" -b --factory-startup
