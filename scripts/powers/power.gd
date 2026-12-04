@@ -14,6 +14,7 @@ signal refused   # pressed while ready, but there was nothing to hit (cooldown k
 @export var cooldown_time: float = 5.0
 @export var key: int = 1   # maps to keyboard 1-9, 10 maps to 0
 @export var enabled := true   # false = no button and no key (SHOW switch in the POWERS panel)
+@export var cast_kick := true   # the shared kick on every use: time dip, camera nudge, hinge pops
 
 static var overdrive := false        # while true every power skips its cooldown (overdrive meter)
 static var free_cooldowns := false   # same, but toggled by hand in the sandbox (C key)
@@ -71,8 +72,34 @@ func use(ctx: Dictionary) -> void:
 		_cd = cooldown_time
 	uses += 1
 	_play_sound()
+	cast_feel(ctx)
 	_activate(ctx)
 	activated.emit()
+
+
+# every power opens the same way, so a press always feels like something happened
+# before the effect itself lands: a blink of slow motion, a camera nudge, hinge pops, the button pops
+func cast_feel(ctx: Dictionary) -> void:
+	if not cast_kick:
+		return
+	var juice := ctx.get("juice") as Juice
+	if juice != null:
+		juice.slowmo(0.5, 0.1)
+		juice.shake(0.1, 0.15)
+
+	var player := ctx.get("player") as Node3D
+	if player != null:
+		var pivot := player.get_node_or_null("ModelPivot") as Node3D
+		if pivot != null:
+			var tw := create_tween().set_ignore_time_scale(true)
+			tw.tween_property(pivot, "scale", Vector3(0.82, 1.22, 0.82), 0.06)
+			tw.tween_property(pivot, "scale", Vector3.ONE, 0.22).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+	if btn != null and is_instance_valid(btn):
+		btn.pivot_offset = btn.size * 0.5
+		var bt := create_tween().set_ignore_time_scale(true)
+		bt.tween_property(btn, "scale", Vector2(1.18, 1.18), 0.05)
+		bt.tween_property(btn, "scale", Vector2.ONE, 0.16).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 # plays `sound` once if one is set (none yet, so powers are silent until sounds are picked)
@@ -90,6 +117,39 @@ static func play_once(owner_node: Node, stream: AudioStream) -> void:
 	owner_node.add_child(p)
 	p.play()
 	p.finished.connect(p.queue_free)
+
+
+# a flat glowing ring that races out from `origin` to `reach` and fades, in the power's colour
+# used by the powers with a radius, so the player can read how far they hit
+static func burst_ring(owner_node: Node, origin: Vector3, reach: float, col: Color, time := 0.3) -> void:
+	var torus := TorusMesh.new()
+	torus.inner_radius = 0.86
+	torus.outer_radius = 1.0
+	torus.rings = 48          # around the big circle, so it is round and not a hexagon
+	torus.ring_segments = 6   # around the thin tube
+
+	var mi := MeshInstance3D.new()
+	mi.name = "BurstRing"
+	mi.mesh = torus
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(col.r, col.g, col.b, 0.9)
+	mat.emission_enabled = true
+	mat.emission = col
+	mat.emission_energy_multiplier = 3.0
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mi.material_override = mat
+
+	scene_of(owner_node).add_child(mi)
+	mi.global_position = origin + Vector3.UP * 0.06
+	mi.scale = Vector3(0.3, 0.3, 0.3)
+
+	var tw := owner_node.create_tween().set_parallel(true)
+	tw.tween_property(mi, "scale", Vector3(reach, 0.4, reach), time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw.tween_property(mat, "albedo_color:a", 0.0, time + 0.12).set_delay(0.1)
+	tw.chain().tween_callback(mi.queue_free)
 
 
 # override in subclass

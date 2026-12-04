@@ -63,6 +63,10 @@ func _activate(ctx: Dictionary) -> void:
 		# cut it, pieces fly on along the dash (not back at hinge)
 		if e.alive:
 			e.apply_cut(["torso", "head"], dir, 1.5)
+			# a tiny freeze on every hop, so each cut is its own beat
+			var juice := ctx.get("juice") as Juice
+			if juice != null:
+				juice.hitstop(35.0)
 
 		await get_tree().physics_frame
 

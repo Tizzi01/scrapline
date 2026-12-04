@@ -40,9 +40,9 @@ func _activate(ctx: Dictionary) -> void:
 
 	while elapsed < pull_duration:
 		await get_tree().physics_frame
-		# physics step, not the render frame time: this loop runs once per physics frame, so on a
-		# fast screen (144 fps) the render delta is smaller and the pull used to last too long
-		var dt := get_physics_process_delta_time()
+		# one fixed physics step per loop, unscaled: the pull is always the same number of frames,
+		# whatever the screen rate is and whatever slow motion is running at the time
+		var dt := 1.0 / float(Engine.physics_ticks_per_second)
 		elapsed += dt
 		var t := elapsed / pull_duration
 		# robots (or hinge, on a scene change) can be freed during the pull
@@ -67,6 +67,7 @@ func _activate(ctx: Dictionary) -> void:
 		juice.shake(0.4, 0.5)
 
 	var center := player.global_position
+	Power.burst_ring(self, center, kill_radius, Color(0.35, 0.1, 0.6), 0.22)
 	var shattered := 0
 	for e in enemies:
 		if not is_instance_valid(e) or not e.alive:

@@ -70,6 +70,7 @@ func _activate(ctx: Dictionary) -> void:
 func _detonate(player: Player) -> void:
 	var center := player.global_position
 	var killed := false
+	Power.burst_ring(self, center, kill_radius, Color(0.6, 0.2, 1.0), 0.22)
 	for e in _targets:
 		if not is_instance_valid(e) or not e.alive:
 			continue
@@ -84,10 +85,11 @@ func _detonate(player: Player) -> void:
 			e.apply_cut(["arm_l", "arm_r"], dir, 1.0)
 
 	if killed:
-		# tiny screen shake via juice
+		# the blast: a shake and a freeze frame so the pop at the centre lands
 		var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
 		if juice != null:
-			juice.shake(0.22, 0.4)
+			juice.shake(0.3, 0.4)
+			juice.hitstop(70.0)
 
 	_targets.clear()
 

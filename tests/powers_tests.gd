@@ -73,6 +73,8 @@ func _ready() -> void:
 	await _test_black_hole_detonates()
 	await _test_first_use_tip_once()
 	await _test_shield_push_and_kill_badge()
+	await _test_cast_feel()
+	await _test_rage_tint()
 
 	print("POWERS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -88,6 +90,56 @@ func check(label: String, ok: bool, detail := "") -> void:
 
 
 # ---- tests
+
+# every power opens with the shared kick: hinge's model pops and the slam draws its reach ring
+func _test_cast_feel() -> void:
+	var slam := powers.get_node_or_null("GroundSlam") as Power
+	var pivot := player.get_node_or_null("ModelPivot") as Node3D
+	if slam == null or pivot == null:
+		check("cast: slam and the model pivot exist", false)
+		return
+	# a robot in reach so the slam does not refuse
+	var w := spawner.spawn_walker(player.global_position)
+	w.global_position = player.global_position + Vector3(1.5, 0, 0)
+	await get_tree().physics_frame
+	slam._cd = 0.0
+	slam.use({"scene": main, "player": player, "spawner": spawner, "juice": main.get_node("Slash/Juice")})
+	for i in 2:
+		await get_tree().process_frame
+	check("cast: hinge pops when a power fires", pivot.scale.y > 1.04, "scale y %.2f" % pivot.scale.y)
+	var ring := main.find_child("BurstRing", true, false)
+	check("slam: the reach ring shows", ring != null)
+	for i in 40:
+		await get_tree().process_frame
+	check("cast: the pop settles back", pivot.scale.is_equal_approx(Vector3.ONE), str(pivot.scale))
+	slam._cd = 0.0
+
+
+# rage glows hinge red while it runs and takes the glow away at the end
+func _test_rage_tint() -> void:
+	var rage := powers.get_node_or_null("Berserker") as BerserkerPower
+	var pivot := player.get_node_or_null("ModelPivot") as Node3D
+	if rage == null or pivot == null:
+		check("rage: node and the model pivot exist", false)
+		return
+	rage._cd = 0.0
+	rage.use({"scene": main, "player": player, "juice": main.get_node("Slash/Juice")})
+	await get_tree().process_frame
+	check("rage: hinge glows red while raging", _overlay_count(pivot) > 0)
+	rage._ends_at = 0.0
+	rage._end(player)
+	await get_tree().process_frame
+	check("rage: the glow goes when rage ends", _overlay_count(pivot) == 0, str(_overlay_count(pivot)))
+	rage._cd = 0.0
+
+
+func _overlay_count(pivot: Node3D) -> int:
+	var n := 0
+	for m in pivot.find_children("*", "MeshInstance3D", true, false):
+		if (m as MeshInstance3D).material_overlay != null:
+			n += 1
+	return n
+
 
 func _test_power_bar_exists() -> void:
 	check("Powers node exists in main2", powers != null)
@@ -442,7 +494,7 @@ func _test_free_cooldowns_toggle() -> void:
 	await get_tree().process_frame
 	check("slow motion: on slows the game", Engine.time_scale < 0.5, "time_scale=%.2f" % Engine.time_scale)
 	tools.toggle_slow()
-	await _wait_real(400)   # Juice times slow-mo and hit-stop on the wall clock
+	await _wait_real(1000)   # Juice times slow-mo on the wall clock, and a power's own slow-mo may still be running
 	check("slow motion: off brings full speed back", Engine.time_scale > 0.9, "time_scale=%.2f" % Engine.time_scale)
 
 

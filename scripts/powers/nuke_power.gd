@@ -24,6 +24,7 @@ func _activate(ctx: Dictionary) -> void:
 
 	if juice != null:
 		juice.shake(0.45, 0.6)
+		juice.slowmo(0.3, 0.3)   # the wipe plays out slow so every robot coming apart reads
 
 	# wait a frame so the flash is visible before the goo pops
 	await get_tree().physics_frame

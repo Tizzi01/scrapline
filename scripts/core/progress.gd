@@ -93,6 +93,19 @@ func _heal() -> void:
 
 # ---- save file
 
+# one short line about the saved run, for the menu: "level 3, 42 robots scrapped"
+# empty when there is no save yet, or when saving is off
+static func peek_caption() -> String:
+	if not save_enabled:
+		return ""
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return ""
+	var lv := int(cfg.get_value("progress", "level", 1))
+	var k := int(cfg.get_value("progress", "kills", 0))
+	return "level %d, %d robots scrapped" % [lv, k]
+
+
 func _load() -> void:
 	if not save_enabled:
 		return
