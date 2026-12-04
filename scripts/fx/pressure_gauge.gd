@@ -11,18 +11,24 @@ extends CsgLook
 @export var shake := 0.05         # how hard it rattles near the top of the hiss
 @export var settle := 2.0         # how fast it falls back after a blast, per second
 @export var sweep_deg := 240.0    # the full swing of the needle, empty to pinned
+@export var glow := 1.4           # how bright the dial lamp gets when the needle is pinned
 
 var pressure := 0.0   # 0 = empty, 1 = pinned at the top
 
 var _vent: SteamVent
 var _needle: Node3D
+var _glow: OmniLight3D
 var _t := 0.0
 
 
 func _ready() -> void:
 	super()
 	_needle = get_node_or_null("Needle")
+	_glow = get_node_or_null("Glow")
 	_paint_needle()
+	if _glow != null:
+		_glow.light_color = theme_res().accent
+		_glow.light_energy = 0.0
 	if Engine.is_editor_hint():
 		return
 	_vent = get_node_or_null(vent_path) as SteamVent
@@ -53,6 +59,11 @@ func _process(delta: float) -> void:
 		rattle = randf_range(-shake, shake) * 0.4
 
 	_point(clampf(pressure + rattle, 0.0, 1.05))
+
+	# the dial lamp comes up with the pressure, so the warning reads in the dark
+	if _glow != null:
+		var k := clampf((pressure - rest) / (1.0 - rest), 0.0, 1.0)
+		_glow.light_energy = glow * k * k
 
 
 # turns the needle: 0 points down left, 1 points down right, like a real dial

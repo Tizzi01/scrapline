@@ -465,8 +465,14 @@ func _test_gauge_pins_then_drops() -> void:
 		await get_tree().physics_frame
 	check("gauge: needle pins at the top in a blast", g.pressure >= 0.99, "pressure %.2f" % g.pressure)
 
+	var lamp := g.get_node_or_null("Glow") as OmniLight3D
+	check("gauge: the dial lamp is lit in a blast", lamp != null and lamp.light_energy > 0.5,
+		"energy %.2f" % (lamp.light_energy if lamp != null else -1.0))
+
 	# the blast ends on its own, then the needle sinks back
 	for i in 120:
 		await get_tree().physics_frame
 	check("gauge: needle drops back after the blast", g.pressure < g.rest + 0.1,
 		"pressure %.2f" % g.pressure)
+	check("gauge: the dial lamp goes out again", lamp != null and lamp.light_energy < 0.1,
+		"energy %.2f" % (lamp.light_energy if lamp != null else -1.0))
