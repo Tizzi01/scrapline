@@ -49,6 +49,10 @@ func _ready() -> void:
 	await _test_waves_start_off()
 	await _test_heal_and_respawn()
 	await _test_hurt()
+	await _test_light()
+	await _test_die()
+	await _test_grid_and_floor()
+	await _test_free_cam()
 	await _test_hook()
 
 	print("PLAYGROUND: %d passed, %d failed" % [passed, failed])
@@ -77,7 +81,7 @@ func _test_bar_is_there() -> void:
 	check("admin: the bar is built", admin != null and admin.bar != null)
 	if admin == null:
 		return
-	check("admin: fourteen buttons", admin.buttons.size() == 14, str(admin.buttons.size()))
+	check("admin: nineteen buttons", admin.buttons.size() == 19, str(admin.buttons.size()))
 	var hud_layer := main.get_node_or_null("HUD/Controls")
 	check("admin: the bar lives in the hud", hud_layer != null and admin.bar.get_parent() == hud_layer)
 	var stick := main.get_node_or_null("HUD/Controls/Stick")
@@ -168,6 +172,118 @@ func _test_hurt() -> void:
 	for i in 15:
 		await get_tree().physics_frame
 	admin.press("heal")
+
+
+# the light switch hangs a hard lamp over the arena with shadows, and dims the flat ambient
+func _test_light() -> void:
+	var chapter := main.get_node("Junkyard") as JunkyardChapter
+	var env: Environment = chapter.world_env.environment
+	var ambient_before := env.ambient_light_energy
+	admin.press("light")
+	await get_tree().process_frame
+	var lamp := chapter.get_node_or_null("AdminLight") as SpotLight3D
+	check("light: the switch hangs a lamp over the arena", lamp != null and admin.is_on("light"))
+	check("light: the lamp throws shadows", lamp != null and lamp.shadow_enabled)
+	check("light: the lamp is high up pointing down", lamp != null and lamp.global_position.y > 8.0
+		and lamp.global_transform.basis.z.y > 0.5)
+	check("light: the flat ambient is turned down so shadows read", env.ambient_light_energy < ambient_before,
+		"%.2f -> %.2f" % [ambient_before, env.ambient_light_energy])
+	admin.press("light")
+	await get_tree().process_frame
+	check("light: off again puts the ambient back", chapter.get_node_or_null("AdminLight") == null
+		and is_equal_approx(env.ambient_light_energy, ambient_before) and not admin.is_on("light"))
+
+
+# grid draws the tiled floor, floor cycles white, grey, dark and the sky follows
+func _test_grid_and_floor() -> void:
+	var chapter := main.get_node("Junkyard") as JunkyardChapter
+	var floor_mesh := chapter.get_node("FloorMesh") as MeshInstance3D
+	var env: Environment = chapter.world_env.environment
+
+	admin.press("grid")
+	await get_tree().process_frame
+	var mat := floor_mesh.material_override as ShaderMaterial
+	check("grid: the switch puts the grid shader on the floor", mat != null and mat.shader != null and admin.is_on("grid"))
+	check("grid: a line every metre, a heavy one every five", mat != null
+		and is_equal_approx(float(mat.get_shader_parameter("cell")), 1.0)
+		and is_equal_approx(float(mat.get_shader_parameter("big_every")), 5.0))
+
+	var sky0 := env.background_color
+	admin.press("floor")
+	await get_tree().process_frame
+	var floor_mat := floor_mesh.mesh.surface_get_material(0) as StandardMaterial3D
+	check("floor: one press goes grey", floor_mat != null and floor_mat.albedo_color.r < 0.7 and floor_mat.albedo_color.r > 0.4,
+		str(floor_mat.albedo_color) if floor_mat != null else "none")
+	check("floor: the sky follows the floor", env.background_color != sky0)
+	check("floor: the grid takes the new floor colour", mat != null
+		and (mat.get_shader_parameter("base") as Color).r < 0.7)
+	admin.press("floor")
+	await get_tree().process_frame
+	check("floor: two presses go dark", floor_mat.albedo_color.r < 0.25, str(floor_mat.albedo_color))
+	admin.press("floor")
+	await get_tree().process_frame
+	check("floor: three presses are back to white", floor_mat.albedo_color.r > 0.9 and env.background_color == sky0)
+
+	admin.press("grid")
+	await get_tree().process_frame
+	check("grid: off again clears the floor", floor_mesh.material_override == null and not admin.is_on("grid"))
+
+
+# cam unlocks the camera: it orbits and zooms around hinge, off snaps it straight back
+func _test_free_cam() -> void:
+	var rig := main.get_node("CamRig") as CamRig
+	var stick := main.get_node("HUD/Controls/Stick") as FloatStick
+	var cam := rig.cam
+	await get_tree().process_frame
+	var home := cam.global_position
+
+	admin.press("cam")
+	await get_tree().process_frame
+	var fc: Node = admin.get_node_or_null("FreeCam")
+	check("cam: the switch unlocks the camera", fc != null and admin.is_on("cam") and not rig.is_processing())
+	check("cam: the stick and the slash finger are off meanwhile", not stick.enabled)
+	if fc == null:
+		return
+	var d0: float = cam.global_position.distance_to(fc.focus())
+
+	fc.orbit(Vector2(400, 0))
+	await get_tree().process_frame
+	var p1 := cam.global_position
+	check("cam: a drag orbits around hinge", p1.distance_to(home) > 1.0
+		and absf(cam.global_position.distance_to(fc.focus()) - d0) < 0.05, str(p1))
+	var fwd := -cam.global_transform.basis.z
+	var to_focus: Vector3 = (fc.focus() - cam.global_position).normalized()
+	check("cam: it keeps looking at hinge", fwd.dot(to_focus) > 0.99)
+
+	fc.zoom(0.5)
+	await get_tree().process_frame
+	check("cam: a pinch zooms in", cam.global_position.distance_to(fc.focus()) < d0 * 0.6)
+	fc.zoom(100.0)
+	await get_tree().process_frame
+	check("cam: the zoom has a far limit", cam.global_position.distance_to(fc.focus()) <= float(fc.DIST_MAX) + 0.1)
+
+	admin.press("cam")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check("cam: off snaps the camera back", cam.global_position.distance_to(home) < 0.5 and rig.is_processing()
+		and admin.get_node_or_null("FreeCam") == null, str(cam.global_position))
+	check("cam: the stick is back", stick.enabled)
+
+
+# die takes every heart, hinge flattens and comes back on his own
+func _test_die() -> void:
+	var health := player.get_node("HingeHealth") as HingeHealth
+	health.hp = health.settings.max_hp
+	admin.press("die")
+	await get_tree().physics_frame
+	check("admin: die takes every heart", health.hp == 0 and not health.alive, "hp %d alive %s" % [health.hp, str(health.alive)])
+	var t0 := Time.get_ticks_msec()
+	while not health.alive and Time.get_ticks_msec() - t0 < 6000:
+		await get_tree().process_frame
+	check("admin: hinge comes back after dying", health.alive and health.hp == health.settings.max_hp,
+		"hp %d alive %s" % [health.hp, str(health.alive)])
+	for i in 10:
+		await get_tree().physics_frame
 
 
 # the hook switch hangs a crane hook over the arena, it swings and throws hinge and robots
