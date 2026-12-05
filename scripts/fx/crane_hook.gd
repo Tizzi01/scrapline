@@ -50,6 +50,7 @@ func swing_dir() -> Vector3:
 
 func _throw(body: CharacterBody3D) -> void:
 	var dir := swing_dir()
+	Sfx.play_at(self, "hook", body.global_position + Vector3.UP * 1.0)
 	caught.emit(body)
 
 	var health := body.get_node_or_null("HingeHealth") as HingeHealth

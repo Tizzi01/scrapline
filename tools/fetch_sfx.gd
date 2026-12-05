@@ -32,7 +32,9 @@ func _start() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUT_DIR))
 
 	for it in items:
-		var path := "%s/%s.%s" % [OUT_DIR, it["name"], it.get("ext", "wav")]
+		var dir: String = it.get("dir", OUT_DIR)
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
+		var path := "%s/%s.%s" % [dir, it["name"], it.get("ext", "wav")]
 		if FileAccess.file_exists(path):
 			print("have    ", path)
 			continue

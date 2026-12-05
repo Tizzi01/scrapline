@@ -73,8 +73,26 @@ func _ready() -> void:
 	await _test_cast_feel()
 	await _test_rage_tint()
 
+	_test_power_sounds()
+
 	print("POWERS: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
+
+
+func _test_power_sounds() -> void:
+	Sfx.enabled = true
+	var missing := []
+	for c in powers.get_children():
+		if c is Power and Sfx.stream("power_" + (c as Power).label.to_lower()) == null:
+			missing.append((c as Power).label)
+	check("sound: every power has a file in the mix", missing.is_empty(), str(missing))
+	var slam: Power = powers.get_children().filter(func(c): return c is Power and c.label == "SLAM")[0]
+	Power.free_cooldowns = true
+	var before := slam.get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	slam._play_sound()
+	var after := slam.get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	Power.free_cooldowns = false
+	check("sound: a power use plays its sound", after == before + 1, "%d -> %d" % [before, after])
 
 
 func check(label: String, ok: bool, detail := "") -> void:

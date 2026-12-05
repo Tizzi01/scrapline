@@ -55,6 +55,7 @@ func _activate(ctx: Dictionary) -> void:
 		land.y = 0.0
 		player.teleport(land)
 		prev = land
+		Sfx.play_at(self, "power_step", land + Vector3.UP * 0.8, 0.1)
 
 		if e.alive:
 			e.apply_cut(["torso", "head"], dir, 1.5)

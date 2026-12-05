@@ -1,63 +1,168 @@
 extends SceneTree
 
-const DIR := "res://audio/sfx"
-const TRIM_DB := -54.0
-const TAIL_MS := 40.0
+const RAW_DIR := "res://audio/raw"
+const SFX_DIR := "res://audio/sfx"
+const RULES := "res://tools/sfx_rules.json"
+const PROMOTE := "res://tools/sfx_promote.json"
+
+const TRIM_DB := -50.0
+const TAIL_MS := 30.0
+const FADE_MS := 40.0
 const PEAK_DB := -1.0
+const HIGHPASS_HZ := 90.0
+const DEFAULT_MAX_MS := 1200.0
+
+var rules := {}
 
 
 func _init() -> void:
-	var d := DirAccess.open(DIR)
-	if d == null:
-		push_error("no " + DIR)
-		quit(1)
-		return
-	print("%-10s %8s %8s %7s  %s" % ["name", "peak dB", "rms dB", "secs", "note"])
-	for f in d.get_files():
-		if f.ends_with(".wav"):
-			_prep(DIR + "/" + f)
+	rules = _json(RULES)
+	var promote := _json(PROMOTE)
+	print("%-14s %7s %7s %6s %6s %6s %5s  %s" % ["name", "peak", "rms", "secs", "atk ms", "brite", "low", "note"])
+	_dir(RAW_DIR, "candidate")
+	for name in promote:
+		var sources: Array = promote[name]
+		# read everything first, "@swing" gets rewritten below
+		var wavs := []
+		for s in sources:
+			var src: String = "%s/%s.wav" % [SFX_DIR, String(s).trim_prefix("@")] if String(s).begins_with("@") else "%s/%s.wav" % [RAW_DIR, s]
+			wavs.append([src, _parse(FileAccess.get_file_as_bytes(src))])
+		for i in wavs.size():
+			var out := "%s/%s%s.wav" % [SFX_DIR, name, "" if i == 0 else "_%d" % (i + 1)]
+			_build(name, wavs[i][0], wavs[i][1], out)
+	_dir(SFX_DIR, "shipped")
 	quit(0)
 
 
-func _prep(path: String) -> void:
-	var bytes := FileAccess.get_file_as_bytes(path)
-	var wav := _parse(bytes)
-	var name := path.get_file().get_basename()
-	if wav.is_empty():
-		print("%-10s could not read" % name)
+func _json(path: String) -> Dictionary:
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null:
+		return {}
+	var parsed = JSON.parse_string(f.get_as_text())
+	return parsed if parsed is Dictionary else {}
+
+
+func _dir(dir: String, note: String) -> void:
+	var d := DirAccess.open(dir)
+	if d == null:
 		return
-	var mono: PackedFloat32Array = wav["mono"]
+	var files := Array(d.get_files())
+	files.sort()
+	for f in files:
+		if f.ends_with(".wav"):
+			var wav := _parse(FileAccess.get_file_as_bytes(dir + "/" + f))
+			if wav.is_empty():
+				print("%-14s could not read" % f.get_basename())
+				continue
+			_print(f.get_basename(), _metrics(wav["mono"], wav["rate"]), "%s %d bit %d ch" % [note, wav["bits"], wav["channels"]])
+
+
+func _build(slot: String, src: String, wav: Dictionary, out: String) -> void:
+	if wav.is_empty():
+		print("%-14s missing source %s" % [slot, src])
+		return
 	var rate: int = wav["rate"]
-	var plain: bool = wav["tag"] == 1 and wav["bits"] == 16 and wav["channels"] == 1 and wav["trimmed"]
+	var mono: PackedFloat32Array = wav["mono"]
+	mono = _highpass(mono, rate)
+	mono = _trim(mono, rate)
+	var max_ms: float = float(rules.get(slot, {}).get("max_ms", DEFAULT_MAX_MS))
+	mono = _cut(mono, rate, max_ms)
+	mono = _peak(mono)
+	var pcm := PackedByteArray()
+	pcm.resize(mono.size() * 2)
+	for i in mono.size():
+		pcm.encode_s16(i * 2, int(roundf(clampf(mono[i], -1.0, 1.0) * 32767.0)))
+	_write(out, pcm, rate)
+	_print(out.get_file().get_basename(), _metrics(mono, rate), "built from " + src.get_file())
 
-	var gate := db_to_linear(TRIM_DB)
-	var first := 0
-	while first < mono.size() and absf(mono[first]) < gate:
-		first += 1
-	var last := mono.size() - 1
-	while last > first and absf(mono[last]) < gate:
-		last -= 1
-	last = mini(mono.size() - 1, last + int(rate * TAIL_MS / 1000.0))
-	first = maxi(0, first - int(rate * 0.002))
-	var cut := mono.slice(first, last + 1)
 
+func _print(name: String, m: Dictionary, note: String) -> void:
+	print("%-14s %7.1f %7.1f %6.2f %6.1f %6.2f %5.2f  %s" % [name, m["peak"], m["rms"], m["secs"], m["attack_ms"], m["bright"], m["low"], note])
+
+
+func _metrics(x: PackedFloat32Array, rate: int) -> Dictionary:
+	var n := x.size()
+	if n == 0:
+		return {"peak": -99.0, "rms": -99.0, "secs": 0.0, "attack_ms": 0.0, "bright": 0.0, "low": 0.0}
 	var peak := 0.0
 	var sum_sq := 0.0
-	for v in cut:
+	var crossings := 0
+	for i in n:
+		var v := x[i]
+		peak = maxf(peak, absf(v))
+		sum_sq += v * v
+		if i > 0 and (v >= 0.0) != (x[i - 1] >= 0.0):
+			crossings += 1
+	var attack := 0
+	while attack < n and absf(x[attack]) < peak * 0.9:
+		attack += 1
+	var lp := 0.0
+	var low_sq := 0.0
+	var a := 1.0 - exp(-TAU * 120.0 / rate)
+	for i in n:
+		lp += a * (x[i] - lp)
+		low_sq += lp * lp
+	return {
+		"peak": linear_to_db(maxf(peak, 1e-6)),
+		"rms": linear_to_db(maxf(sqrt(sum_sq / n), 1e-6)),
+		"secs": float(n) / rate,
+		"attack_ms": attack * 1000.0 / rate,
+		"bright": crossings / (float(n) * 1000.0 / rate),
+		"low": low_sq / maxf(sum_sq, 1e-9),
+	}
+
+
+func _highpass(x: PackedFloat32Array, rate: int) -> PackedFloat32Array:
+	var out := x.duplicate()
+	var rc := 1.0 / (TAU * HIGHPASS_HZ)
+	var dt := 1.0 / rate
+	var a := rc / (rc + dt)
+	for pass_n in 2:
+		var prev_in := 0.0
+		var prev_out := 0.0
+		for i in out.size():
+			var v := out[i]
+			var y := a * (prev_out + v - prev_in)
+			prev_in = v
+			prev_out = y
+			out[i] = y
+	return out
+
+
+func _trim(x: PackedFloat32Array, rate: int) -> PackedFloat32Array:
+	var gate := db_to_linear(TRIM_DB)
+	var first := 0
+	while first < x.size() and absf(x[first]) < gate:
+		first += 1
+	var last := x.size() - 1
+	while last > first and absf(x[last]) < gate:
+		last -= 1
+	last = mini(x.size() - 1, last + int(rate * TAIL_MS / 1000.0))
+	first = maxi(0, first - int(rate * 0.001))
+	return x.slice(first, last + 1)
+
+
+# 2 ms fade in, no click
+func _cut(x: PackedFloat32Array, rate: int, max_ms: float) -> PackedFloat32Array:
+	var out := x.slice(0, mini(x.size(), int(rate * max_ms / 1000.0)))
+	var fade_n := mini(out.size(), int(rate * FADE_MS / 1000.0))
+	for i in fade_n:
+		out[out.size() - 1 - i] *= float(i) / fade_n
+	var fin := mini(out.size(), int(rate * 0.002))
+	for i in fin:
+		out[i] *= float(i) / fin
+	return out
+
+
+func _peak(x: PackedFloat32Array) -> PackedFloat32Array:
+	var peak := 0.0
+	for v in x:
 		peak = maxf(peak, absf(v))
 	var g := db_to_linear(PEAK_DB) / maxf(peak, 1e-6)
-	var out := PackedByteArray()
-	out.resize(cut.size() * 2)
-	for i in cut.size():
-		var v := clampf(cut[i] * g, -1.0, 1.0)
-		sum_sq += v * v
-		out.encode_s16(i * 2, int(roundf(v * 32767.0)))
-	var rms := sqrt(sum_sq / maxf(float(cut.size()), 1.0))
-
-	var note := "ok as is" if plain and absf(peak - db_to_linear(PEAK_DB)) < 0.01 else "rewritten 16 bit mono, trimmed %d ms" % int((mono.size() - cut.size()) * 1000.0 / rate)
-	if note != "ok as is":
-		_write(path, out, rate)
-	print("%-10s %8.1f %8.1f %7.2f  %s" % [name, PEAK_DB, linear_to_db(maxf(rms, 1e-6)), float(cut.size()) / rate, note])
+	var out := x.duplicate()
+	for i in out.size():
+		out[i] *= g
+	return out
 
 
 func _parse(b: PackedByteArray) -> Dictionary:
@@ -103,9 +208,7 @@ func _parse(b: PackedByteArray) -> Dictionary:
 				32: v = b.decode_float(at) if tag == 3 else float(b.decode_s32(at)) / 2147483648.0
 			acc += v
 		mono[i] = acc / channels
-	var quiet := db_to_linear(TRIM_DB)
-	var trimmed := frames > 0 and (absf(mono[0]) >= quiet or absf(mono[frames - 1]) >= quiet)
-	return {"tag": tag, "bits": bits, "channels": channels, "rate": rate, "mono": mono, "trimmed": trimmed}
+	return {"tag": tag, "bits": bits, "channels": channels, "rate": rate, "mono": mono}
 
 
 func _write(path: String, pcm: PackedByteArray, rate: int) -> void:

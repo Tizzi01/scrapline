@@ -80,7 +80,7 @@ func _test_bar_is_there() -> void:
 	check("admin: the bar is built", admin != null and admin.bar != null)
 	if admin == null:
 		return
-	check("admin: nineteen buttons", admin.buttons.size() == 19, str(admin.buttons.size()))
+	check("admin: twenty buttons", admin.buttons.size() == 20, str(admin.buttons.size()))
 	var hud_layer := main.get_node_or_null("HUD/Controls")
 	check("admin: the bar lives in the hud", hud_layer != null and admin.bar.get_parent() == hud_layer)
 	var stick := main.get_node_or_null("HUD/Controls/Stick")
@@ -188,6 +188,33 @@ func _test_sounds() -> void:
 	var after := health.get_children().filter(func(c): return c is AudioStreamPlayer).size()
 	check("sfx: a hit on the player plays the hurt sound", after == before + 1, "%d -> %d" % [before, after])
 	health.hp = health.settings.max_hp
+
+	var bus := AudioServer.get_bus_index("SFX")
+	check("sfx: the hit went through the SFX bus", bus != -1
+		and AudioServer.get_bus_effect_count(bus) > 0 and AudioServer.get_bus_effect(bus, 0) is AudioEffectCompressor)
+	var master := AudioServer.get_bus_index("Master")
+	var limited := false
+	for e in AudioServer.get_bus_effect_count(master):
+		if AudioServer.get_bus_effect(master, e) is AudioEffectHardLimiter:
+			limited = true
+	check("sfx: master has a hard limiter", limited)
+
+	var vs := Sfx.variants("cut")
+	check("sfx: cut has more than one variant", vs.size() >= 2, str(vs.size()))
+	var repeats := 0
+	var last_stream: AudioStream = null
+	for i in 12:
+		Sfx.play(self, "cut")
+		var p := get_children().filter(func(c): return c is AudioStreamPlayer).back() as AudioStreamPlayer
+		if p.stream == last_stream:
+			repeats += 1
+		last_stream = p.stream
+	check("sfx: round robin never repeats a variant back to back", repeats == 0, "%d repeats" % repeats)
+
+	for i in 10:
+		Sfx.play(self, "kill")
+	check("sfx: a burst of kills is capped", Sfx.live_count("kill") <= Sfx.VOICES["kill"], str(Sfx.live_count("kill")))
+	check("sfx: the sound tour lists every mix name", admin.SOUND_TOUR.size() == Sfx.GAIN.size())
 
 
 func _test_light() -> void:

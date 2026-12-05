@@ -95,7 +95,10 @@ func cast_feel(ctx: Dictionary) -> void:
 
 
 func _play_sound() -> void:
-	Power.play_once(self, sound)
+	if sound != null:
+		Power.play_once(self, sound)
+	else:
+		Sfx.play(self, "power_" + label.to_lower(), 0.03)
 
 
 static func play_once(owner_node: Node, stream: AudioStream) -> void:

@@ -58,7 +58,10 @@ func _go(next: State) -> void:
 	if next == State.BLAST:
 		_hit.clear()
 		_light.light_energy = 2.5
+		Sfx.play_at(self, "vent_blast", global_position + Vector3.UP * 0.5, 0.04)
 		blasted.emit(global_position)
+	elif next == State.WARN:
+		Sfx.play_at(self, "vent_warn", global_position + Vector3.UP * 0.5, 0.04)
 	elif next == State.IDLE:
 		_light.light_energy = 0.0
 

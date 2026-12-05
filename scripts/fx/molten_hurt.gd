@@ -51,6 +51,7 @@ func _burn(p: Player) -> void:
 		return
 
 	health.take_hit(damage, out_dir(p.global_position))
+	Sfx.play_at(self, "molten", p.global_position + Vector3.UP * 0.3)
 	burned.emit(p.global_position)
 
 

@@ -46,6 +46,7 @@ func _activate(ctx: Dictionary) -> void:
 
 		_arc(prev_pos, e.global_position)
 		_sparks(e.global_position)
+		Sfx.play_at(self, "power_bolt", e.global_position + Vector3.UP * 0.9, 0.1)
 
 		var dir := (e.global_position - prev_pos).normalized()
 		dir.y = 0.15

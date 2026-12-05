@@ -25,7 +25,12 @@ const BUTTONS := [
 	["grid", "GRID", true],
 	["floor", "FLOOR", false],
 	["cam", "CAM", true],
+	["sfx", "SOUNDS", false],
 ]
+
+const SOUND_TOUR := ["swing", "cut", "kill", "clang", "hurt", "die", "spawn", "levelup", "tap",
+	"power_stop", "power_step", "power_vortex", "power_nuke", "power_slam", "power_bolt", "power_rage",
+	"power_warp", "power_void", "power_shield", "vent_blast", "vent_warn", "molten", "hook"]
 
 const HOOK_SCENE := "res://props/crane_hook.tscn"
 const GRID_SHADER := "res://art/shaders/playground_grid.gdshader"
@@ -121,7 +126,19 @@ func press(id: String) -> void:
 			cycle_floor()
 		"cam":
 			toggle_cam()
+		"sfx":
+			sound_tour()
 	_refresh()
+
+
+func sound_tour() -> void:
+	Sfx.enabled = true
+	var b: Button = buttons["sfx"]
+	for n in SOUND_TOUR:
+		b.text = n.trim_prefix("power_").to_upper()
+		Sfx.play(self, n)
+		await get_tree().create_timer(1.1, true, false, true).timeout
+	b.text = "SOUNDS"
 
 
 func spawn_one() -> void:
