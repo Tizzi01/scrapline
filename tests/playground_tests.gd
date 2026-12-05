@@ -172,6 +172,7 @@ func _test_hurt() -> void:
 
 
 func _test_sounds() -> void:
+	Sfx.enabled = true
 	var missing := []
 	for n in Sfx.GAIN:
 		if Sfx.stream(n) == null:

@@ -15,7 +15,7 @@ const GAIN := {
 	"tap": -10.0,
 }
 
-static var enabled := true
+static var enabled := false
 static var _cache := {}
 
 
