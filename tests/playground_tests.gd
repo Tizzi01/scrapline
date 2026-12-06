@@ -53,6 +53,7 @@ func _ready() -> void:
 	await _test_grid_and_floor()
 	await _test_free_cam()
 	await _test_hook()
+	await _test_new_powers()
 
 	print("PLAYGROUND: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -450,3 +451,46 @@ func _test_waves_start_off() -> void:
 	admin.press("waves")
 	check("admin: waves off again", not admin.waves_on)
 	await get_tree().physics_frame
+
+func _test_new_powers() -> void:
+	var slasher := main.get_node("Slash") as Slasher
+	var wind: Node = powers.get_node("Windcut")
+	var spells: Node = powers.get_node("DrawSpells")
+	var line := PackedVector3Array([Vector3(0, 0, 1), Vector3(0, 0, 0), Vector3(0, 0, -1)])
+	check("windcut: a straight line is a needle", WindcutPower.classify(line, 2.0) == "needle")
+	var arc := PackedVector3Array()
+	for i in 12:
+		arc.append(Vector3(sin(i * 0.15) * 1.5, 0, -cos(i * 0.15) * 1.5))
+	check("windcut: a curve is a wave", WindcutPower.classify(arc, 2.5) == "wave")
+	var loop := PackedVector3Array()
+	for i in 40:
+		loop.append(Vector3(sin(i * 0.4) * 0.6, 0, -1.0 - cos(i * 0.4) * 0.6))
+	check("windcut: a loop is a scribble", WindcutPower.classify(loop, 9.6) == "scribble")
+	wind.use(powers._ctx)
+	check("windcut: on, a line is a quarter turn", wind.is_on() and absf(slasher.max_rot() - TAU * 0.25) < 0.01)
+	spawner.spawn_walker(player.global_position)
+	var cuts := slasher.cuts
+	WindBlade.needle(slasher, player.global_position + Vector3.UP * 0.95, Vector3.FORWARD)
+	for i in 30:
+		await get_tree().physics_frame
+	check("windcut: the needle cuts the robot in its path", slasher.cuts > cuts, str(slasher.cuts - cuts))
+	var star := PackedVector3Array()
+	for k in 5:
+		var a := deg_to_rad(90.0 + 144.0 * k)
+		var b := deg_to_rad(90.0 + 144.0 * (k + 1))
+		for s in 20:
+			star.append(Vector3(cos(a), 0, -sin(a)).lerp(Vector3(cos(b), 0, -sin(b)), s / 20.0) * 2.0)
+	check("spells: a star drawn in one line is a star", DrawSpellsPower.is_star(star, 19.0))
+	check("spells: a curve is not a star", not DrawSpellsPower.is_star(arc, 2.4))
+	spawner.spawn_walker(player.global_position + Vector3(2, 0, 4))
+	spells.use(powers._ctx)
+	spells.cast(player.global_position)
+	for i in 60:
+		await get_tree().physics_frame
+	var slowed := spawner.all().filter(func(d): return d.slow_k < 1.0).size()
+	check("spells: a robot inside the circle crawls", slowed >= 1, str(slowed))
+	spells.field.finish()
+	await get_tree().physics_frame
+	slowed = spawner.all().filter(func(d): return d.slow_k < 1.0).size()
+	check("spells: the circle gone, it walks again", slowed == 0, str(slowed))
+	admin.press("clear")

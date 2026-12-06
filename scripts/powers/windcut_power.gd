@@ -4,7 +4,7 @@ extends Power
 
 @export var duration := 12.0
 @export var turn := 0.25   # share of a full circle
-@export var straight_min := 0.9
+@export var straight_min := 0.98   # chord / length
 @export var scribble_deg := 200.0
 @export var reel_time := 0.5
 
