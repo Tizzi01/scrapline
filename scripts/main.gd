@@ -56,6 +56,9 @@ func _ready() -> void:
 	if _query().contains("mode=b"):
 		panel.set_mode(1)
 	print("JUNKYARD READY props=%d" % chapter.junk_props().size())
+	var run := LevelRun.new()
+	run.name = "LevelRun"
+	add_child(run)
 	boot_done = true
 	await loading.finish()
 

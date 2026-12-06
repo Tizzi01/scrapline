@@ -2,6 +2,7 @@ extends Control
 # the lobby
 
 const SCENES := {
+	"CHAPTERS": "",
 	"JUNKYARD": "res://scenes/main.tscn",
 	"FOUNDRY": "res://scenes/main3.tscn",
 	"POWERS LAB": "res://scenes/main2.tscn",
@@ -17,6 +18,7 @@ var toast: Label
 var bottom: VBoxContainer
 var play_panel: Control
 var shop_panel: Control
+var chapters_panel: Control
 var _t := 0.0
 
 
@@ -29,6 +31,7 @@ func _ready() -> void:
 	_build_bottom()
 	play_panel = _panel("PlayPanel", "WHERE TO", SCENES.keys(), _go)
 	shop_panel = _panel("ShopPanel", "SHOP   %d SCRAP" % Wallet.balance(), ["KATANA SKINS   soon", "PLAYER SKINS   soon", "NEW POWERS   soon"], _soon)
+	chapters_panel = _chapters()
 	resized.connect(_layout)
 	_layout()
 
@@ -190,9 +193,13 @@ func _show(n: String) -> void:
 	Sfx.play(self, "tap", 0.0)
 	play_panel.visible = n == "PlayPanel"
 	shop_panel.visible = n == "ShopPanel"
+	chapters_panel.visible = n == "ChaptersPanel"
 
 
 func _go(where: String) -> void:
+	if where == "CHAPTERS":
+		_show("ChaptersPanel")
+		return
 	Sfx.play(self, "tap", 0.0)
 	get_tree().change_scene_to_file(SCENES[where])
 
@@ -237,3 +244,33 @@ func _layout() -> void:
 		view.size = Vector2(s.x, s.y - top - 120 - bot - bh - m)
 	toast.position = Vector2(0, view.position.y + view.size.y - 70)
 	toast.size = Vector2(left_w, 60)
+
+
+func _chapters() -> Control:
+	var dim := _panel("ChaptersPanel", "CHAPTERS", [], _go)
+	var box := dim.get_node("Box") as VBoxContainer
+	for ch in Levels.CHAPTERS.size():
+		var name_lbl := _label("Chapter%d" % ch, Levels.CHAPTERS[ch][0], 34, UIStyle.accent())
+		name_lbl.reparent(box, false)
+		var row := HBoxContainer.new()
+		row.name = "Row%d" % ch
+		row.add_theme_constant_override("separation", 14)
+		box.add_child(row)
+		_level_row(row, ch)
+	box.move_child(box.get_node("Back"), box.get_child_count() - 1)
+	return dim
+
+
+func _level_row(row: HBoxContainer, ch: int) -> void:
+	for lv in range(1, Levels.PER_CHAPTER + 1):
+		var b := _button(row, "L%d" % lv, "%d\n%d/3" % [lv, Levels.stars(ch, lv)], 26)
+		b.custom_minimum_size = Vector2(170, 110)
+		b.disabled = not Levels.unlocked(ch, lv)
+		b.pressed.connect(_play_level.bind(ch, lv))
+
+
+func _play_level(ch: int, lv: int) -> void:
+	Sfx.play(self, "tap", 0.0)
+	Levels.chapter = ch
+	Levels.pending = lv
+	get_tree().change_scene_to_file(Levels.CHAPTERS[ch][1])

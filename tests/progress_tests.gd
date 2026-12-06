@@ -38,6 +38,7 @@ func _ready() -> void:
 	await _test_level_up_heals()
 	await _test_scrap()
 	await _test_lobby()
+	await _test_level()
 	check("progress: the menu caption stays quiet while saving is off", Progress.peek_caption() == "")
 
 	print("PROGRESS: %d passed, %d failed" % [passed, failed])
@@ -159,3 +160,27 @@ func _test_lobby() -> void:
 	await get_tree().process_frame
 	check("lobby: wide screen, the player beside the buttons", view.size.x < 1400.0 and bottom.position.x >= view.size.x)
 	lobby.queue_free()
+
+
+func _test_level() -> void:
+	var run := main.get_node_or_null("LevelRun") as LevelRun
+	check("level: the run node is in the yard", run != null)
+	Levels.chapter = 0
+	run.begin(1)
+	check("level: three stars hidden in the yard", run.stars.size() == 3)
+	check("level: level 1 needs 10 kills", run.needed == 10, str(run.needed))
+	player.teleport(run.stars[0].global_position * Vector3(1, 0, 1))
+	for i in 5:
+		await get_tree().physics_frame
+	check("level: walking into a star picks it up", run.picked == 1 and not run.stars[0].visible, str(run.picked))
+	for i in run.needed:
+		var w := spawner.spawn_walker(player.global_position)
+		await get_tree().physics_frame
+		w.apply_cut(["torso"], Vector3.UP, 0.6)
+		await get_tree().physics_frame
+	for i in 5:
+		await get_tree().physics_frame
+	check("level: enough kills clears it", run.done and run.kills >= run.needed, str(run.kills))
+	check("level: one star found, one star saved", Levels.stars(0, 1) == 1, str(Levels.stars(0, 1)))
+	check("level: level 2 is open now, level 3 is not", Levels.unlocked(0, 2) and not Levels.unlocked(0, 3))
+	check("level: the clear screen is up", main.get_node_or_null("HUD/Combat/LevelDone") != null)
