@@ -54,6 +54,8 @@ func _ready() -> void:
 	await _test_free_cam()
 	await _test_hook()
 	await _test_new_powers()
+	await _test_blade_voice()
+	await _test_blink()
 
 	print("PLAYGROUND: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -74,7 +76,7 @@ func _test_level_is_playground() -> void:
 		level.scene_file_path == "res://scenes/chapters/playground.tscn", level.scene_file_path)
 	check("playground: it has a floor", level.get_node_or_null("FloorMesh") != null)
 	check("playground: no junk in the way", level.get_node("Props").get_child_count() == 0)
-	check("playground: every power is there", powers.get_children().filter(func(c): return c is Power).size() == 13)
+	check("playground: every power is there", powers.get_children().filter(func(c): return c is Power).size() == 14)
 
 
 func _test_bar_is_there() -> void:
@@ -494,3 +496,43 @@ func _test_new_powers() -> void:
 	slowed = spawner.all().filter(func(d): return d.slow_k < 1.0).size()
 	check("spells: the circle gone, it walks again", slowed == 0, str(slowed))
 	admin.press("clear")
+
+
+func _test_blade_voice() -> void:
+	var slasher := main.get_node("Slash") as Slasher
+	var cam := get_viewport().get_camera_3d()
+	admin.press("clear")
+	slasher.set_mode(0)
+	slasher.set_style(0)
+	var h := player.global_position
+	var a := cam.unproject_position(h + Vector3(-1.5, 0, 0.5))
+	var b := cam.unproject_position(h + Vector3(1.5, 0, 0.5))
+	for n in 2:
+		slasher.press(a)
+		for i in 8:
+			slasher.drag(a.lerp(b, (i + 1) / 8.0))
+			await get_tree().physics_frame
+		slasher.release(b)
+		var quiet := true
+		var heard := false
+		for i in 60:
+			await get_tree().physics_frame
+			if slasher.state == Slasher.SWING and slasher.phase == Slasher.WIND and slasher._voice != null:
+				quiet = false
+			if slasher._voice != null and slasher._voice.playing:
+				heard = true
+		check("voice: swing %d is silent in the wind up" % (n + 1), quiet)
+		check("voice: swing %d sings" % (n + 1), heard)
+		for i in 40:
+			await get_tree().physics_frame
+		check("voice: swing %d goes quiet after" % (n + 1), slasher._voice == null)
+
+
+func _test_blink() -> void:
+	var blink := powers.get_node("Blink") as BlinkPower
+	var from := player.global_position
+	blink._target = from + Vector3(3, 0, 0)
+	blink.use(powers._ctx)
+	await get_tree().physics_frame
+	check("blink: the player is where the click was", player.global_position.distance_to(from + Vector3(3, 0, 0)) < 0.5)
+	check("blink: it cools down after", not blink.can_use())
