@@ -139,7 +139,7 @@ func _landed(combo_name: String, overdrive_kills: float) -> void:
 	if not found_ever.has(combo_name):
 		found_ever[combo_name] = true
 		_save_found()
-	Power.play_once(self, combo_sound)
+	Power.play_once(self, combo_sound, "combo")
 	var od := get_parent().get_node_or_null("Overdrive") as Overdrive
 	if od != null:
 		od.add_charge(overdrive_kills)

@@ -44,7 +44,7 @@ func _on_kill(p: Power) -> void:
 		p.on_maxed()
 	_tag(p, lv)
 	_announce(p, lv)
-	Power.play_once(self, level_up_sound)
+	Power.play_once(self, level_up_sound, "powerlevel")
 
 
 func _tag(p: Power, lv: int) -> void:

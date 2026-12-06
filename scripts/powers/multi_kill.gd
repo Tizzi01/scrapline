@@ -39,7 +39,7 @@ func _on_kill() -> void:
 	best_chain = maxi(best_chain, _chain)
 	if _chain >= 2:
 		_show(mini(_chain, NAMES.size() - 1))
-		Power.play_once(self, callout_sound)
+		Power.play_once(self, callout_sound, "callout")
 
 
 func _show(step: int) -> void:

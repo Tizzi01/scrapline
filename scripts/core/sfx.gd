@@ -10,14 +10,14 @@ const MAX_VARIANTS := 6
 # db per name, hits in front, swings and taps behind
 const GAIN := {
 	"swing": -8.0,
-	"cut": 3.0,
+	"cut": 3.0,   # peaky, +3 is the cap
 	"kill": 1.0,
 	"clang": 3.0,
 	"hurt": 3.0,
 	"die": 0.0,
 	"spawn": -4.0,
 	"levelup": 1.0,
-	"tap": -12.0,
+	"tap": -3.0,
 	"power_stop": 0.0,
 	"power_step": -4.0,
 	"power_vortex": 0.0,
@@ -32,6 +32,11 @@ const GAIN := {
 	"vent_warn": -8.0,
 	"molten": -2.0,
 	"hook": 0.0,
+	"orb": -4.0,
+	"combo": -2.0,
+	"overdrive": 0.0,
+	"callout": -3.0,
+	"powerlevel": -2.0,
 }
 
 # how many can play at once
@@ -46,7 +51,7 @@ const DEFAULT_VOICES := 2
 const PITCH_JITTER := 0.06   # about a semitone
 const DB_JITTER := 1.5
 
-static var enabled := false
+static var enabled := true
 static var _cache := {}
 static var _last := {}
 static var _live := {}

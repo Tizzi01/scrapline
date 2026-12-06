@@ -97,7 +97,7 @@ func fire() -> bool:
 		juice.shake(0.5, 0.6)
 	_banner()
 	_start_tint()
-	Power.play_once(self, fire_sound)
+	Power.play_once(self, fire_sound, "overdrive")
 	return true
 
 

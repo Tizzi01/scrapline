@@ -21,5 +21,10 @@
 	"vent_blast": {"max_ms": 900},
 	"vent_warn": {"max_ms": 2000},
 	"molten": {"max_ms": 500},
-	"hook": {"max_ms": 500}
+	"hook": {"max_ms": 500},
+	"orb": {"max_ms": 500},
+	"combo": {"max_ms": 900},
+	"overdrive": {"max_ms": 1000},
+	"callout": {"max_ms": 600},
+	"powerlevel": {"max_ms": 900}
 }

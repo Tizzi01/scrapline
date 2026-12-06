@@ -128,7 +128,7 @@ func _collect(orb: Node3D) -> void:
 
 	_burst(orb.global_position)
 	_popup("COOLDOWNS HALVED")
-	Power.play_once(self, pickup_sound)
+	Power.play_once(self, pickup_sound, "orb")
 	var juice := Power.scene_of(self).get_node_or_null("Slash/Juice") as Juice
 	if juice != null:
 		juice.shake(0.12, 0.2)

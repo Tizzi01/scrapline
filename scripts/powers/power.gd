@@ -101,8 +101,10 @@ func _play_sound() -> void:
 		Sfx.play(self, "power_" + label.to_lower(), 0.03)
 
 
-static func play_once(owner_node: Node, stream: AudioStream) -> void:
+static func play_once(owner_node: Node, stream: AudioStream, fallback := "") -> void:
 	if stream == null:
+		if fallback != "":
+			Sfx.play(owner_node, fallback, 0.03)
 		return
 	var p := AudioStreamPlayer.new()
 	p.stream = stream
