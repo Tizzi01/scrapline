@@ -60,6 +60,7 @@ func _on_kill(r: Node3D) -> void:
 	var perfect := brain != null and brain.state in [RobotAttack.State.WINDUP, RobotAttack.State.SWING]
 	kills += 1
 	add_xp(xp_per_kill + (perfect_bonus if perfect else 0), r.global_position)
+	Wallet.add(Wallet.PER_KILL + (Wallet.PERFECT_BONUS if perfect else 0))
 
 
 func add_xp(amount: int, at := Vector3.ZERO) -> void:
@@ -126,7 +127,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 	_label.name = "Level"
 	_label.offset_left = 16.0
 	_label.offset_top = 152.0
-	_label.offset_right = 216.0
+	_label.offset_right = 420.0
 	_label.offset_bottom = 180.0
 	_label.add_theme_font_size_override("font_size", 22)
 	_label.add_theme_color_override("font_color", Color(1.0, 0.85, 0.5))
@@ -170,7 +171,7 @@ func _build_hud(layer: CanvasLayer) -> void:
 func _refresh() -> void:
 	if _label == null:
 		return
-	_label.text = "LV %d   %d / %d" % [level, xp, xp_to_next()]
+	_label.text = "LV %d   %d / %d   %d SCRAP" % [level, xp, xp_to_next(), Wallet.balance()]
 	_bar.size.x = 160.0 * clampf(float(xp) / float(xp_to_next()), 0.0, 1.0)
 
 
