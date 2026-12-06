@@ -181,8 +181,42 @@ func set_style(s: int) -> void:
 	settings.draw_style = s
 
 
+# powers scale this, windcut a quarter turn, spells near endless
+var ink_scale := 1.0
+
+
 func max_len() -> float:
-	return settings.max_stroke()
+	return settings.max_stroke() * ink_scale
+
+
+func max_rot() -> float:
+	return settings.max_rotation() * ink_scale
+
+
+func meter_span() -> float:
+	return minf(settings.stroke_turns * TAU * ink_scale, TAU)
+
+
+func fizzle(seconds: float) -> void:
+	if player == null:
+		return
+	player.stunned = true
+	clang.dizzy(player, seconds)
+	var pivot := player.get_node_or_null("ModelPivot") as Node3D
+	if pivot != null:
+		var tw := create_tween()
+		for i in 3:
+			tw.tween_property(pivot, "rotation:z", deg_to_rad(7.0 if i % 2 == 0 else -7.0), seconds * 0.3)
+		tw.tween_property(pivot, "rotation:z", 0.0, seconds * 0.1)
+	get_tree().create_timer(seconds, false, true).timeout.connect(_unfizzle)
+
+
+func _unfizzle() -> void:
+	if state == STUN:
+		return   # a real clang took over
+	if player != null:
+		player.stunned = false
+	clang.stop_dizzy()
 
 
 func busy() -> bool:
@@ -197,6 +231,8 @@ func stunned() -> bool:
 func press(screen: Vector2) -> void:
 	_finger_down = true
 	if state != IDLE:
+		return
+	if player != null and player.stunned:
 		return
 	_start_screen = screen
 	_start_world = ground(screen)
@@ -218,7 +254,7 @@ func press(screen: Vector2) -> void:
 		_stand = _home + rel - rel / d * settings.ring_radius * 0.5
 		rel = _start_world - _stand
 		rel.y = 0.0
-	if not stroke.begin(rel, settings.ring_radius, max_len(), settings.max_rotation()):
+	if not stroke.begin(rel, settings.ring_radius, max_len(), max_rot()):
 		_stand = Vector3.INF
 		_home = Vector3.INF
 		return
@@ -565,18 +601,44 @@ func _start_swing_common() -> void:
 	trail.clear()
 	trail.life = settings.trail_time
 	_hop = rad_to_deg(stroke.sweep()) >= settings.hop_threshold
-	_swing_sound()
+	_voice_prev_tip = Vector3.INF
 	swing_started.emit()
 
 
-func _swing_sound() -> void:
-	var len := stroke.length
-	var bend := clampf(stroke.sweep() / PI, 0.0, 1.0)
-	var size := clampf(len / 2.4, 0.0, 1.0) * 0.75 + bend * 0.25
-	var variant := 0 if size < 0.33 else (1 if size < 0.66 else 2)
-	var pitch := lerpf(1.18, 0.9, size)
-	var db := lerpf(-2.0, 2.0, size)
-	Sfx.play_at(self, "swing", hero_pos() + Vector3(0, 0.8, 0), 0.03, db, pitch, variant)
+# looping blade tone, louder and higher the faster the tip moves
+
+const VOICE_SPEED_FULL := 14.0   # m/s, full volume and top pitch
+
+var _voice: AudioStreamPlayer3D = null
+var _voice_prev_tip := Vector3.INF
+var _voice_k := 0.0
+
+
+func _voice_step(dt: float) -> void:
+	var moving := (state == SWING and phase != WIND) or state == DASH
+	var sp := pose()
+	var tip_now := sp.last_tip if sp != null and sp.has_tip else Vector3.INF
+	var speed := 0.0
+	if moving and tip_now != Vector3.INF and _voice_prev_tip != Vector3.INF:
+		speed = minf(tip_now.distance_to(_voice_prev_tip) / maxf(dt, 1e-4), 45.0)   # a tip jump is no speed
+	_voice_prev_tip = tip_now if moving else Vector3.INF
+	if _voice != null and is_instance_valid(_voice) and not _voice.playing: _voice.play()
+
+	var want := clampf(speed / VOICE_SPEED_FULL, 0.0, 1.0) if moving else 0.0
+	_voice_k = lerpf(_voice_k, want, 1.0 - exp(-dt * (30.0 if want > _voice_k else 12.0)))
+
+	if _voice_k < 0.01:
+		if _voice != null and is_instance_valid(_voice):
+			_voice.queue_free()
+		_voice = null
+		return
+	if _voice == null or not is_instance_valid(_voice):
+		_voice = Sfx.loop_voice(self, "swing_loop", hero_pos() + Vector3.UP * 0.9)
+		if _voice == null:
+			return
+	_voice.global_position = tip_now if tip_now != Vector3.INF else hero_pos() + Vector3.UP * 0.9
+	_voice.volume_db = Sfx.GAIN.get("swing_loop", 0.0) + lerpf(-24.0, 0.0, sqrt(_voice_k))
+	_voice.pitch_scale = lerpf(0.75, 1.35, _voice_k)
 
 
 func _begin_path_swing() -> void:
@@ -814,7 +876,7 @@ func _end_swing() -> void:
 
 func _update_meter() -> void:
 	var left := stroke.ink_left() / maxf(0.01, stroke.ink)
-	ring.set_meter(true, left, _meter_start, 1.0, settings.stroke_turns * TAU)
+	ring.set_meter(true, left, _meter_start, 1.0, meter_span())
 
 
 func _meter_off() -> void:
@@ -886,8 +948,7 @@ func _extend_path() -> void:
 	path_len += step
 	stroke_len = path_len
 	if state == PLAN:
-		ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0,
-				settings.stroke_turns * TAU)
+		ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0, meter_span())
 		_draw_path()
 
 
@@ -934,8 +995,7 @@ func _step_dash(dt: float) -> void:
 	var dash_tip := (pos + dir_of(blade) * 1.35
 			+ Vector3.UP * (gy + clampf(blade_height * 0.85 + arc, 0.3, 1.6)))
 	_drive(true, dash_tip, dir_of(blade + PI * 0.5), Vector3.ZERO, 0.0, 0.0, false)
-	ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0,
-			settings.stroke_turns * TAU)
+	ring.set_meter(true, path_len / maxf(0.01, max_len()), _meter_start, 1.0, meter_span())
 	if path.size() != _drawn_n or absf(dash_s - _drawn_s) > 0.15:
 		_draw_path()
 
@@ -1442,3 +1502,4 @@ func _physics_process(dt: float) -> void:
 			pass
 		_:
 			pass
+	_voice_step(dt)

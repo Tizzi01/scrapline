@@ -34,6 +34,7 @@ func _ready() -> void:
 func _physics_process(delta: float) -> void:
 	if not robot.alive or player == null:
 		return
+	delta *= robot.slow_k   # spells circle slow-mo
 
 	cooldown = maxf(0.0, cooldown - delta)
 	timer += delta
@@ -93,7 +94,7 @@ func _chase(delta: float, to: Vector3, dist: float) -> void:
 	var dir := to.normalized()
 	if close:
 		dir = Vector3(-dir.z, 0.0, dir.x) * circle_sign * 0.5
-	robot.velocity = dir * settings.chase_speed + push * 3.0
+	robot.velocity = (dir * settings.chase_speed + push * 3.0) * robot.slow_k
 	robot.move_and_slide()
 	robot.position.y = 0.0
 

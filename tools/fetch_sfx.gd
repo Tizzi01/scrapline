@@ -10,6 +10,9 @@ const SOURCES := [
 	{"name": "gen_step_b", "url": "https://ai-music-tracks.s3.us-east-1.amazonaws.com/sound-effects/sfx_h9h248ozc3sxpwy82r17jn17.wav"},
 	{"name": "gen_step_c", "url": "https://ai-music-tracks.s3.us-east-1.amazonaws.com/sound-effects/sfx_mjgvqigdqo8x0634kg4jiogo.wav"},
 	{"name": "gen_step_d", "url": "https://ai-music-tracks.s3.us-east-1.amazonaws.com/sound-effects/sfx_xnruglnq6cc3nu2m04m5etfn.wav"},
+	# blade loop, pitched by tip speed
+	{"name": "gen_blade_loop_1", "url": "https://ai-music-tracks.s3.us-east-1.amazonaws.com/sound-effects/sfx_rxo0nxd2mck59wz2r9e068sm.wav"},
+	{"name": "gen_blade_loop_2", "url": "https://ai-music-tracks.s3.us-east-1.amazonaws.com/sound-effects/sfx_tft8ilibmk03yu9sh1w7hcm3.wav"},
 	# tizzi's own file
 	{"name": "extra_life", "ext": "mp3", "dir": SFX_DIR, "src": "D:/TOKYO TRIP!/ZERO.mp3"},
 	{"name": "gen_swing_1", "url": "https://ai-music-tracks.s3.us-east-1.amazonaws.com/sound-effects/sfx_amd5julywc66374wf95idwzq.wav"},

@@ -33,6 +33,7 @@ static var _glow_mat: StandardMaterial3D
 
 
 var _power := 1.0
+var slow_k := 1.0   # 1 = full speed, the spells circle lowers it
 
 
 func _ready() -> void:
@@ -486,18 +487,18 @@ func _walk(delta: float) -> void:
 		_stuck = 0.0
 
 	var dir := to.normalized()
-	velocity = dir * settings.walk_speed
+	velocity = dir * settings.walk_speed * slow_k
 	var before := global_position
 	move_and_slide()
 	position.y = 0.0
-	if global_position.distance_to(before) < settings.walk_speed * delta * 0.3:
+	if global_position.distance_to(before) < settings.walk_speed * slow_k * delta * 0.3:
 		_stuck += delta
 
 	if dir.length() > 0.1:
 		var want := atan2(dir.x, dir.z)
-		rotation.y = lerp_angle(rotation.y, want, 1.0 - exp(-5.0 * delta))
+		rotation.y = lerp_angle(rotation.y, want, 1.0 - exp(-5.0 * delta * slow_k))
 
-	_walk_t += delta * 7.0
+	_walk_t += delta * 7.0 * slow_k
 	model.position.y = absf(sin(_walk_t)) * 0.06
 	for side in [["arm_l", 1.0], ["arm_r", -1.0]]:
 		if parts[side[0]]["attached"]:

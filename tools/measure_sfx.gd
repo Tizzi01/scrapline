@@ -33,7 +33,11 @@ const PROMOTE := {
 	"powerlevel": ["gen_powerlevel"],
 	"tap": ["gen_tap"],
 	"footstep": ["gen_step_a", "gen_step_d"],
+	"swing_loop": ["gen_blade_loop_1"],
 }
+
+# no trim, no fade, keeps the seam
+const LOOPS := ["swing_loop"]
 
 # max length in ms
 const MAX_MS := {
@@ -91,9 +95,10 @@ func _build(slot: String, src: String, wav: Dictionary, out: String) -> void:
 	var rate: int = wav["rate"]
 	var mono: PackedFloat32Array = wav["mono"]
 	mono = _highpass(mono, rate)
-	mono = _trim(mono, rate)
-	var max_ms: float = float(MAX_MS.get(slot, DEFAULT_MAX_MS))
-	mono = _cut(mono, rate, max_ms)
+	if not LOOPS.has(slot):
+		mono = _trim(mono, rate)
+		var max_ms: float = float(MAX_MS.get(slot, DEFAULT_MAX_MS))
+		mono = _cut(mono, rate, max_ms)
 	mono = _peak(mono)
 	var pcm := PackedByteArray()
 	pcm.resize(mono.size() * 2)

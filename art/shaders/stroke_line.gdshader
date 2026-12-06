@@ -19,7 +19,7 @@ void fragment() {
 	float on = smoothstep(0.0, aa, ph) * (1.0 - smoothstep(dash - aa, dash, ph));
 	float edge = 1.0 - smoothstep(0.55, 1.0, abs(UV.y * 2.0 - 1.0));
 	float passed = smoothstep(cut_s - 0.05, cut_s + 0.15, s);
-	float fade = mix(1.0, 0.45, clamp(s / max(ink, 0.01), 0.0, 1.0));
 	ALBEDO = color.rgb;
+	float fade = mix(1.0, 0.45, clamp(s / max(ink, 0.01), 0.0, 1.0));
 	ALPHA = alpha * on * edge * passed * fade;
 }

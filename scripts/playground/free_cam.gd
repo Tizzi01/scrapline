@@ -4,7 +4,7 @@ extends Node
 const PITCH_MIN := 5.0
 const PITCH_MAX := 85.0
 const DIST_MIN := 3.0
-const DIST_MAX := 40.0
+const DIST_MAX := 70.0     # playground is 48 x 56
 const ORBIT_SPEED := 0.25     # degrees per screen pixel
 const PINCH_SPEED := 1.0
 

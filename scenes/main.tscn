@@ -24,7 +24,7 @@
 [ext_resource type="Script" uid="uid://d1eeas42itp6i" path="res://scripts/enemies/attack/score_keeper.gd" id="22_jscy8"]
 [ext_resource type="Script" uid="uid://bvg84fi4vxedh" path="res://scripts/enemies/attack/kill_popups.gd" id="23_pm3ni"]
 [ext_resource type="Script" uid="uid://jrv0md062f2o" path="res://scripts/enemies/attack/hinge_dodge.gd" id="24_y6deb"]
-[ext_resource type="Script" path="res://scripts/core/progress.gd" id="25_og1vs"]
+[ext_resource type="Script" uid="uid://cdlubyg8coin2" path="res://scripts/core/progress.gd" id="25_og1vs"]
 
 [node name="Main" type="Node3D" unique_id=318998271]
 script = ExtResource("1_m")

@@ -31,7 +31,7 @@ const BUTTONS := [
 const SOUND_TOUR := ["swing", "cut", "kill", "clang", "hurt", "die", "spawn", "levelup", "tap",
 	"power_stop", "power_step", "power_vortex", "power_nuke", "power_slam", "power_bolt", "power_rage",
 	"power_warp", "power_void", "power_shield", "vent_blast", "vent_warn", "molten", "hook",
-	"orb", "combo", "overdrive", "callout", "powerlevel", "footstep"]
+	"orb", "combo", "overdrive", "callout", "powerlevel", "footstep", "swing_loop"]
 
 const HOOK_SCENE := "res://props/crane_hook.tscn"
 const GRID_SHADER := "res://art/shaders/playground_grid.gdshader"
@@ -352,11 +352,11 @@ func _build(layer: CanvasLayer) -> void:
 		var b := Button.new()
 		b.name = String(row[0]).capitalize()
 		b.text = row[1]
-		b.custom_minimum_size = Vector2(79, 44)
+		b.custom_minimum_size = Vector2(102, 58)   # 79 x 44 was too small to read
 		b.clip_text = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", UIStyle.bold())
-		b.add_theme_font_size_override("font_size", 14)
+		b.add_theme_font_size_override("font_size", 18)
 		b.pressed.connect(press.bind(row[0]))
 		grid.add_child(b)
 		buttons[row[0]] = b
@@ -367,8 +367,8 @@ func _build(layer: CanvasLayer) -> void:
 	bar.anchor_right = 0.5
 	bar.anchor_top = 0.0
 	bar.anchor_bottom = 0.0
-	bar.offset_left = -350.0
-	bar.offset_right = 350.0
+	bar.offset_left = -439.0
+	bar.offset_right = 439.0
 	bar.offset_top = 30.0
 	bar.offset_bottom = 30.0
 	bar.grow_horizontal = Control.GROW_DIRECTION_BOTH

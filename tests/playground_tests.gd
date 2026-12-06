@@ -73,7 +73,7 @@ func _test_level_is_playground() -> void:
 		level.scene_file_path == "res://scenes/chapters/playground.tscn", level.scene_file_path)
 	check("playground: it has a floor", level.get_node_or_null("FloorMesh") != null)
 	check("playground: no junk in the way", level.get_node("Props").get_child_count() == 0)
-	check("playground: every power is there", powers.get_children().filter(func(c): return c is Power).size() == 11)
+	check("playground: every power is there", powers.get_children().filter(func(c): return c is Power).size() == 13)
 
 
 func _test_bar_is_there() -> void:
@@ -359,6 +359,7 @@ func _test_die() -> void:
 
 	lives._lives_left = 0
 	health.hp = health.settings.max_hp
+	var fell := player.global_position
 	admin.press("die")
 	await get_tree().physics_frame
 	check("admin: die takes every heart", health.hp == 0 and not health.alive, "hp %d alive %s" % [health.hp, str(health.alive)])
@@ -367,8 +368,17 @@ func _test_die() -> void:
 		await get_tree().process_frame
 	check("admin: the player comes back after dying", health.alive and health.hp == health.settings.max_hp,
 		"hp %d alive %s" % [health.hp, str(health.alive)])
-	for i in 10:
+	var moved := Vector2(player.global_position.x - fell.x, player.global_position.z - fell.z).length()
+	check("death: he comes back somewhere else, not where he fell", moved > 3.0, "%.1f m away" % moved)
+	# rings come a beat apart, give them a few frames
+	for i in 6:
 		await get_tree().physics_frame
+	# the health node has no owner, its rings land in the current scene
+	check("death: rings burst out of him",
+		get_tree().current_scene.find_children("*BurstRing*", "MeshInstance3D", true, false).size() >= 1)
+	for i in 44:
+		await get_tree().physics_frame
+	check("death: he is solid again after the flicker", player.pivot.visible)
 
 
 func _test_hook() -> void:

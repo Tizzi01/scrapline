@@ -37,7 +37,8 @@ const GAIN := {
 	"overdrive": 0.0,
 	"callout": -3.0,
 	"powerlevel": -2.0,
-	"footstep": -20.0,
+	"footstep": -20.0,   # half as loud as the first try
+	"swing_loop": -10.0,
 }
 
 # footstep_3 and _4 are still on disk, unused
@@ -61,7 +62,7 @@ const DB_JITTER := 1.5
 static var enabled := true
 
 # only these play until the mix is approved, tests set everything = true
-const LIVE := ["footstep", "swing"]
+const LIVE := ["footstep", "swing_loop"]
 static var everything := false
 static var _cache := {}
 static var _last := {}
@@ -173,6 +174,29 @@ static func play_at(owner_node: Node, sound: String, at: Vector3, jitter := PITC
 	p.attenuation_filter_cutoff_hz = 12000.0
 	_start(sound, p, owner_node)
 	p.global_position = at
+
+
+# caller sets volume_db and pitch_scale every frame and frees it
+static func loop_voice(owner_node: Node, sound: String, at: Vector3) -> AudioStreamPlayer3D:
+	var s := _pick(sound)
+	if s == null or not enabled or owner_node == null or not owner_node.is_inside_tree():
+		return null
+	setup_bus()
+	var wav := s.duplicate() as AudioStreamWAV
+	if wav != null:
+		wav.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		wav.loop_begin = 0
+		wav.loop_end = wav.data.size() / (4 if wav.stereo else 2)   # 16 bit
+	var p := AudioStreamPlayer3D.new()
+	p.stream = wav if wav != null else s
+	p.bus = BUS
+	p.volume_db = -60.0
+	p.unit_size = 14.0
+	p.max_db = 0.0
+	owner_node.add_child(p)
+	p.global_position = at
+	p.play()
+	return p
 
 
 # not in the mix table so it always plays

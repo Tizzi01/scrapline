@@ -1,7 +1,31 @@
 [gd_scene format=3 uid="uid://cnhs1ija2vxjs"]
 
 [ext_resource type="Script" uid="uid://d1ajqeckx4lmv" path="res://scenes/chapters/junkyard_chapter.gd" id="1_3r6vy"]
-[ext_resource type="Resource" path="res://themes/playground.tres" id="2_theme"]
+[ext_resource type="Resource" uid="uid://bik7ew8pwonia" path="res://themes/playground.tres" id="2_theme"]
+
+[sub_resource type="Environment" id="Environment_dn4r3"]
+background_mode = 1
+background_color = Color(0.94, 0.94, 0.93, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.8, 0.8, 0.82, 1)
+ambient_light_energy = 0.9
+reflected_light_source = 1
+tonemap_mode = 2
+tonemap_white = 5.0
+fog_light_color = Color(0.62, 0.45, 0.33, 1)
+fog_density = 0.006
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_dn4r3"]
+size = Vector3(54, 6, 3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_7hyjs"]
+size = Vector3(54, 6, 3)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_smn1r"]
+size = Vector3(3, 6, 62)
+
+[sub_resource type="BoxShape3D" id="BoxShape3D_8fimv"]
+size = Vector3(3, 6, 62)
 
 [sub_resource type="WorldBoundaryShape3D" id="WorldBoundaryShape3D_i0s8l"]
 
@@ -9,27 +33,47 @@
 
 [sub_resource type="PlaneMesh" id="PlaneMesh_i0s8l"]
 material = SubResource("StandardMaterial3D_viwij")
-size = Vector2(40, 40)
+size = Vector2(90, 90)
 
 [node name="Playground" type="Node3D" unique_id=1976042894]
 script = ExtResource("1_3r6vy")
 palette = ExtResource("2_theme")
+arena_size = Vector2(48, 56)
 
 [node name="Lighting" type="Node3D" parent="." unique_id=579823417]
 
 [node name="Sky" type="WorldEnvironment" parent="Lighting" unique_id=1966228214]
+environment = SubResource("Environment_dn4r3")
 
 [node name="Sun" type="DirectionalLight3D" parent="Lighting" unique_id=513293255]
+transform = Transform3D(-0.81915206, 0.45198438, -0.3531289, 0, 0.6156615, 0.7880108, 0.5735764, 0.64550066, -0.5043204, 0, 20, 0)
+light_color = Color(1, 0.98, 0.95, 1)
+light_energy = 0.9
+light_angular_distance = 1.0
+shadow_enabled = true
+shadow_opacity = 0.75
+shadow_blur = 1.6
+directional_shadow_mode = 0
+directional_shadow_fade_start = 1.0
+directional_shadow_max_distance = 40.0
 
 [node name="Walls" type="StaticBody3D" parent="." unique_id=122846229]
 
 [node name="North" type="CollisionShape3D" parent="Walls" unique_id=400665276]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, -29.5)
+shape = SubResource("BoxShape3D_dn4r3")
 
 [node name="South" type="CollisionShape3D" parent="Walls" unique_id=462567926]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 3, 29.5)
+shape = SubResource("BoxShape3D_7hyjs")
 
 [node name="West" type="CollisionShape3D" parent="Walls" unique_id=803138397]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -25.5, 3, 0)
+shape = SubResource("BoxShape3D_smn1r")
 
 [node name="East" type="CollisionShape3D" parent="Walls" unique_id=730236103]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 25.5, 3, 0)
+shape = SubResource("BoxShape3D_8fimv")
 
 [node name="Floor" type="CollisionShape3D" parent="Walls" unique_id=1374883950]
 shape = SubResource("WorldBoundaryShape3D_i0s8l")
