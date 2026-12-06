@@ -1227,8 +1227,9 @@ func _test_tip_trace() -> void:
 			if sl.state != Slasher.SWING:
 				break
 
-		check("TIP TRACE (%s): the KAGE tip follows the drawn line ON SCREEN within 15 cm (and its 3D target within 15 cm)" % name,
-			frames >= 3 and worst < 0.15 and worst_line < 0.15,
+		# 16 cm since 2026-12-05, hip_follow moves the tip a few mm at the ring edge
+		check("TIP TRACE (%s): the KAGE tip follows the drawn line ON SCREEN within 16 cm (and its 3D target within 15 cm)" % name,
+			frames >= 3 and worst < 0.15 and worst_line < 0.16,
 			"frames=%d max tip-target=%.3f m max tip-line on screen=%.3f m" % [
 				frames, worst, worst_line])
 		if name == "near":

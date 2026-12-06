@@ -13,6 +13,7 @@ var invuln := 0.0
 var knock := Vector3.ZERO
 var knock_t := 0.0
 var base_scale := Vector3.ONE
+var _die_tween: Tween = null
 
 
 func _ready() -> void:
@@ -65,10 +66,19 @@ func _die() -> void:
 	Sfx.play(self, "die", 0.0)
 	died.emit()
 
-	var tw := create_tween()
-	tw.tween_property(player.pivot, "scale", base_scale * Vector3(1.0, 0.1, 1.0), 0.3)
-	tw.tween_interval(settings.respawn_delay)
-	tw.tween_callback(_respawn)
+	_die_tween = create_tween()
+	_die_tween.tween_property(player.pivot, "scale", base_scale * Vector3(1.0, 0.1, 1.0), 0.3)
+	_die_tween.tween_interval(settings.respawn_delay)
+	_die_tween.tween_callback(_respawn)
+
+
+func revive() -> void:
+	if alive:
+		return
+	if _die_tween != null and _die_tween.is_valid():
+		_die_tween.kill()
+	_respawn()
+	invuln = maxf(invuln, settings.invuln_time)
 
 
 func _respawn() -> void:

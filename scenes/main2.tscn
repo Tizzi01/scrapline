@@ -1,4 +1,4 @@
-[gd_scene load_steps=51 format=3 uid="uid://cxp7q8m2nv5rk"]
+[gd_scene format=3 uid="uid://cxp7q8m2nv5rk"]
 
 [ext_resource type="Script" uid="uid://brhforcimw7nx" path="res://scripts/main.gd" id="1_m"]
 [ext_resource type="PackedScene" path="res://scenes/chapters/junkyard.tscn" id="2_j"]
@@ -42,163 +42,167 @@
 [ext_resource type="Script" uid="uid://cwoxmajnxvckk" path="res://scripts/powers/overdrive.gd" id="40_od"]
 [ext_resource type="Script" uid="uid://bsv8v4sjse5nv" path="res://scripts/powers/sandbox_tools.gd" id="41_sb"]
 [ext_resource type="Script" uid="uid://d0h7whqgry5sk" path="res://scripts/powers/power_levels.gd" id="42_pl"]
-[ext_resource type="Script" path="res://scripts/powers/hit_sparks.gd" id="43_hs"]
-[ext_resource type="Script" path="res://scripts/powers/multi_kill.gd" id="44_mk"]
-[ext_resource type="Script" path="res://scripts/powers/combo_hints.gd" id="45_ch"]
-[ext_resource type="Script" path="res://scripts/powers/power_help.gd" id="46_ph"]
-[ext_resource type="Script" path="res://scripts/powers/shield_power.gd" id="47_sh"]
-[ext_resource type="Script" path="res://scripts/powers/power_tuning.gd" id="48_pt"]
-[ext_resource type="Script" path="res://scripts/powers/rush_mode.gd" id="49_rm"]
-[ext_resource type="Script" path="res://scripts/powers/combo_challenge.gd" id="50_cc"]
+[ext_resource type="Script" uid="uid://blhmib7s47ebo" path="res://scripts/powers/hit_sparks.gd" id="43_hs"]
+[ext_resource type="Script" uid="uid://cwvllobdwqjby" path="res://scripts/powers/multi_kill.gd" id="44_mk"]
+[ext_resource type="Script" uid="uid://b7v4q08g1ofto" path="res://scripts/powers/combo_hints.gd" id="45_ch"]
+[ext_resource type="Script" uid="uid://j4gib8u0s3bu" path="res://scripts/powers/power_help.gd" id="46_ph"]
+[ext_resource type="Script" uid="uid://bt8o205x535gc" path="res://scripts/powers/shield_power.gd" id="47_sh"]
+[ext_resource type="Script" uid="uid://dcetk8pkvi2hu" path="res://scripts/powers/power_tuning.gd" id="48_pt"]
+[ext_resource type="Script" uid="uid://ctpwa04x4wdbt" path="res://scripts/powers/rush_mode.gd" id="49_rm"]
+[ext_resource type="Script" uid="uid://dy5dnio0a8xox" path="res://scripts/powers/combo_challenge.gd" id="50_cc"]
+[ext_resource type="Script" uid="uid://5dqm7oeiw6tr" path="res://scripts/powers/extra_lives_power.gd" id="51_el"]
 
-[node name="Main2" type="Node3D"]
+[node name="Main2" type="Node3D" unique_id=4190458]
 script = ExtResource("1_m")
 
-[node name="Quality" type="Node" parent="."]
+[node name="Quality" type="Node" parent="." unique_id=308719776]
 script = ExtResource("17_q")
 levels = ExtResource("18_qt")
 
-[node name="Junkyard" parent="." instance=ExtResource("2_j")]
+[node name="Junkyard" parent="." unique_id=288274454 instance=ExtResource("2_j")]
 
-[node name="Player" parent="." instance=ExtResource("3_p")]
+[node name="Player" parent="." unique_id=496895403 instance=ExtResource("3_p")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4.5)
 
-[node name="CamRig" type="Node3D" parent="."]
+[node name="CamRig" type="Node3D" parent="." unique_id=621358226]
 script = ExtResource("4_c")
 settings = ExtResource("5_s")
 target_path = NodePath("../Player")
 
-[node name="Camera" type="Camera3D" parent="CamRig"]
+[node name="Camera" type="Camera3D" parent="CamRig" unique_id=1496487645]
 transform = Transform3D(1, 0, 0, 0, 0.573576, 0.819152, 0, -0.819152, 0.573576, 0, 16.364, 15.398)
 current = true
 fov = 42.0
 near = 0.5
 far = 220.0
 
-[node name="Dummies" type="Node3D" parent="."]
+[node name="Dummies" type="Node3D" parent="." unique_id=2117669905]
 script = ExtResource("6_d")
 settings = ExtResource("7_ds")
 spawn_marker = NodePath("../Junkyard/Spawns/DummySpawn")
 
-[node name="Slash" type="Node3D" parent="."]
+[node name="Slash" type="Node3D" parent="." unique_id=893413815]
 script = ExtResource("8_sl")
 tuning = ExtResource("9_ss")
 player_path = NodePath("../Player")
 rig_path = NodePath("../CamRig")
 spawner_path = NodePath("../Dummies")
 
-[node name="Juice" parent="Slash" instance=ExtResource("11_juice")]
+[node name="Juice" parent="Slash" unique_id=685250758 instance=ExtResource("11_juice")]
 
-[node name="Goo" parent="Slash" instance=ExtResource("12_goo")]
+[node name="Goo" parent="Slash" unique_id=1169243103 instance=ExtResource("12_goo")]
 
-[node name="Trail" parent="Slash" instance=ExtResource("13_trail")]
+[node name="Trail" parent="Slash" unique_id=226577452 instance=ExtResource("13_trail")]
 
-[node name="Clang" parent="Slash" instance=ExtResource("14_clang")]
+[node name="Clang" parent="Slash" unique_id=208900704 instance=ExtResource("14_clang")]
 top_level = true
 
-[node name="Ring" parent="Slash" instance=ExtResource("15_ring")]
+[node name="Ring" parent="Slash" unique_id=1966869371 instance=ExtResource("15_ring")]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.022, 4.5)
 top_level = true
 cast_shadow = 0
 
-[node name="StrokeLine" parent="Slash" instance=ExtResource("16_line")]
+[node name="StrokeLine" parent="Slash" unique_id=909090516 instance=ExtResource("16_line")]
 
-[node name="DashLine" type="MeshInstance3D" parent="Slash"]
+[node name="DashLine" type="MeshInstance3D" parent="Slash" unique_id=2043375930]
 
-[node name="HUD" parent="." instance=ExtResource("10_hud")]
+[node name="HUD" parent="." unique_id=1717461160 instance=ExtResource("10_hud")]
 
-[node name="AttackDirector" type="Node" parent="."]
+[node name="AttackDirector" type="Node" parent="." unique_id=1038343573]
 script = ExtResource("19_gqmmt")
 settings = ExtResource("20_yc10j")
 
-[node name="WaveDirector" type="Node" parent="."]
+[node name="WaveDirector" type="Node" parent="." unique_id=1302247391]
 script = ExtResource("21_yc10j")
 
-[node name="ScoreKeeper" type="Node" parent="."]
+[node name="ScoreKeeper" type="Node" parent="." unique_id=964499754]
 script = ExtResource("22_jscy8")
 
-[node name="KillPopups" type="Node3D" parent="."]
+[node name="KillPopups" type="Node3D" parent="." unique_id=1691364318]
 script = ExtResource("23_pm3ni")
 
-[node name="HingeDodge" type="Node" parent="."]
+[node name="HingeDodge" type="Node" parent="." unique_id=2065251517]
 script = ExtResource("24_y6deb")
 metadata/_custom_type_script = "uid://jrv0md062f2o"
 
-[node name="Powers" type="Node" parent="."]
+[node name="Powers" type="Node" parent="." unique_id=95072450]
 script = ExtResource("25_pb")
 player_path = NodePath("../Player")
 
-[node name="TimeStop" type="Node" parent="Powers"]
+[node name="TimeStop" type="Node" parent="Powers" unique_id=1018207692]
 script = ExtResource("26_ts")
 
-[node name="ShadowStep" type="Node" parent="Powers"]
+[node name="ShadowStep" type="Node" parent="Powers" unique_id=1316821445]
 script = ExtResource("27_ss")
 
-[node name="BlackHole" type="Node" parent="Powers"]
+[node name="BlackHole" type="Node" parent="Powers" unique_id=1487652680]
 script = ExtResource("28_bh")
 
-[node name="Nuke" type="Node" parent="Powers"]
+[node name="Nuke" type="Node" parent="Powers" unique_id=1731980762]
 script = ExtResource("29_nk")
 
-[node name="GroundSlam" type="Node" parent="Powers"]
+[node name="GroundSlam" type="Node" parent="Powers" unique_id=1129230517]
 script = ExtResource("30_gs")
 
-[node name="ChainLightning" type="Node" parent="Powers"]
+[node name="ChainLightning" type="Node" parent="Powers" unique_id=281644060]
 script = ExtResource("31_cl")
 
-[node name="Berserker" type="Node" parent="Powers"]
+[node name="Berserker" type="Node" parent="Powers" unique_id=1426703042]
 script = ExtResource("32_bk")
 
-[node name="WarpStrike" type="Node" parent="Powers"]
+[node name="WarpStrike" type="Node" parent="Powers" unique_id=1777682140]
 script = ExtResource("33_ws")
 
-[node name="VoidPull" type="Node" parent="Powers"]
+[node name="VoidPull" type="Node" parent="Powers" unique_id=1579484556]
 script = ExtResource("34_vp")
 
-[node name="Shield" type="Node" parent="Powers"]
+[node name="Shield" type="Node" parent="Powers" unique_id=963968755]
 script = ExtResource("47_sh")
 
-[node name="ComboSystem" type="Node" parent="Powers"]
+[node name="ComboSystem" type="Node" parent="Powers" unique_id=1750047991]
 script = ExtResource("35_cs")
 
-[node name="PowerFlash" type="Node" parent="Powers"]
+[node name="PowerFlash" type="Node" parent="Powers" unique_id=1908368079]
 script = ExtResource("36_pf")
 
-[node name="ChainHUD" type="Node" parent="Powers"]
+[node name="ChainHUD" type="Node" parent="Powers" unique_id=760810548]
 script = ExtResource("37_ch")
 
-[node name="KillTracker" type="Node" parent="Powers"]
+[node name="KillTracker" type="Node" parent="Powers" unique_id=1005564398]
 script = ExtResource("38_kt")
 
-[node name="CooldownOrbs" type="Node" parent="Powers"]
+[node name="CooldownOrbs" type="Node" parent="Powers" unique_id=757406819]
 script = ExtResource("39_co")
 
-[node name="Overdrive" type="Node" parent="Powers"]
+[node name="Overdrive" type="Node" parent="Powers" unique_id=1659083815]
 script = ExtResource("40_od")
 
-[node name="SandboxTools" type="Node" parent="Powers"]
+[node name="SandboxTools" type="Node" parent="Powers" unique_id=865661188]
 script = ExtResource("41_sb")
 
-[node name="PowerLevels" type="Node" parent="Powers"]
+[node name="PowerLevels" type="Node" parent="Powers" unique_id=1987703136]
 script = ExtResource("42_pl")
 
-[node name="HitSparks" type="Node" parent="Powers"]
+[node name="HitSparks" type="Node" parent="Powers" unique_id=1686720973]
 script = ExtResource("43_hs")
 
-[node name="MultiKill" type="Node" parent="Powers"]
+[node name="MultiKill" type="Node" parent="Powers" unique_id=1497647778]
 script = ExtResource("44_mk")
 
-[node name="ComboHints" type="Node" parent="Powers"]
+[node name="ComboHints" type="Node" parent="Powers" unique_id=1829662540]
 script = ExtResource("45_ch")
 
-[node name="PowerHelp" type="Node" parent="Powers"]
+[node name="PowerHelp" type="Node" parent="Powers" unique_id=1713985562]
 script = ExtResource("46_ph")
 
-[node name="PowerTuning" type="Node" parent="Powers"]
+[node name="PowerTuning" type="Node" parent="Powers" unique_id=1003270757]
 script = ExtResource("48_pt")
 
-[node name="RushMode" type="Node" parent="Powers"]
+[node name="RushMode" type="Node" parent="Powers" unique_id=1674109337]
 script = ExtResource("49_rm")
 
-[node name="ComboChallenge" type="Node" parent="Powers"]
+[node name="ComboChallenge" type="Node" parent="Powers" unique_id=1303650120]
 script = ExtResource("50_cc")
+
+[node name="ExtraLives" type="Node" parent="Powers" unique_id=1392521535]
+script = ExtResource("51_el")

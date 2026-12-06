@@ -37,10 +37,17 @@ const GAIN := {
 	"overdrive": 0.0,
 	"callout": -3.0,
 	"powerlevel": -2.0,
+	"footstep": -20.0,
+}
+
+# footstep_3 and _4 are still on disk, unused
+const COUNT := {
+	"footstep": 2,
 }
 
 # how many can play at once
 const VOICES := {
+	"footstep": 2,
 	"swing": 2,
 	"cut": 4,
 	"kill": 3,
@@ -52,6 +59,10 @@ const PITCH_JITTER := 0.06   # about a semitone
 const DB_JITTER := 1.5
 
 static var enabled := true
+
+# only these play until the mix is approved, tests set everything = true
+const LIVE := ["footstep", "swing"]
+static var everything := false
 static var _cache := {}
 static var _last := {}
 static var _live := {}
@@ -95,7 +106,8 @@ static func variants(sound: String) -> Array:
 	var first := DIR + sound + ".wav"
 	if ResourceLoader.exists(first):
 		out.append(load(first))
-	for n in range(2, MAX_VARIANTS + 1):
+	var limit: int = COUNT.get(sound, MAX_VARIANTS)
+	for n in range(2, limit + 1):
 		var p := "%s%s_%d.wav" % [DIR, sound, n]
 		if ResourceLoader.exists(p):
 			out.append(load(p))
@@ -109,6 +121,8 @@ static func stream(sound: String) -> AudioStream:
 
 
 static func _pick(sound: String) -> AudioStream:
+	if not everything and not LIVE.has(sound):
+		return null
 	var v := variants(sound)
 	if v.is_empty():
 		return null
@@ -135,8 +149,17 @@ static func play(owner_node: Node, sound: String, jitter := PITCH_JITTER, extra_
 	_start(sound, p, owner_node)
 
 
-static func play_at(owner_node: Node, sound: String, at: Vector3, jitter := PITCH_JITTER, extra_db := 0.0) -> void:
-	var s := _pick(sound)
+# variant -1 = round robin
+static func play_at(owner_node: Node, sound: String, at: Vector3, jitter := PITCH_JITTER, extra_db := 0.0,
+		pitch := 1.0, variant := -1) -> void:
+	var s: AudioStream
+	if variant >= 0:
+		if not enabled or (not everything and not LIVE.has(sound)):
+			return
+		var v := variants(sound)
+		s = null if v.is_empty() else v[clampi(variant, 0, v.size() - 1)]
+	else:
+		s = _pick(sound)
 	if s == null or not enabled or owner_node == null or not owner_node.is_inside_tree():
 		return
 	setup_bus()
@@ -144,12 +167,34 @@ static func play_at(owner_node: Node, sound: String, at: Vector3, jitter := PITC
 	p.stream = s
 	p.bus = BUS
 	p.volume_db = GAIN.get(sound, 0.0) + extra_db + randf_range(-DB_JITTER, DB_JITTER)
-	p.pitch_scale = 1.0 + randf_range(-jitter, jitter)
+	p.pitch_scale = pitch * (1.0 + randf_range(-jitter, jitter))
 	p.unit_size = 14.0
 	p.max_db = 0.0
 	p.attenuation_filter_cutoff_hz = 12000.0
 	_start(sound, p, owner_node)
 	p.global_position = at
+
+
+# not in the mix table so it always plays
+static func play_stream(owner_node: Node, s: AudioStream, db := 0.0, cut_end := 0.0, fade := 0.0) -> AudioStreamPlayer:
+	if s == null or not enabled or owner_node == null or not owner_node.is_inside_tree():
+		return null
+	setup_bus()
+	var p := AudioStreamPlayer.new()
+	p.stream = s
+	p.bus = BUS
+	p.volume_db = db
+	owner_node.add_child(p)
+	p.finished.connect(p.queue_free)
+	p.play()
+	var length := s.get_length()
+	if length > 0.0 and (cut_end > 0.0 or fade > 0.0):
+		var stop_at := maxf(0.05, length - cut_end)
+		var tw := owner_node.create_tween().set_ignore_time_scale(true)
+		tw.tween_interval(maxf(0.0, stop_at - fade))
+		tw.tween_property(p, "volume_db", db - 40.0, minf(fade, stop_at)).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+		tw.tween_callback(p.queue_free)
+	return p
 
 
 static func _start(sound: String, p: Node, owner_node: Node) -> void:

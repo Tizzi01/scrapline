@@ -565,8 +565,18 @@ func _start_swing_common() -> void:
 	trail.clear()
 	trail.life = settings.trail_time
 	_hop = rad_to_deg(stroke.sweep()) >= settings.hop_threshold
-	Sfx.play_at(self, "swing", hero_pos() + Vector3(0, 0.8, 0), 0.1)
+	_swing_sound()
 	swing_started.emit()
+
+
+func _swing_sound() -> void:
+	var len := stroke.length
+	var bend := clampf(stroke.sweep() / PI, 0.0, 1.0)
+	var size := clampf(len / 2.4, 0.0, 1.0) * 0.75 + bend * 0.25
+	var variant := 0 if size < 0.33 else (1 if size < 0.66 else 2)
+	var pitch := lerpf(1.18, 0.9, size)
+	var db := lerpf(-2.0, 2.0, size)
+	Sfx.play_at(self, "swing", hero_pos() + Vector3(0, 0.8, 0), 0.03, db, pitch, variant)
 
 
 func _begin_path_swing() -> void:

@@ -47,7 +47,7 @@ func _ready() -> void:
 	await _test_waves_start_off()
 	await _test_heal_and_respawn()
 	await _test_hurt()
-	_test_sounds()
+	await _test_sounds()
 	await _test_light()
 	await _test_die()
 	await _test_grid_and_floor()
@@ -73,7 +73,7 @@ func _test_level_is_playground() -> void:
 		level.scene_file_path == "res://scenes/chapters/playground.tscn", level.scene_file_path)
 	check("playground: it has a floor", level.get_node_or_null("FloorMesh") != null)
 	check("playground: no junk in the way", level.get_node("Props").get_child_count() == 0)
-	check("playground: every power is there", powers.get_children().filter(func(c): return c is Power).size() == 10)
+	check("playground: every power is there", powers.get_children().filter(func(c): return c is Power).size() == 11)
 
 
 func _test_bar_is_there() -> void:
@@ -173,6 +173,7 @@ func _test_hurt() -> void:
 
 func _test_sounds() -> void:
 	Sfx.enabled = true
+	Sfx.everything = true
 	var missing := []
 	for n in Sfx.GAIN:
 		if Sfx.stream(n) == null:
@@ -215,6 +216,37 @@ func _test_sounds() -> void:
 		Sfx.play(self, "kill")
 	check("sfx: a burst of kills is capped", Sfx.live_count("kill") <= Sfx.VOICES["kill"], str(Sfx.live_count("kill")))
 	check("sfx: the sound tour lists every mix name", admin.SOUND_TOUR.size() == Sfx.GAIN.size())
+	for n in Sfx.LIVE:
+		check("sfx: approved sound %s is in the mix" % n, Sfx.GAIN.has(n) and Sfx.stream(n) != null)
+
+	Sfx.everything = false
+	var quiet_before := get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	Sfx.play(self, "kill")
+	var quiet_after := get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	check("sfx: an unapproved sound stays silent", quiet_after == quiet_before)
+	Sfx.play(self, "footstep")
+	check("sfx: an approved sound plays", get_children().filter(func(c): return c is AudioStreamPlayer).size() == quiet_before + 1)
+
+	# step players free themselves after 0.2 s, count them frame by frame
+	Input.action_press("move_right")
+	var walked := await _count_steps(60)
+	Input.action_release("move_right")
+	check("sfx: walking plays footsteps", walked >= 2 and walked <= 7, "%d steps in a second" % walked)
+	for i in 40:
+		await get_tree().physics_frame
+	var standing := await _count_steps(30)
+	check("sfx: standing still plays none", standing == 0, str(standing))
+	Sfx.everything = true
+
+
+func _count_steps(frames: int) -> int:
+	var seen := {}
+	for i in frames:
+		await get_tree().physics_frame
+		for c in player.get_children():
+			if c is AudioStreamPlayer3D and Sfx.variants("footstep").has(c.stream):
+				seen[c.get_instance_id()] = true
+	return seen.size()
 
 
 func _test_light() -> void:
@@ -312,6 +344,20 @@ func _test_free_cam() -> void:
 
 func _test_die() -> void:
 	var health := player.get_node("HingeHealth") as HingeHealth
+	var lives: Node = powers.get_children().filter(func(c): return c.has_method("lives_left"))[0]
+	check("lives: the power is in the playground", lives != null and lives.lives_left() == 3, str(lives.lives_left()))
+	Sfx.everything = true
+	health.hp = health.settings.max_hp
+	admin.press("die")
+	await get_tree().physics_frame
+	check("lives: a spare life puts the player straight back up", health.alive and health.hp == health.settings.max_hp
+		and lives.lives_left() == 2, "alive %s hp %d lives %d" % [str(health.alive), health.hp, lives.lives_left()])
+	var came_back := lives.get_children().filter(func(c): return c is AudioStreamPlayer).size()
+	check("lives: the come back sound plays", came_back == 1, str(came_back))
+	for i in 20:
+		await get_tree().physics_frame
+
+	lives._lives_left = 0
 	health.hp = health.settings.max_hp
 	admin.press("die")
 	await get_tree().physics_frame

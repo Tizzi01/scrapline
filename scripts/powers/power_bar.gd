@@ -4,9 +4,9 @@ extends Node
 signal layout_changed   # overdrive meter follows it
 
 const COLS := 3
-const BTN_W := 72.0
-const BTN_H := 70.0
-const GAP := 4.0
+const BTN_W := 94.0   # 72 was too small to read
+const BTN_H := 91.0
+const GAP := 5.0
 
 @export var player_path: NodePath
 @export var button_scale := 1.0:
@@ -164,7 +164,7 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 
 	var key_lbl := Label.new()
 	key_lbl.name = "KeyLbl"
-	key_lbl.text = str(p.key % 10)
+	key_lbl.text = str(p.key % 10) if p.key <= 10 else ""   # 10 is the 0 key, past that none
 	key_lbl.visible = not OS.has_feature("mobile")
 	key_lbl.anchor_left = 0.0
 	key_lbl.anchor_top = 0.0
@@ -173,7 +173,7 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	key_lbl.offset_right = 24.0
 	key_lbl.offset_bottom = 20.0
 	key_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85, 0.7))
-	key_lbl.add_theme_font_size_override("font_size", 13)
+	key_lbl.add_theme_font_size_override("font_size", 17)
 	key_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cnt.add_child(key_lbl)
 
@@ -185,8 +185,9 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	name_lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	name_lbl.add_theme_color_override("font_color", Color(1.0, 0.95, 0.85))
 	name_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05))
-	name_lbl.add_theme_constant_override("outline_size", 6)
-	name_lbl.add_theme_font_size_override("font_size", 15)
+	name_lbl.add_theme_constant_override("outline_size", 7)
+	name_lbl.add_theme_font_size_override("font_size", 20)
+	name_lbl.add_theme_font_override("font", UIStyle.bold())
 	name_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	name_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cnt.add_child(name_lbl)
@@ -197,13 +198,13 @@ func _make_btn(p: Power, w: float = 72.0, h: float = 70.0) -> Control:
 	cd_lbl.anchor_top = 1.0
 	cd_lbl.anchor_bottom = 1.0
 	cd_lbl.offset_left = 5.0
-	cd_lbl.offset_right = 40.0
-	cd_lbl.offset_top = -19.0
+	cd_lbl.offset_right = 48.0
+	cd_lbl.offset_top = -24.0
 	cd_lbl.offset_bottom = -2.0
 	cd_lbl.add_theme_color_override("font_color", Color(1.0, 0.8, 0.5))
 	cd_lbl.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05))
-	cd_lbl.add_theme_constant_override("outline_size", 4)
-	cd_lbl.add_theme_font_size_override("font_size", 12)
+	cd_lbl.add_theme_constant_override("outline_size", 5)
+	cd_lbl.add_theme_font_size_override("font_size", 16)
 	cd_lbl.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cd_lbl.visible = false
 	cnt.add_child(cd_lbl)
@@ -277,6 +278,8 @@ func _restore_label(lbl, text: String) -> void:
 static func keycode_for(power_key: int) -> Key:
 	if power_key == 10:
 		return KEY_0
+	if power_key > 10:
+		return KEY_NONE
 	return (KEY_1 + power_key - 1) as Key
 
 

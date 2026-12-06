@@ -85,6 +85,7 @@ extends Resource
 @export_group("Body swing")
 @export_range(0.0, 1.5, 0.05) var body_twist := 1.0
 @export_range(30.0, 180.0, 5.0) var waist_turn := 150.0   #deg before the feet turn
+@export_range(0.0, 1.0, 0.05) var hip_follow := 0.4
 @export_range(0.1, 1.0, 0.05) var settle := 0.45   #spring damping, 1 = no wobble
 @export_range(4.0, 40.0, 0.5) var body_speed := 18.0   #1/s
 @export_range(0.0, 2.0, 0.05) var cloth_lag := 1.0
@@ -173,6 +174,8 @@ const SLIDERS := [
 		"how much the blade goes up and down with the shape you draw", false],
 	["waist_turn", "WAIST TURN", 30.0, 180.0, 5.0, "%d deg",
 		"how far he twists at the waist before his feet turn", false],
+	["hip_follow", "HIP TURN", 0.0, 1.0, 0.05, "%.2f",
+		"share of every cut's turn the hips and feet take, whichever side it is on", false],
 	["settle", "SETTLE", 0.1, 1.0, 0.05, "%.2f",
 		"low = his body overshoots and wobbles, 1 = no wobble", false],
 	["cloth_lag", "CLOTH LAG", 0.0, 2.0, 0.05, "%.2f",

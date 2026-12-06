@@ -78,6 +78,7 @@ func _physics_process(delta: float) -> void:
 	velocity = flat
 	move_and_slide()
 	_push_props()
+	_footsteps(delta)
 
 	if absf(position.y - ground_y) > 0.0001:
 		position.y = ground_y
@@ -88,6 +89,29 @@ func _physics_process(delta: float) -> void:
 		facing = lerp_angle(facing, want, 1.0 - exp(-tuning.turn_rate * delta))
 
 
+const STEP_LEN := 1.3   # about 4 steps a second at full run
+var _stride := STEP_LEN * 0.5
+var _last_step_pos := Vector3.INF
+
+
+func _footsteps(delta: float) -> void:
+	var p := global_position
+	if _last_step_pos == Vector3.INF:
+		_last_step_pos = p
+		return
+	var moved := Vector2(p.x - _last_step_pos.x, p.z - _last_step_pos.z).length()
+	_last_step_pos = p
+	if moved > 2.0:   # teleport
+		return
+	if moved / maxf(delta, 1e-4) < 0.6:
+		_stride = STEP_LEN * 0.5
+		return
+	_stride += moved
+	if _stride >= STEP_LEN:
+		_stride -= STEP_LEN
+		Sfx.play_at(self, "footstep", p + Vector3.UP * 0.1, 0.1)
+
+
 func _dash(delta: float) -> void:
 	move_input = Vector2.ZERO
 	var to := dash_to - position
@@ -96,6 +120,7 @@ func _dash(delta: float) -> void:
 	move_and_slide()
 	if absf(position.y - ground_y) > 0.0001:
 		position.y = ground_y
+	_footsteps(delta)
 
 	# normal run speed for the anim, no slide when it ends
 	velocity = to.normalized() * tuning.speed if to.length() > 0.01 else Vector3.ZERO
@@ -122,6 +147,7 @@ func speed_ratio() -> float:
 
 
 func teleport(p: Vector3) -> void:
+	_last_step_pos = Vector3.INF
 	position = p
 	ground_y = p.y
 	velocity = Vector3.ZERO

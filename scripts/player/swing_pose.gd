@@ -255,8 +255,10 @@ func _solve(sk: Skeleton3D, dt: float, t: SlashSettings) -> void:
 	var yaw_vel := (_total - _total_prev) / maxf(dt, 1e-4)
 	_total_prev = _total
 
+	# hips always take hip_follow of the turn, else a blade-side cut never turns him at all
 	var waist_max := deg_to_rad(t.waist_turn)
-	var root_goal := _total - clampf(_total - root_yaw, -waist_max, waist_max) if swinging else root_yaw
+	var hip_base := _total * clampf(t.hip_follow, 0.0, 1.0)
+	var root_goal := _total - clampf(_total - hip_base, -waist_max, waist_max) if swinging else root_yaw
 	var ry := _spring(root_yaw, _root_yaw_v, root_goal, om * 0.45, z, dt)
 	root_yaw = ry.x
 	_root_yaw_v = ry.y

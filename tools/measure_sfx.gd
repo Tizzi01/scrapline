@@ -1,9 +1,49 @@
 extends SceneTree
+# builds the shipped sounds from audio/raw and prints their numbers
 
 const RAW_DIR := "res://audio/raw"
 const SFX_DIR := "res://audio/sfx"
-const RULES := "res://tools/sfx_rules.json"
-const PROMOTE := "res://tools/sfx_promote.json"
+
+# raw variants per slot in order, "@name" reads the shipped file itself
+const PROMOTE := {
+	"swing": ["es_swing_2", "es_swing_1", "es_swing_pole"],
+	"cut": ["gen_cut_4", "gen_cut_1", "gen_cut_2"],
+	"kill": ["gen_kill_3", "es_kill_shutoff"],
+	"hurt": ["gen_hurt_1", "gen_hurt_2"],
+	"spawn": ["gen_spawn_2", "gen_spawn_1"],
+	"clang": ["gen_clang_1", "gen_clang_2"],
+	"power_stop": ["gen_stop_1", "gen_stop_2"],
+	"power_step": ["gen_step_1", "gen_step_2"],
+	"power_vortex": ["gen_vortex_2"],
+	"power_nuke": ["gen_nuke_1", "es_nuke_blast"],
+	"power_slam": ["gen_slam_1", "es_slam_hit"],
+	"power_bolt": ["gen_bolt_1", "es_bolt_zap"],
+	"power_rage": ["gen_rage_2"],
+	"power_warp": ["gen_warp_2", "gen_warp_1"],
+	"power_void": ["gen_void_2"],
+	"power_shield": ["gen_shield_2", "es_shield_powerup"],
+	"vent_blast": ["gen_vent_blast"],
+	"vent_warn": ["gen_vent_warn"],
+	"molten": ["gen_molten"],
+	"hook": ["gen_hook"],
+	"orb": ["gen_orb"],
+	"combo": ["gen_combo"],
+	"overdrive": ["gen_overdrive"],
+	"callout": ["gen_callout"],
+	"powerlevel": ["gen_powerlevel"],
+	"tap": ["gen_tap"],
+	"footstep": ["gen_step_a", "gen_step_d"],
+}
+
+# max length in ms
+const MAX_MS := {
+	"swing": 220, "cut": 320, "kill": 650, "clang": 300, "hurt": 280, "die": 900, "spawn": 220,
+	"levelup": 1100, "tap": 120, "footstep": 180,
+	"power_stop": 900, "power_step": 260, "power_vortex": 1100, "power_nuke": 1500, "power_slam": 600,
+	"power_bolt": 300, "power_rage": 800, "power_warp": 700, "power_void": 1000, "power_shield": 700,
+	"vent_blast": 900, "vent_warn": 2000, "molten": 500, "hook": 500,
+	"orb": 500, "combo": 900, "overdrive": 1000, "callout": 600, "powerlevel": 900,
+}
 
 const TRIM_DB := -50.0
 const TAIL_MS := 30.0
@@ -12,16 +52,11 @@ const PEAK_DB := -1.0
 const HIGHPASS_HZ := 90.0
 const DEFAULT_MAX_MS := 1200.0
 
-var rules := {}
-
-
 func _init() -> void:
-	rules = _json(RULES)
-	var promote := _json(PROMOTE)
 	print("%-14s %7s %7s %6s %6s %6s %5s  %s" % ["name", "peak", "rms", "secs", "atk ms", "brite", "low", "note"])
 	_dir(RAW_DIR, "candidate")
-	for name in promote:
-		var sources: Array = promote[name]
+	for name in PROMOTE:
+		var sources: Array = PROMOTE[name]
 		# read everything first, "@swing" gets rewritten below
 		var wavs := []
 		for s in sources:
@@ -32,14 +67,6 @@ func _init() -> void:
 			_build(name, wavs[i][0], wavs[i][1], out)
 	_dir(SFX_DIR, "shipped")
 	quit(0)
-
-
-func _json(path: String) -> Dictionary:
-	var f := FileAccess.open(path, FileAccess.READ)
-	if f == null:
-		return {}
-	var parsed = JSON.parse_string(f.get_as_text())
-	return parsed if parsed is Dictionary else {}
 
 
 func _dir(dir: String, note: String) -> void:
@@ -65,7 +92,7 @@ func _build(slot: String, src: String, wav: Dictionary, out: String) -> void:
 	var mono: PackedFloat32Array = wav["mono"]
 	mono = _highpass(mono, rate)
 	mono = _trim(mono, rate)
-	var max_ms: float = float(rules.get(slot, {}).get("max_ms", DEFAULT_MAX_MS))
+	var max_ms: float = float(MAX_MS.get(slot, DEFAULT_MAX_MS))
 	mono = _cut(mono, rate, max_ms)
 	mono = _peak(mono)
 	var pcm := PackedByteArray()

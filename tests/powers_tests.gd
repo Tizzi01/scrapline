@@ -81,10 +81,11 @@ func _ready() -> void:
 
 func _test_power_sounds() -> void:
 	Sfx.enabled = true
+	Sfx.everything = true
 	var missing := []
 	for c in powers.get_children():
-		if c is Power and Sfx.stream("power_" + (c as Power).label.to_lower()) == null:
-			missing.append((c as Power).label)
+		if c is Power and not c.has_method("lives_left") and Sfx.stream("power_" + (c as Power).label.to_lower()) == null:
+			missing.append((c as Power).label)   # extra lives has its own come back sound
 	check("sound: every power has a file in the mix", missing.is_empty(), str(missing))
 	var slam: Power = powers.get_children().filter(func(c): return c is Power and c.label == "SLAM")[0]
 	Power.free_cooldowns = true
@@ -520,7 +521,7 @@ func _test_hud_buttons() -> void:
 	var grid := layer.get_node_or_null("PowerButtons/Grid")
 	check("hud: power grid was built", grid != null)
 	if grid != null:
-		check("hud: one button per power (10)", grid.get_child_count() == 10,
+		check("hud: one button per power (11)", grid.get_child_count() == 11,
 			"got %d" % grid.get_child_count())
 	var shield := powers.get_node_or_null("Shield") as ShieldPower
 	if shield != null and shield.btn != null:
@@ -561,7 +562,7 @@ func _test_hud_buttons() -> void:
 		for b in grid_wrap.get_node("Grid").get_children():
 			if (b as Control).visible:
 				visible_btns += 1
-		check("show: hiding 4 powers leaves 6 buttons", visible_btns == 6, "visible=%d" % visible_btns)
+		check("show: hiding 4 powers leaves 7 buttons", visible_btns == 7, "visible=%d" % visible_btns)
 		check("show: the grid gets shorter", grid_wrap.offset_bottom - grid_wrap.offset_top < h_before)
 		var nuke := powers.get_node("Nuke") as NukePower
 		nuke._cd = 0.0

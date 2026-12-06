@@ -45,7 +45,9 @@ var spawn: Vector3:
 func _ready() -> void:
 	_grab_nodes()
 
+	# else the ground shader sits on blank defaults and the yard is blown out
 	if Engine.is_editor_hint():
+		Looks.reset_from_theme()
 		if lighting_from_theme:
 			_lighting(theme_res())
 		return
