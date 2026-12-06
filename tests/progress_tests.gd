@@ -36,6 +36,8 @@ func _ready() -> void:
 	_test_levels_get_longer()
 	_test_hud_bits()
 	await _test_level_up_heals()
+	await _test_scrap()
+	await _test_lobby()
 	check("progress: the menu caption stays quiet while saving is off", Progress.peek_caption() == "")
 
 	print("PROGRESS: %d passed, %d failed" % [passed, failed])
@@ -112,3 +114,48 @@ func _test_level_up_heals() -> void:
 	progress.add_xp(progress.xp_to_next())
 	await get_tree().process_frame
 	check("progress: a level up heals the player", health.hp == health.settings.max_hp, "hp %d" % health.hp)
+
+
+func _test_scrap() -> void:
+	var before := Wallet.balance()
+	var w := spawner.spawn_walker(player.global_position)
+	await get_tree().physics_frame
+	w.apply_cut(["torso"], Vector3.UP, 0.6)
+	for i in 5:
+		await get_tree().physics_frame
+	check("scrap: a kill pays scrap", Wallet.balance() >= before + Wallet.PER_KILL, str(Wallet.balance()))
+	var have := Wallet.balance()
+	check("scrap: spending takes it", Wallet.spend(2) and Wallet.balance() == have - 2, str(Wallet.balance()))
+	check("scrap: you cant spend what you dont have", not Wallet.spend(have + 100), str(Wallet.balance()))
+
+
+func _test_lobby() -> void:
+	var lobby: Control = load("res://scenes/menu.tscn").instantiate()
+	for c in main.get_node("HUD").get_children(): c.set("visible", false)
+	add_child(lobby)
+	await get_tree().process_frame
+	check("lobby: the player stands in the lobby", lobby.get_node_or_null("HeroView/View/World/Hinge") != null)
+	var play := lobby.get_node_or_null("Bottom/Play") as Button
+	check("lobby: a big play button", play != null and play.text == "PLAY")
+	var scrap := lobby.get_node_or_null("Scrap") as Label
+	check("lobby: the scrap count is up top", scrap != null and scrap.text == "%d SCRAP" % Wallet.balance())
+	play.pressed.emit()
+	await get_tree().process_frame
+	check("lobby: play opens the where to list", lobby.get_node("PlayPanel").visible)
+	check("lobby: the list has the junkyard", lobby.get_node_or_null("PlayPanel/Box/Junkyard") != null)
+	lobby.get_node("Bottom/Row/Shop").pressed.emit()
+	await get_tree().process_frame
+	check("lobby: shop opens and play closes", lobby.get_node("ShopPanel").visible and not lobby.get_node("PlayPanel").visible)
+	lobby._show("")
+	var view := lobby.get_node("HeroView") as Control
+	var bottom := lobby.get_node("Bottom") as Control
+	lobby.size = Vector2(1080, 1920)
+	await get_tree().process_frame
+	check("lobby: phone shape, the player above the buttons", view.size.x >= 1079.0 and bottom.position.y >= view.position.y + view.size.y)
+	await RenderingServer.frame_post_draw
+	DirAccess.make_dir_recursive_absolute("res://_shots")
+	get_viewport().get_texture().get_image().save_png("res://_shots/lobby_phone.png")
+	lobby.size = Vector2(2400, 1080)
+	await get_tree().process_frame
+	check("lobby: wide screen, the player beside the buttons", view.size.x < 1400.0 and bottom.position.x >= view.size.x)
+	lobby.queue_free()

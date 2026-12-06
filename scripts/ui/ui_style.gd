@@ -82,8 +82,8 @@ static func bottom_left_inset(vp: Vector2) -> Vector2:
 		var safe := DisplayServer.get_display_safe_area()
 		var scr := DisplayServer.screen_get_size()
 		var k := vp.x / float(win.x)
-		out.x = maxf(0.0, safe.position.x) * k
-		out.y = maxf(0.0, float(scr.y - safe.end.y)) * k if OS.has_feature("mobile") else 0.0
+		out.x = maxf(0.0, safe.position.x - DisplayServer.screen_get_position().x) * k
+		out.y = maxf(0.0, float(scr.y + DisplayServer.screen_get_position().y - safe.end.y)) * k if OS.has_feature("mobile") else 0.0
 	if OS.has_feature("mobile"):
 		out.y = maxf(out.y, 16.0 * DP)
 	return out
@@ -94,7 +94,7 @@ static func top_inset(vp: Vector2) -> float:
 	var win := DisplayServer.window_get_size()
 	if win.x > 0 and DisplayServer.get_name() != "headless":
 		var safe := DisplayServer.get_display_safe_area()
-		top = maxf(0.0, safe.position.y) * vp.x / float(win.x)
+		top = maxf(0.0, safe.position.y - DisplayServer.screen_get_position().y) * vp.x / float(win.x)
 	if OS.has_feature("mobile"):
 		top = maxf(top, 28.0 * DP)
 	return top + 12.0 * DP

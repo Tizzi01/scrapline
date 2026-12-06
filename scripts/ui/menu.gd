@@ -1,74 +1,239 @@
 extends Control
+# the lobby
 
-const FONT_BOLD = "res://art/fonts/ui_bold.ttf"
-const BG = Color(0.06, 0.055, 0.06)
-const DIM = Color(0.55, 0.52, 0.50)
-const ACCENT = Color(0.98, 0.72, 0.30)
+const SCENES := {
+	"JUNKYARD": "res://scenes/main.tscn",
+	"FOUNDRY": "res://scenes/main3.tscn",
+	"POWERS LAB": "res://scenes/main2.tscn",
+	"PLAYGROUND": "res://scenes/main4.tscn",
+}
+
+var hero: Node3D
+var view: SubViewportContainer
+var title: Label
+var run_lbl: Label
+var scrap_lbl: Label
+var toast: Label
+var bottom: VBoxContainer
+var play_panel: Control
+var shop_panel: Control
+var _t := 0.0
 
 
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	theme = UIStyle.gui_theme()
+	_build_bg()
+	_build_hero()
+	_build_top()
+	_build_bottom()
+	play_panel = _panel("PlayPanel", "WHERE TO", SCENES.keys(), _go)
+	shop_panel = _panel("ShopPanel", "SHOP   %d SCRAP" % Wallet.balance(), ["KATANA SKINS   soon", "PLAYER SKINS   soon", "NEW POWERS   soon"], _soon)
+	resized.connect(_layout)
+	_layout()
 
+
+func _process(dt: float) -> void:
+	_t += dt
+	if hero != null:
+		hero.rotation.y = PI + sin(_t * 0.5) * 0.45
+
+
+func _build_bg() -> void:
 	var bg := ColorRect.new()
+	bg.name = "Bg"
+	bg.color = UIStyle.BG
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	bg.color = BG
 	add_child(bg)
 
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(center)
 
-	var vbox := VBoxContainer.new()
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	vbox.add_theme_constant_override("separation", 24)
-	center.add_child(vbox)
-
-	_title(vbox, "SCRAPLINE 3D", 72)
-	_gap(vbox, 48)
-	_btn(vbox, "PLAY", "res://scenes/main.tscn")
-	var run := Progress.peek_caption()
-	if run != "":
-		_caption(vbox, run)
-	_gap(vbox, 16)
-	_btn(vbox, "POWERS LAB", "res://scenes/main2.tscn")
-	_caption(vbox, "powers & combos, work in progress")
-	_gap(vbox, 16)
-	_btn(vbox, "PLAYGROUND", "res://scenes/main4.tscn")
-	_caption(vbox, "blank arena, spawn robots and try every power")
-
-
-func _title(parent: Control, text: String, size: int) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_override("font", load(FONT_BOLD))
-	lbl.add_theme_font_size_override("font_size", size)
-	lbl.add_theme_color_override("font_color", ACCENT)
-	parent.add_child(lbl)
-
-
-func _btn(parent: Control, text: String, scene: String) -> void:
-	var btn := Button.new()
-	btn.text = text
-	btn.custom_minimum_size = Vector2(380, 90)
-	btn.add_theme_font_override("font", load(FONT_BOLD))
-	btn.add_theme_font_size_override("font_size", 36)
-	btn.pressed.connect(func() -> void:
-		Sfx.play(self, "tap", 0.0)
-		get_tree().change_scene_to_file(scene))
-	parent.add_child(btn)
+func _build_hero() -> void:
+	view = SubViewportContainer.new()
+	view.name = "HeroView"
+	view.stretch = true
+	view.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(view)
+	var vp := SubViewport.new()
+	vp.name = "View"
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	view.add_child(vp)
+	var world := Node3D.new()
+	world.name = "World"
+	vp.add_child(world)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.5, 0.47, 0.5)
+	world.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, 35, 0)
+	sun.light_energy = 1.3
+	world.add_child(sun)
+	var disc := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = 1.3
+	cm.bottom_radius = 1.3
+	cm.height = 0.04
+	disc.mesh = cm
+	var dm := StandardMaterial3D.new()
+	dm.albedo_color = UIStyle.accent().darkened(0.55)
+	disc.material_override = dm
+	world.add_child(disc)
+	hero = load("res://scenes/models/hinge.tscn").instantiate()
+	world.add_child(hero)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.4, 3.8)
+	cam.fov = 36
+	world.add_child(cam)
+	cam.look_at(Vector3(0, 0.95, 0))
 
 
-func _caption(parent: Control, text: String) -> void:
-	var lbl := Label.new()
-	lbl.text = text
-	lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	lbl.add_theme_font_size_override("font_size", 22)
-	lbl.add_theme_color_override("font_color", DIM)
-	parent.add_child(lbl)
+func _build_top() -> void:
+	title = _label("Title", "SCRAPLINE", 60, UIStyle.INK)
+	title.add_theme_font_override("font", UIStyle.bold(10))
+	run_lbl = _label("Run", Progress.peek_caption(), 24, UIStyle.MUTED)
+	scrap_lbl = _label("Scrap", "%d SCRAP" % Wallet.balance(), 30, UIStyle.accent())
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(0.17, 0.155, 0.15, 0.96)
+	pill.set_corner_radius_all(24)
+	pill.content_margin_left = 22
+	pill.content_margin_right = 22
+	pill.content_margin_top = 10
+	pill.content_margin_bottom = 10
+	scrap_lbl.add_theme_stylebox_override("normal", pill)
+	toast = _label("Toast", "", 34, UIStyle.INK)
+	toast.modulate.a = 0.0
 
 
-func _gap(parent: Control, h: int) -> void:
-	var s := Control.new()
-	s.custom_minimum_size = Vector2(0, h)
-	parent.add_child(s)
+func _label(n: String, text: String, size: int, col: Color) -> Label:
+	var l := Label.new()
+	l.name = n
+	l.text = text
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	l.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	l.add_theme_font_override("font", UIStyle.bold(2))
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", col)
+	l.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(l)
+	return l
+
+
+func _build_bottom() -> void:
+	bottom = VBoxContainer.new()
+	bottom.name = "Bottom"
+	bottom.add_theme_constant_override("separation", 26)
+	add_child(bottom)
+	var play := _button(bottom, "Play", "PLAY", 52)
+	play.custom_minimum_size = Vector2(0, 150)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = UIStyle.accent()
+	sb.set_corner_radius_all(26)
+	var sp := sb.duplicate()
+	sp.bg_color = UIStyle.accent().darkened(0.25)
+	play.add_theme_stylebox_override("normal", sb)
+	play.add_theme_stylebox_override("hover", sb)
+	play.add_theme_stylebox_override("pressed", sp)
+	play.add_theme_color_override("font_color", UIStyle.BG)
+	play.add_theme_color_override("font_hover_color", UIStyle.BG)
+	play.add_theme_color_override("font_pressed_color", UIStyle.BG)
+	play.pressed.connect(_show.bind("PlayPanel"))
+	var row := HBoxContainer.new()
+	row.name = "Row"
+	row.add_theme_constant_override("separation", 20)
+	bottom.add_child(row)
+	for n in ["SHOP", "SKINS", "POWERS"]:
+		var b := _button(row, n.capitalize(), n, 28)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size = Vector2(0, 96)
+		b.pressed.connect(_show.bind("ShopPanel") if n == "SHOP" else _soon.bind(n))
+
+
+func _button(parent: Control, n: String, text: String, size: int) -> Button:
+	var b := Button.new()
+	b.name = n
+	b.text = text
+	b.add_theme_font_size_override("font_size", size)
+	b.focus_mode = Control.FOCUS_NONE
+	parent.add_child(b)
+	return b
+
+
+func _panel(n: String, heading: String, rows: Array, on_pick: Callable) -> Control:
+	var dim := ColorRect.new()
+	dim.name = n
+	dim.color = Color(0, 0, 0, 0.74)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.visible = false
+	add_child(dim)
+	var box := VBoxContainer.new()
+	box.name = "Box"
+	box.add_theme_constant_override("separation", 20)
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	dim.add_child(box)
+	var h := _label("Head", heading, 46, UIStyle.INK)
+	h.reparent(box, false)
+	for r in rows:
+		var b := _button(box, str(r).capitalize(), str(r), 32)
+		b.custom_minimum_size = Vector2(560, 100)
+		b.pressed.connect(on_pick.bind(str(r)))
+	var back := _button(box, "Back", "BACK", 28)
+	back.custom_minimum_size = Vector2(560, 84)
+	back.pressed.connect(_show.bind(""))
+	return dim
+
+
+func _show(n: String) -> void:
+	Sfx.play(self, "tap", 0.0)
+	play_panel.visible = n == "PlayPanel"
+	shop_panel.visible = n == "ShopPanel"
+
+
+func _go(where: String) -> void:
+	Sfx.play(self, "tap", 0.0)
+	get_tree().change_scene_to_file(SCENES[where])
+
+
+func _soon(_what: String) -> void:
+	Sfx.play(self, "tap", 0.0)
+	toast.text = "NOT YET"
+	toast.modulate.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(0.6)
+	tw.tween_property(toast, "modulate:a", 0.0, 0.4)
+
+
+func _unhandled_input(e: InputEvent) -> void:
+	if e.is_action_pressed("ui_cancel"):
+		_show("")
+
+
+func _layout() -> void:
+	var s := size
+	var wide := s.x > s.y * 1.1
+	var top := UIStyle.top_inset(s)
+	var bot := UIStyle.bottom_left_inset(s).y + 40.0
+	var m := 40.0
+	var left_w := s.x * 0.56 if wide else s.x
+	title.position = Vector2(0, top)
+	title.size = Vector2(left_w, 80)
+	run_lbl.position = Vector2(0, top + 80)
+	run_lbl.size = Vector2(left_w, 36)
+	scrap_lbl.size = scrap_lbl.get_minimum_size()
+	scrap_lbl.position = Vector2(s.x - scrap_lbl.size.x - m, top + 8)
+	var bh := bottom.get_combined_minimum_size().y
+	if wide:
+		bottom.position = Vector2(left_w + m, (s.y - bh) * 0.5)
+		bottom.size = Vector2(s.x - left_w - m * 2, bh)
+		view.position = Vector2(0, top + 120)
+		view.size = Vector2(left_w, s.y - top - 120 - bot)
+	else:
+		bottom.position = Vector2(m, s.y - bot - bh)
+		bottom.size = Vector2(s.x - m * 2, bh)
+		view.position = Vector2(0, top + 120)
+		view.size = Vector2(s.x, s.y - top - 120 - bot - bh - m)
+	toast.position = Vector2(0, view.position.y + view.size.y - 70)
+	toast.size = Vector2(left_w, 60)
