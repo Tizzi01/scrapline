@@ -28,6 +28,7 @@ var blade: Node3D
 var gun: Node3D
 var _swipe_x := -1.0
 var _dark := StandardMaterial3D.new()
+var katana_btn: Button
 
 
 func _ready() -> void:
@@ -41,6 +42,11 @@ func _ready() -> void:
 	play_panel = _panel("PlayPanel", "WHERE TO", SCENES.keys(), _go)
 	shop_panel = _panel("ShopPanel", "SHOP   %d SCRAP" % Wallet.balance(), ["KATANA SKINS   soon", "PLAYER SKINS   soon", "NEW POWERS   soon"], _soon)
 	chapters_panel = _chapters()
+	katana_btn = _button(shop_panel.get_node("Box"), "Katana", "", 32)
+	katana_btn.custom_minimum_size = Vector2(560, 100)
+	katana_btn.pressed.connect(_buy)
+	shop_panel.get_node("Box").move_child(katana_btn, 1)
+	_refresh_shop()
 	resized.connect(_layout)
 	_layout()
 
@@ -213,11 +219,7 @@ func _go(where: String) -> void:
 
 func _soon(_what: String) -> void:
 	Sfx.play(self, "tap", 0.0)
-	toast.text = "NOT YET"
-	toast.modulate.a = 1.0
-	var tw := create_tween()
-	tw.tween_interval(0.6)
-	tw.tween_property(toast, "modulate:a", 0.0, 0.4)
+	_toast("NOT YET")
 
 
 func _unhandled_input(e: InputEvent) -> void:
@@ -339,3 +341,40 @@ func _show_slot() -> void:
 func _silhouette(n: Node3D, on: bool) -> void:
 	for c in n.find_children("*", "GeometryInstance3D", true, false):
 		c.material_overlay = _dark if on else null
+
+
+func _buy() -> void:
+	Sfx.play(self, "tap", 0.0)
+	var lv := Progress.peek_level()
+	if Loadout.owned(1):
+		return
+	if lv < 2:
+		_toast("LEVEL 2 FIRST")
+		return
+	if not Loadout.buy(1, lv):
+		_toast("NEED %d SCRAP" % Loadout.price(1))
+		return
+	Loadout.pick(1)
+	slot = 1
+	_show_slot()
+	_refresh_shop()
+
+
+func _refresh_shop() -> void:
+	if Loadout.owned(1):
+		katana_btn.text = "KATANA   OWNED"
+	elif Progress.peek_level() < 2:
+		katana_btn.text = "KATANA   LEVEL 2"
+	else:
+		katana_btn.text = "KATANA   %d SCRAP" % Loadout.price(1)
+	katana_btn.disabled = Loadout.owned(1)
+	scrap_lbl.text = "%d SCRAP" % Wallet.balance()
+	shop_panel.get_node("Box/Head").text = "SHOP   %d SCRAP" % Wallet.balance()
+
+
+func _toast(msg: String) -> void:
+	toast.text = msg
+	toast.modulate.a = 1.0
+	var tw := create_tween()
+	tw.tween_interval(0.6)
+	tw.tween_property(toast, "modulate:a", 0.0, 0.4)

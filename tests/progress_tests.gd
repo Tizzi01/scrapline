@@ -40,6 +40,7 @@ func _ready() -> void:
 	await _test_lobby()
 	await _test_level()
 	_test_fists()
+	await _test_shop()
 	check("progress: the menu caption stays quiet while saving is off", Progress.peek_caption() == "")
 
 	print("PROGRESS: %d passed, %d failed" % [passed, failed])
@@ -204,3 +205,16 @@ func _test_fists() -> void:
 	st.add(Vector3(1.2, 0, 0.8))
 	check("fists: a long curve is a hook", sl._punch_kind() == 1, str(sl._punch_kind()))
 	st.reset()
+
+
+func _test_shop() -> void:
+	var lobby: Control = load("res://scenes/menu.tscn").instantiate()
+	add_child(lobby)
+	await get_tree().process_frame
+	var btn := lobby.get_node("ShopPanel/Box/Katana") as Button
+	check("shop: the katana row waits for level 2", btn.text == "KATANA   LEVEL 2", btn.text)
+	Wallet.add(60)
+	check("shop: level 2 with the scrap buys the katana", Loadout.buy(1, 2) and Loadout.owned(1))
+	lobby._refresh_shop()
+	check("shop: the row says owned", btn.text == "KATANA   OWNED" and btn.disabled, btn.text)
+	lobby.queue_free()

@@ -98,6 +98,14 @@ static func peek_caption() -> String:
 	var k := int(cfg.get_value("progress", "kills", 0))
 	return "level %d, %d robots scrapped" % [lv, k]
 
+static func peek_level() -> int:
+	if not save_enabled:
+		return 1
+	var cfg := ConfigFile.new()
+	if cfg.load(SAVE_PATH) != OK:
+		return 1
+	return int(cfg.get_value("progress", "level", 1))
+
 
 func _load() -> void:
 	if not save_enabled:
