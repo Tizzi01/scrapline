@@ -41,7 +41,7 @@ static func pick(i: int) -> void:
 
 static func fists() -> bool:
 	_load()
-	return picked == 0
+	return picked == 0 and Progress.save_enabled   # tests swing the sword
 
 static func _load() -> void:
 	if _loaded:

@@ -39,6 +39,7 @@ func _ready() -> void:
 	await _test_scrap()
 	await _test_lobby()
 	await _test_level()
+	_test_fists()
 	check("progress: the menu caption stays quiet while saving is off", Progress.peek_caption() == "")
 
 	print("PROGRESS: %d passed, %d failed" % [passed, failed])
@@ -184,3 +185,22 @@ func _test_level() -> void:
 	check("level: one star found, one star saved", Levels.stars(0, 1) == 1, str(Levels.stars(0, 1)))
 	check("level: level 2 is open now, level 3 is not", Levels.unlocked(0, 2) and not Levels.unlocked(0, 3))
 	check("level: the clear screen is up", main.get_node_or_null("HUD/Combat/LevelDone") != null)
+
+
+func _test_fists() -> void:
+	check("fists: a new player only owns fists", Loadout.owned(0) and not Loadout.owned(1))
+	check("fists: the katana waits for level 2 and 60 scrap", Loadout.price(1) == 60 and not Loadout.can_buy(1, 1))
+	var sl := main.get_node("Slash") as Slasher
+	var st := sl.stroke
+	st.begin(Vector3(0.3, 0, 0.6), 2.6, 12.0, TAU)
+	st.add(Vector3(0.8, 0, 0.6))
+	check("fists: a short straight line is a jab", sl._punch_kind() == 0, str(sl._punch_kind()))
+	st.begin(Vector3(0.3, 0, 1.2), 2.6, 12.0, TAU)
+	st.add(Vector3(0.6, 0, 0.0))
+	st.add(Vector3(0.3, 0, -1.0))
+	check("fists: a line drawn up the screen is an uppercut", sl._punch_kind() == 2, str(sl._punch_kind()))
+	st.begin(Vector3(-1.2, 0, 0.8), 2.6, 12.0, TAU)
+	st.add(Vector3(0.0, 0, 1.4))
+	st.add(Vector3(1.2, 0, 0.8))
+	check("fists: a long curve is a hook", sl._punch_kind() == 1, str(sl._punch_kind()))
+	st.reset()

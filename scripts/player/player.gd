@@ -35,6 +35,8 @@ func _ready() -> void:
 	var have := pivot.model.scene_file_path if pivot.model != null else ""
 	if model_scene != null and have != model_scene.resource_path:
 		pivot.set_model(model_scene.instantiate() as Node3D)
+	if Loadout.fists():
+		pivot.model.call("go_fists")
 
 
 static func ensure_actions() -> void:

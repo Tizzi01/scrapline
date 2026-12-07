@@ -178,6 +178,12 @@ func drive_swing(active: bool, tip: Vector3, tan: Vector3, off: Vector3, drop: f
 		swing_pose.drive(active, tip, tan, off, drop, hop, hold, tune)
 
 
+func go_fists() -> void:
+	if sword_node != null:
+		sword_node.visible = false
+	blade_len = 0.35   # the fist sits a forearm short of the line
+
+
 func _make_materials() -> void:
 	body_mat = StandardMaterial3D.new()
 	body_mat.vertex_color_use_as_albedo = true

@@ -85,6 +85,7 @@ const PROF_N := 24
 const LAST_RESORT_REACH := 0.3   # m, cant be reached even pulled in
 var _over_time := 0.09
 var _grip := 0.0
+var punch := -1   # -1 sword, 0 jab, 1 hook, 2 uppercut
 var _line_prev := Vector3.ZERO   # the ground line is what cuts, not the lifted tip
 var _tip_prev := Vector3.ZERO
 var _hilt_prev := Vector3.ZERO
@@ -668,6 +669,14 @@ func _begin_path_swing() -> void:
 
 	_grip = (settings.two_hand * smoothstep(deg_to_rad(55.0), deg_to_rad(95.0), stroke.sweep())
 			if stroke.length > 1.2 else 0.0)
+	punch = _punch_kind() if Loadout.fists() else -1
+	if punch == 0:   # jab, quick and short
+		_path_time *= 0.55
+		_wind_time = 0.06
+	elif punch == 2:
+		_hop = true
+	if punch >= 0:
+		_grip = 0.0
 
 	phase = WIND
 	line.set_cut(-1.0)
@@ -686,6 +695,7 @@ func _begin_live() -> void:
 	_arc_prof.clear()
 	_arc_bulge = 0.0
 	_grip = 0.0
+	punch = -1
 	_over_time = 0.07 + 0.08 * settings.follow_through
 	_over_d = (clampf(0.04 * settings.swing_speed * (1.0 - settings.swing_ease * 0.7), 0.05, 0.35)
 			* (0.5 + 0.7 * settings.follow_through))
@@ -770,6 +780,10 @@ func _step_path(dt: float) -> void:
 				line.set_cut(swing_s)
 				var su := swing_s / maxf(stroke.length, 0.01)
 				height = _arc_h(su, rel)
+				if punch == 2:
+					height = lerpf(0.3, 1.55, su)
+				elif punch >= 0:
+					height = 1.0 + 0.1 * sin(PI * su)
 
 				_style(settings.blade_snap * lerpf(-1.0, 1.0, smoothstep(0.2, 0.75, su)), 0.0, _grip)
 				if u >= 1.0:
@@ -784,6 +798,10 @@ func _step_path(dt: float) -> void:
 			var h_end := _arc_h(1.0, end) if not live else tip_height_for(end)
 			height = (h_end
 					+ settings.blade_arc * _arc_k * 0.25 * settings.follow_through * sin(PI * 0.5 * u))
+			if punch == 2:
+				height = 1.55
+			elif punch >= 0:
+				height = 1.05
 			off_rel = end
 			_style(settings.blade_snap, settings.wrist_roll * smoothstep(0.0, 1.0, u), 0.0)
 			if u >= 1.0:
@@ -1507,3 +1525,12 @@ func _physics_process(dt: float) -> void:
 		_:
 			pass
 	_voice_step(dt)
+
+
+func _punch_kind() -> int:
+	var d := stroke.pts[stroke.size() - 1] - stroke.pts[0]
+	if stroke.length > 0.8 and -d.z > 0.5 * stroke.length:   # drawn up the screen
+		return 2
+	if stroke.length < 0.9 and rad_to_deg(stroke.sweep()) < 40.0:
+		return 0
+	return 1
