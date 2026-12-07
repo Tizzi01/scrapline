@@ -206,6 +206,7 @@ func _test_time_stop_freezes_enemies() -> void:
 			all_frozen = false
 			break
 	check("time stop: enemies process_mode disabled", all_frozen)
+	check("time stop: a clock face circles the player", main.get_node_or_null("ChronoRing") != null)
 
 
 func _test_time_stop_unfreezes() -> void:
@@ -224,6 +225,8 @@ func _test_time_stop_unfreezes() -> void:
 			any_frozen = true
 			break
 	check("time stop: enemies unfrozen after thaw", not any_frozen)
+	var ring := main.get_node_or_null("ChronoRing")
+	check("time stop: the clock goes when time moves again", ring == null or ring.is_queued_for_deletion())
 
 
 func _test_nuke_kills_all() -> void:

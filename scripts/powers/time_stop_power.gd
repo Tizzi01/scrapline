@@ -20,6 +20,8 @@ var _mat: ShaderMaterial = null
 var _fade_tw: Tween = null
 var _frozen: Array[Node] = []
 var _ends_at := 0.0   # stopping again while stopped just extends this
+var _ring: Node3D = null
+var _player: Node3D = null
 
 
 func _ready() -> void:
@@ -55,6 +57,7 @@ func _activate(ctx: Dictionary) -> void:
 	var player := ctx.get("player") as Node3D
 	if player != null:
 		Power.burst_ring(self, player.global_position, 9.0, Color(0.55, 0.85, 1.0), 0.35)
+		_make_ring(player)
 
 	# real time, bypasses time_scale
 	_ends_at = Time.get_ticks_msec() / 1000.0 + duration
@@ -71,11 +74,16 @@ func _thaw(force := true) -> void:
 			_set_ice(n, false)
 	_frozen.clear()
 	_hide_overlay()
+	if _ring != null and is_instance_valid(_ring): _ring.queue_free()
+	_ring = null
 
 
 # a hit flash clears the overlay, put the ice back
 func _process(delta: float) -> void:
 	super(delta)
+	if _ring != null and is_instance_valid(_ring) and _player != null:
+		_ring.global_position = _player.global_position
+		_ring.get_node("Pivot").rotation.y -= delta * TAU / duration
 	for n in _frozen:
 		if is_instance_valid(n) and n is CyborgDummy and (n as CyborgDummy).alive:
 			_set_ice(n, true)
@@ -143,3 +151,35 @@ func _hide_overlay() -> void:
 func _set_strength(v: float, mat: ShaderMaterial) -> void:
 	if mat != null:
 		mat.set_shader_parameter("strength", v)
+
+
+# julius style clock face on the floor, the hand does one lap per stop
+func _make_ring(player: Node3D) -> void:
+	_player = player
+	if _ring != null and is_instance_valid(_ring): _ring.queue_free()   # stopped twice, one clock
+	_ring = Node3D.new()
+	_ring.name = "ChronoRing"
+	player.get_parent().add_child(_ring)
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(0.7, 0.9, 1.0)
+	for i in 12:
+		var t := MeshInstance3D.new()
+		var bm := BoxMesh.new()
+		bm.size = Vector3(0.12, 0.05, 0.5 if i % 3 == 0 else 0.3)
+		t.mesh = bm
+		t.material_override = m
+		var a := TAU * i / 12.0
+		t.position = Vector3(sin(a) * 3.2, 0.08, cos(a) * 3.2)
+		t.rotation.y = a
+		_ring.add_child(t)
+	var pivot := Node3D.new()
+	pivot.name = "Pivot"
+	_ring.add_child(pivot)
+	var hand := MeshInstance3D.new()
+	var hm := BoxMesh.new()
+	hm.size = Vector3(0.08, 0.05, 2.8)
+	hand.mesh = hm
+	hand.material_override = m
+	hand.position = Vector3(0, 0.1, -1.4)
+	pivot.add_child(hand)
