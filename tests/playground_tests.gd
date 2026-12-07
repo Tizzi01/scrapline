@@ -56,6 +56,7 @@ func _ready() -> void:
 	await _test_new_powers()
 	await _test_blade_voice()
 	await _test_blink()
+	await _test_boss()
 
 	print("PLAYGROUND: %d passed, %d failed" % [passed, failed])
 	get_tree().quit(0 if failed == 0 else 1)
@@ -83,7 +84,7 @@ func _test_bar_is_there() -> void:
 	check("admin: the bar is built", admin != null and admin.bar != null)
 	if admin == null:
 		return
-	check("admin: twenty buttons", admin.buttons.size() == 20, str(admin.buttons.size()))
+	check("admin: twenty one buttons", admin.buttons.size() == 21, str(admin.buttons.size()))
 	var hud_layer := main.get_node_or_null("HUD/Controls")
 	check("admin: the bar lives in the hud", hud_layer != null and admin.bar.get_parent() == hud_layer)
 	var stick := main.get_node_or_null("HUD/Controls/Stick")
@@ -536,3 +537,27 @@ func _test_blink() -> void:
 	await get_tree().physics_frame
 	check("blink: the player is where the click was", player.global_position.distance_to(from + Vector3(3, 0, 0)) < 0.5)
 	check("blink: it cools down after", not blink.can_use())
+
+
+func _test_boss() -> void:
+	admin.press("boss")
+	await get_tree().physics_frame
+	var boss := main.get_node_or_null("JunkBoss") as JunkBoss
+	check("boss: the button spawns one", boss != null)
+	if boss == null: return
+	var c := boss.centre("ArmL")
+	boss.blade_capsule(c + Vector2(-2, 0), c + Vector2(2, 0), 0.3, Vector3.BACK, 5.0)
+	check("boss: a cut arm falls apart", not boss.limbs["ArmL"]["on"])
+	check("boss: every bit is loose on the floor", boss._loose["ArmL"].size() == boss.limbs["ArmL"]["bits"].size())
+	var h := boss.centre("Head")
+	boss.blade_capsule(h + Vector2(-2, 0), h + Vector2(2, 0), 0.3, Vector3.BACK, 5.0)
+	check("boss: the head stays on while an arm is up", boss.alive and boss.limbs["Head"]["on"])
+	boss._regrow["ArmL"] = 0.0
+	await get_tree().create_timer(boss.pull_time + 1.5).timeout
+	check("boss: the scrap pulls back into an arm", boss.limbs["ArmL"]["on"])
+	for n in ["ArmL", "ArmR"]:
+		var a := boss.centre(n)
+		boss.blade_capsule(a + Vector2(-2, 0), a + Vector2(2, 0), 0.3, Vector3.BACK, 5.0)
+	h = boss.centre("Head")
+	boss.blade_capsule(h + Vector2(-2, 0), h + Vector2(2, 0), 0.3, Vector3.BACK, 5.0)
+	check("boss: no arms, the head goes and he dies", not boss.alive)

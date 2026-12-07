@@ -10,6 +10,7 @@ var kills := 0
 var picked := 0
 var done := false
 var stars: Array[Node3D] = []
+var boss: JunkBoss
 
 var _player: Node3D
 var _spawner: DummySpawner
@@ -40,6 +41,7 @@ func begin(lv: int) -> void:
 		_spawner.spawned.connect(_watch)
 	if _spawner != null:
 		for d in _spawner.all(): _watch(d)
+	if lv == Levels.PER_CHAPTER: _spawn_boss()
 	_build_hud()
 	_refresh()
 
@@ -55,7 +57,7 @@ func _on_kill() -> void:
 		return
 	kills += 1
 	_refresh()
-	if kills >= needed:
+	if kills >= needed and boss == null:
 		_finish()
 
 
@@ -141,7 +143,7 @@ func _build_hud() -> void:
 
 
 func _refresh() -> void:
-	if _label != null: _label.text = "LEVEL %d   %d / %d SCRAPPED   %d / %d STARS" % [level, kills, needed, picked, Levels.STARS]
+	if _label != null: _label.text = "LEVEL %d   %d / %d SCRAPPED   %d / %d STARS" % [level, kills, needed, picked, Levels.STARS] + ("   BOSS" if boss != null else "")
 
 
 func _finish() -> void:
@@ -191,3 +193,17 @@ func _next() -> void:
 func _lobby() -> void:
 	Levels.pending = -1
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+func _spawn_boss() -> void:
+	boss = (load("res://props/junk_boss.tscn") as PackedScene).instantiate() as JunkBoss
+	boss.name = "JunkBoss"
+	get_parent().add_child(boss)
+	var p := _open_spot()
+	boss.global_position = Vector3(p.x, 0.0, p.z)
+	boss.destroyed.connect(_on_boss)
+
+
+func _on_boss() -> void:
+	boss = null
+	if kills >= needed: _finish()

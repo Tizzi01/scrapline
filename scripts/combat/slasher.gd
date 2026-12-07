@@ -1088,11 +1088,15 @@ func _targets() -> Array[CyborgDummy]:
 func _cut_poly(poly: PackedVector2Array, dir: Vector3, speed: float) -> void:
 	for d in _targets():
 		_resolve(d, d.parts_hit_by_poly(poly), dir, speed)
+	for n in get_tree().get_nodes_in_group("cuttable"):
+		n.call("blade_poly", poly, dir, speed)
 
 
 func _cut_capsule(a: Vector2, b: Vector2, r: float, dir: Vector3, speed: float) -> void:
 	for d in _targets():
 		_resolve(d, d.parts_hit_by_capsule(a, b, r), dir, speed)
+	for n in get_tree().get_nodes_in_group("cuttable"):
+		n.call("blade_capsule", a, b, r, dir, speed)
 
 
 func impact_for(speed: float) -> float:

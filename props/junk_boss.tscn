@@ -1,0 +1,180 @@
+[gd_scene format=3 uid="uid://ccnsgb2u8g8fx"]
+
+[ext_resource type="Script" uid="uid://devytiuvr6klq" path="res://scripts/enemies/junk_boss.gd" id="1_l33lm"]
+
+[node name="JunkBoss" type="Node3D" unique_id=1009739765]
+script = ExtResource("1_l33lm")
+
+[node name="Body" type="CSGBox3D" parent="." unique_id=130936777]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 2.4, 0)
+size = Vector3(3, 2.6, 2.2)
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Body" unique_id=339908819]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.4, 0.2, -1.15)
+size = Vector3(1.2, 1, 0.15)
+
+[node name="CSGCylinder3D" type="CSGCylinder3D" parent="Body" unique_id=174745893]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.9, 1.5, -0.6)
+radius = 0.25
+height = 0.5
+
+[node name="CSGCylinder3D2" type="CSGCylinder3D" parent="Body" unique_id=251842199]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.2, 1.6, 0.2)
+radius = 0.2
+height = 0.7
+
+[node name="CSGBox3D2" type="CSGBox3D" parent="Body" unique_id=654063552]
+transform = Transform3D(0.9781476, -0.2079117, 0, 0.2079117, 0.9781476, 0, 0, 0, 1, -0.8, -0.5, -1.13)
+size = Vector3(0.9, 0.7, 0.12)
+
+[node name="CSGBox3D3" type="CSGBox3D" parent="Body" unique_id=11040696]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 1.4, 1.15)
+size = Vector3(2.2, 0.15, 0.15)
+
+[node name="Head" type="Node3D" parent="." unique_id=452057636]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 4, 0)
+
+[node name="Skull" type="CSGBox3D" parent="Head" unique_id=488753004]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.55, 0)
+size = Vector3(1.2, 1.1, 1.1)
+
+[node name="Eye" type="CSGCylinder3D" parent="Head" unique_id=1315620896]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, -0.28, 0.6, -0.6)
+radius = 0.18
+height = 0.3
+
+[node name="Eye2" type="CSGCylinder3D" parent="Head" unique_id=1386444316]
+transform = Transform3D(1, 0, 0, 0, -4.371139e-08, -1, 0, 1, -4.371139e-08, 0.28, 0.6, -0.6)
+radius = 0.18
+height = 0.3
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Head" unique_id=1013613685]
+transform = Transform3D(1, 0, 0, 0, 0.99026805, 0.1391731, 0, -0.1391731, 0.99026805, 0, 0.1, -0.25)
+size = Vector3(1, 0.3, 0.7)
+
+[node name="CSGCylinder3D" type="CSGCylinder3D" parent="Head" unique_id=747460034]
+transform = Transform3D(0.9781476, 0.2079117, 0, -0.2079117, 0.9781476, 0, 0, 0, 1, 0.45, 1.45, 0.2)
+radius = 0.04
+height = 0.9
+
+[node name="CSGBox3D2" type="CSGBox3D" parent="Head" unique_id=964529838]
+transform = Transform3D(0.9945219, -0.104528464, 0, 0.104528464, 0.9945219, 0, 0, 0, 1, -0.65, 0.6, 0.1)
+size = Vector3(0.15, 0.6, 0.6)
+
+[node name="ArmL" type="Node3D" parent="." unique_id=1341194702]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -1.9, 3.3, 0)
+
+[node name="Pipe" type="CSGCylinder3D" parent="ArmL" unique_id=2116301748]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.8, 0)
+radius = 0.22
+height = 1.6
+
+[node name="Barrel" type="CSGCylinder3D" parent="ArmL" unique_id=61546783]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.9, 0)
+radius = 0.42
+height = 1.0
+
+[node name="Fist" type="CSGBox3D" parent="ArmL" unique_id=1437615383]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.8, 0)
+size = Vector3(0.9, 0.7, 0.9)
+
+[node name="CSGBox3D" type="CSGBox3D" parent="ArmL" unique_id=381439334]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, -0.4, -1, 0)
+size = Vector3(0.14, 0.9, 0.7)
+
+[node name="CSGCylinder3D" type="CSGCylinder3D" parent="ArmL" unique_id=764542460]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, -2.6, -0.3)
+radius = 0.12
+height = 0.5
+
+[node name="CSGBox3D2" type="CSGBox3D" parent="ArmL" unique_id=1277291717]
+transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0.3, -3.3, 0.2)
+size = Vector3(0.25, 0.5, 0.2)
+
+[node name="CSGBox3D3" type="CSGBox3D" parent="ArmL" unique_id=1646447076]
+transform = Transform3D(1, 0, 0, 0, 0.9848077, 0.17364818, 0, -0.17364818, 0.9848077, -0.3, -3.3, 0.1)
+size = Vector3(0.25, 0.5, 0.2)
+
+[node name="ArmR" type="Node3D" parent="." unique_id=1233596717]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 1.9, 3.3, 0)
+
+[node name="Pipe" type="CSGCylinder3D" parent="ArmR" unique_id=1638600277]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.8, 0)
+radius = 0.22
+height = 1.6
+
+[node name="Barrel" type="CSGCylinder3D" parent="ArmR" unique_id=1043080410]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1.9, 0)
+radius = 0.42
+height = 1.0
+
+[node name="Fist" type="CSGBox3D" parent="ArmR" unique_id=933632862]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -2.8, 0)
+size = Vector3(0.9, 0.7, 0.9)
+
+[node name="CSGBox3D" type="CSGBox3D" parent="ArmR" unique_id=2031084835]
+transform = Transform3D(0.9848077, 0, 0.17364818, 0, 1, 0, -0.17364818, 0, 0.9848077, -0.4, -1, 0)
+size = Vector3(0.14, 0.9, 0.7)
+
+[node name="CSGCylinder3D" type="CSGCylinder3D" parent="ArmR" unique_id=350968118]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.25, -2.6, -0.3)
+radius = 0.12
+height = 0.5
+
+[node name="CSGBox3D2" type="CSGBox3D" parent="ArmR" unique_id=952399450]
+transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0.3, -3.3, 0.2)
+size = Vector3(0.25, 0.5, 0.2)
+
+[node name="CSGBox3D3" type="CSGBox3D" parent="ArmR" unique_id=1966423890]
+transform = Transform3D(1, 0, 0, 0, 0.9848077, 0.17364818, 0, -0.17364818, 0.9848077, -0.3, -3.3, 0.1)
+size = Vector3(0.25, 0.5, 0.2)
+
+[node name="LegL" type="Node3D" parent="." unique_id=1918603143]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -0.8, 1.2, 0)
+
+[node name="Thigh" type="CSGBox3D" parent="LegL" unique_id=693270291]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+size = Vector3(0.7, 1, 0.7)
+
+[node name="Tyre" type="CSGCylinder3D" parent="LegL" unique_id=383124373]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+height = 0.4
+
+[node name="CSGCylinder3D" type="CSGCylinder3D" parent="LegL" unique_id=489238621]
+transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0, -0.7, 0.25)
+radius = 0.18
+height = 0.7
+
+[node name="CSGCylinder3D2" type="CSGCylinder3D" parent="LegL" unique_id=657043776]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -0.3, -0.3)
+radius = 0.3
+height = 0.3
+
+[node name="CSGBox3D" type="CSGBox3D" parent="LegL" unique_id=1189021912]
+transform = Transform3D(0.9848077, 0, -0.17364818, 0, 1, 0, 0.17364818, 0, 0.9848077, -0.1, -0.45, -0.4)
+size = Vector3(0.5, 0.6, 0.1)
+
+[node name="LegR" type="Node3D" parent="." unique_id=1493300177]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.8, 1.2, 0)
+
+[node name="Thigh" type="CSGBox3D" parent="LegR" unique_id=858434389]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -0.5, 0)
+size = Vector3(0.7, 1, 0.7)
+
+[node name="Tyre" type="CSGCylinder3D" parent="LegR" unique_id=1587439172]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, -1, 0)
+height = 0.4
+
+[node name="CSGCylinder3D" type="CSGCylinder3D" parent="LegR" unique_id=608069292]
+transform = Transform3D(1, 0, 0, 0, 0.9659258, -0.25881904, 0, 0.25881904, 0.9659258, 0, -0.7, 0.25)
+radius = 0.18
+height = 0.7
+
+[node name="CSGCylinder3D2" type="CSGCylinder3D" parent="LegR" unique_id=728699118]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0.2, -0.3, -0.3)
+radius = 0.3
+height = 0.3
+
+[node name="CSGBox3D" type="CSGBox3D" parent="LegR" unique_id=776726026]
+transform = Transform3D(0.9848077, 0, -0.17364818, 0, 1, 0, 0.17364818, 0, 0.9848077, -0.1, -0.45, -0.4)
+size = Vector3(0.5, 0.6, 0.1)

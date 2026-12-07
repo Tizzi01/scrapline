@@ -26,6 +26,7 @@ const BUTTONS := [
 	["floor", "FLOOR", false],
 	["cam", "CAM", true],
 	["sfx", "SOUNDS", false],
+	["boss", "BOSS", false],
 ]
 
 const SOUND_TOUR := ["swing", "cut", "kill", "clang", "hurt", "die", "spawn", "levelup", "tap",
@@ -34,6 +35,7 @@ const SOUND_TOUR := ["swing", "cut", "kill", "clang", "hurt", "die", "spawn", "l
 	"orb", "combo", "overdrive", "callout", "powerlevel", "footstep", "swing_loop"]
 
 const HOOK_SCENE := "res://props/crane_hook.tscn"
+const BOSS_SCENE := "res://props/junk_boss.tscn"
 const GRID_SHADER := "res://art/shaders/playground_grid.gdshader"
 const FREE_CAM := preload("res://scripts/playground/free_cam.gd")
 
@@ -129,6 +131,8 @@ func press(id: String) -> void:
 			toggle_cam()
 		"sfx":
 			sound_tour()
+		"boss":
+			spawn_boss()
 	_refresh()
 
 
@@ -392,3 +396,14 @@ func _refresh() -> void:
 		if b.text != want:
 			b.text = want
 			b.modulate = Color(1.0, 0.85, 0.5) if is_on(row[0]) else Color.WHITE
+
+
+func spawn_boss() -> void:
+	var scene := Power.scene_of(self)
+	var player := scene.get_node_or_null("Player") as Node3D
+	if player == null:
+		return
+	var boss := (load(BOSS_SCENE) as PackedScene).instantiate() as JunkBoss
+	boss.name = "JunkBoss"
+	scene.add_child(boss)
+	boss.global_position = Vector3(player.global_position.x, 0.0, player.global_position.z - 7.0)
