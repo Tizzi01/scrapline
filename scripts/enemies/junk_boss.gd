@@ -5,10 +5,11 @@ extends Node3D
 signal destroyed
 
 @export var regrow_wait := 6.0
-@export var pull_time := 1.2
+@export var pull_time := 0.7
 @export var speed := 1.6
 @export var swing_range := 3.6
 @export var damage := 1
+@export var bits_per_limb := 25
 
 const LIMBS := ["Head", "ArmL", "ArmR", "LegL", "LegR"]
 const HIT_R := {"Head": 0.9, "ArmL": 0.8, "ArmR": 0.8, "LegL": 0.7, "LegR": 0.7}
@@ -34,8 +35,11 @@ func _ready() -> void:
 	if player != null:
 		health = player.get_node_or_null("HingeHealth")
 	for n in LIMBS:
+		_scatter_bits(n)
 		_grab(n)
 	_paint($Body, false)
+	$Scrap.visible = false
+	_assemble()
 
 
 func _grab(n: String) -> void:
@@ -165,7 +169,7 @@ func _pull(n: String) -> void:
 		rb.freeze = true
 		var to: Transform3D = limb["node"].global_transform * _home[n][i]
 		var tw := create_tween()
-		tw.tween_interval(0.1 * i)
+		tw.tween_interval(00.03 * i)
 		tw.tween_property(rb, "global_transform", to, pull_time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 		tw.tween_callback(_snap.bind(n, i))
 
@@ -232,3 +236,34 @@ func _die() -> void:
 	var tw := create_tween()
 	tw.tween_interval(4.0)
 	tw.tween_callback(queue_free)
+
+
+func _scatter_bits(n: String) -> void:
+	var limb := get_node(n) as Node3D
+	var big := []
+	for c in limb.get_children():
+		if c is CSGBox3D or c is CSGCylinder3D: big.append(c)
+	var kinds := $Scrap.get_children()
+	for i in bits_per_limb:
+		var host: CSGShape3D = big[_rng.randi() % big.size()]
+		var s := Vector3.ONE * 0.5
+		if host is CSGBox3D: s = host.size
+		elif host is CSGCylinder3D: s = Vector3(host.radius * 2.0, host.height, host.radius * 2.0)
+		var p := (kinds[_rng.randi() % kinds.size()] as CSGShape3D).duplicate() as CSGShape3D
+		p.name = "Bit%d" % i
+		p.position = host.position + host.basis * Vector3(_rng.randf_range(-s.x, s.x), _rng.randf_range(-s.y, s.y), _rng.randf_range(-s.z, s.z)) * 0.55
+		p.rotation = Vector3(_rng.randf(), _rng.randf(), _rng.randf()) * TAU
+		limb.add_child(p)
+
+
+func _assemble() -> void:
+	var i := 0
+	for n in LIMBS:
+		for b in limbs[n]["bits"]:
+			var home: Transform3D = b.transform
+			var away := Vector3(_rng.randf_range(-1.0, 1.0), _rng.randf_range(0.2, 1.0), _rng.randf_range(-1.0, 1.0)).normalized() * 6.0
+			b.position = home.origin + away
+			var tw := create_tween()
+			tw.tween_interval(0.02 * i)
+			tw.tween_property(b, "transform", home, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+			i += 1

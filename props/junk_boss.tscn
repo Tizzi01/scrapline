@@ -178,3 +178,15 @@ height = 0.3
 [node name="CSGBox3D" type="CSGBox3D" parent="LegR" unique_id=776726026]
 transform = Transform3D(0.9848077, 0, -0.17364818, 0, 1, 0, 0.17364818, 0, 0.9848077, -0.1, -0.45, -0.4)
 size = Vector3(0.5, 0.6, 0.1)
+
+[node name="Scrap" type="Node3D" parent="." unique_id=338627023]
+
+[node name="CSGBox3D" type="CSGBox3D" parent="Scrap" unique_id=1582547624]
+size = Vector3(0.2, 0.08, 0.24)
+
+[node name="CSGCylinder3D" type="CSGCylinder3D" parent="Scrap" unique_id=1921817305]
+radius = 0.1
+height = 0.09
+
+[node name="CSGBox3D2" type="CSGBox3D" parent="Scrap" unique_id=1307218089]
+size = Vector3(0.07, 0.26, 0.1)
