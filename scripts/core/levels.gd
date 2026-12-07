@@ -2,7 +2,7 @@ class_name Levels
 extends RefCounted
 
 const SAVE_PATH := "user://levels.cfg"
-const CHAPTERS := [["JUNKYARD", "res://scenes/main.tscn"], ["FOUNDRY", "res://scenes/main3.tscn"]]
+const CHAPTERS := [["JUNKYARD", "res://scenes/main.tscn"], ["FOUNDRY", "res://scenes/main3.tscn"], ["DOCKS", ""], ["CRUSHER", ""]]
 const PER_CHAPTER := 5
 const STARS := 3
 
@@ -52,3 +52,11 @@ static func _save() -> void:
 	for key in _stars:
 		cfg.set_value("stars", key, _stars[key])
 	cfg.save(SAVE_PATH)
+
+
+static func chapter_open(ch: int) -> bool:
+	return ch == 0   # only the junkyard is built
+
+
+static func level_open(ch: int, lv: int) -> bool:
+	return chapter_open(ch) and lv == 1   # the rest say soon

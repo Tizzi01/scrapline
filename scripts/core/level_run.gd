@@ -143,7 +143,7 @@ func _build_hud() -> void:
 
 
 func _refresh() -> void:
-	if _label != null: _label.text = "LEVEL %d   %d / %d SCRAPPED   %d / %d STARS" % [level, kills, needed, picked, Levels.STARS] + ("   BOSS" if boss != null else "")
+	if _label != null: _label.text = "LEVEL %d   SCRAP %d ROBOTS   %d / %d" % [level, needed, kills, needed] + ("   BOSS" if boss != null else "")
 
 
 func _finish() -> void:
@@ -161,33 +161,20 @@ func _finish() -> void:
 	box.add_theme_constant_override("separation", 24)
 	dim.add_child(box)
 	var head := Label.new()
-	head.text = "LEVEL %d CLEAR\n%d / %d STARS" % [level, maxi(1, picked), Levels.STARS]
+	head.text = "LEVEL %d CLEAR\n%d ROBOTS SCRAPPED" % [level, kills]
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.add_theme_font_size_override("font_size", 56)
 	head.add_theme_color_override("font_color", STAR_COL)
 	box.add_child(head)
 	var next := Button.new()
 	next.name = "Next"
-	next.text = "NEXT LEVEL" if level < Levels.PER_CHAPTER else "BACK TO LOBBY"
+	next.text = "BACK TO LOBBY"
 	next.custom_minimum_size = Vector2(500, 110)
-	next.pressed.connect(_next)
+	next.pressed.connect(_lobby)
 	box.add_child(next)
-	var back := Button.new()
-	back.name = "Lobby"
-	back.text = "LOBBY"
-	back.custom_minimum_size = Vector2(500, 90)
-	back.pressed.connect(_lobby)
-	box.add_child(back)
 	var layer := get_node_or_null("../HUD/Combat")
 	if layer != null: layer.add_child(dim)
 	else: add_child(dim)
-
-
-func _next() -> void:
-	if level >= Levels.PER_CHAPTER: _lobby()
-	else:
-		Levels.pending = level + 1
-		get_tree().reload_current_scene()
 
 
 func _lobby() -> void:

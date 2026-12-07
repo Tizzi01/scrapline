@@ -41,6 +41,7 @@ func _ready() -> void:
 	await _test_level()
 	_test_fists()
 	await _test_shop()
+	await _test_pages()
 	check("progress: the menu caption stays quiet while saving is off", Progress.peek_caption() == "")
 
 	print("PROGRESS: %d passed, %d failed" % [passed, failed])
@@ -186,6 +187,7 @@ func _test_level() -> void:
 	check("level: one star found, one star saved", Levels.stars(0, 1) == 1, str(Levels.stars(0, 1)))
 	check("level: level 2 is open now, level 3 is not", Levels.unlocked(0, 2) and not Levels.unlocked(0, 3))
 	check("level: the clear screen is up", main.get_node_or_null("HUD/Combat/LevelDone") != null)
+	check("level: the clear screen goes back to the lobby", main.get_node("HUD/Combat/LevelDone").find_child("Next", true, false).text == "BACK TO LOBBY")
 
 
 func _test_fists() -> void:
@@ -217,4 +219,18 @@ func _test_shop() -> void:
 	check("shop: level 2 with the scrap buys the katana", Loadout.buy(1, 2) and Loadout.owned(1))
 	lobby._refresh_shop()
 	check("shop: the row says owned", btn.text == "KATANA   OWNED" and btn.disabled, btn.text)
+	lobby.queue_free()
+
+
+func _test_pages() -> void:
+	var lobby: Control = load("res://scenes/menu.tscn").instantiate()
+	add_child(lobby)
+	await get_tree().process_frame
+	var c0 := lobby.get_node("ChaptersPanel/Box/Chapter0") as Button
+	var c1 := lobby.get_node("ChaptersPanel/Box/Chapter1") as Button
+	check("chapters: the junkyard is open, chapter 2 is locked", not c0.disabled and c1.disabled and c1.text.ends_with("LOCKED"))
+	check("chapters: four chapters", lobby.get_node_or_null("ChaptersPanel/Box/Chapter3") != null)
+	var l1 := lobby.get_node("LevelsPanel/Box/L1") as Button
+	var l2 := lobby.get_node("LevelsPanel/Box/L2") as Button
+	check("levels: level 1 open with its kill target, level 2 soon", not l1.disabled and l1.text == "LEVEL 1   10 KILLS" and l2.disabled and l2.text.ends_with("SOON"), l1.text)
 	lobby.queue_free()

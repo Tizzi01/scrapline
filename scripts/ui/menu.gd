@@ -29,6 +29,7 @@ var gun: Node3D
 var _swipe_x := -1.0
 var _dark := StandardMaterial3D.new()
 var katana_btn: Button
+var levels_panel: Control
 
 
 func _ready() -> void:
@@ -207,6 +208,7 @@ func _show(n: String) -> void:
 	play_panel.visible = n == "PlayPanel"
 	shop_panel.visible = n == "ShopPanel"
 	chapters_panel.visible = n == "ChaptersPanel"
+	levels_panel.visible = n == "LevelsPanel"
 
 
 func _go(where: String) -> void:
@@ -273,23 +275,32 @@ func _chapters() -> Control:
 	var dim := _panel("ChaptersPanel", "CHAPTERS", [], _go)
 	var box := dim.get_node("Box") as VBoxContainer
 	for ch in Levels.CHAPTERS.size():
-		var name_lbl := _label("Chapter%d" % ch, Levels.CHAPTERS[ch][0], 34, UIStyle.accent())
-		name_lbl.reparent(box, false)
-		var row := HBoxContainer.new()
-		row.name = "Row%d" % ch
-		row.add_theme_constant_override("separation", 14)
-		box.add_child(row)
-		_level_row(row, ch)
+		var open := Levels.chapter_open(ch)
+		var b := _button(box, "Chapter%d" % ch, "", 34, 6.0 if open else 3.0, UIStyle.accent().darkened(0.3) if open else Color(0.3, 0.28, 0.27))
+		b.text = "%s\nCHAPTER %d, %d LEVELS" % [Levels.CHAPTERS[ch][0], ch + 1, Levels.PER_CHAPTER] if open else "CHAPTER %d   LOCKED" % (ch + 1)
+		b.custom_minimum_size = Vector2(560, 220 if open else 84)
+		b.disabled = not open
+		b.pressed.connect(_open_chapter.bind(ch))
 	box.move_child(box.get_node("Back"), box.get_child_count() - 1)
+	levels_panel = _panel("LevelsPanel", Levels.CHAPTERS[0][0], [], _go)
+	_level_rows(levels_panel.get_node("Box") as VBoxContainer, 0)
 	return dim
 
 
-func _level_row(row: HBoxContainer, ch: int) -> void:
+func _level_rows(box: VBoxContainer, ch: int) -> void:
 	for lv in range(1, Levels.PER_CHAPTER + 1):
-		var b := _button(row, "L%d" % lv, "%d\n%d/3" % [lv, Levels.stars(ch, lv)], 26)
-		b.custom_minimum_size = Vector2(170, 110)
-		b.disabled = not Levels.unlocked(ch, lv)
+		var open := Levels.level_open(ch, lv)
+		var b := _button(box, "L%d" % lv, "LEVEL %d   %s" % [lv, "%d KILLS" % Levels.kills_needed(lv) if open else "SOON"], 30)
+		b.custom_minimum_size = Vector2(560, 96)
+		b.disabled = not open
 		b.pressed.connect(_play_level.bind(ch, lv))
+		box.move_child(b, box.get_child_count() - 2)
+
+
+func _open_chapter(ch: int) -> void:
+	Sfx.play(self, "tap", 0.0)
+	Levels.chapter = ch
+	_show("LevelsPanel")
 
 
 func _play_level(ch: int, lv: int) -> void:
