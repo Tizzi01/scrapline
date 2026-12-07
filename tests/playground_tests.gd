@@ -478,6 +478,11 @@ func _test_new_powers() -> void:
 	for i in 30:
 		await get_tree().physics_frame
 	check("windcut: the needle cuts the robot in its path", slasher.cuts > cuts, str(slasher.cuts - cuts))
+	var wv := WindBlade.wave(slasher, player.global_position + Vector3.UP * 0.95, Vector3.FORWARD)
+	wv.path = PackedVector3Array([player.global_position + Vector3(0, 0.95, -2), player.global_position + Vector3(3, 0.95, -2)])
+	for i in 30:
+		await get_tree().physics_frame
+	check("windcut: the wave bends along the drawn line", wv.dir.x > 0.9, str(wv.dir) + " at " + str(wv.global_position))
 	var star := PackedVector3Array()
 	for k in 5:
 		var a := deg_to_rad(90.0 + 144.0 * k)

@@ -76,13 +76,17 @@ func _on_swing(_len: float) -> void:
 	var chord := end - start
 	chord.y = 0.0
 	var d := chord.normalized() if chord.length() > 0.05 else st.tangent(st.length)
-	var at := _slasher.hero_pos() + end + Vector3.UP * 0.95
+	var at := _slasher.hero_pos() + start + Vector3.UP * 0.95   # flies from where the line began
 	match kind:
 		"needle":
 			WindBlade.needle(_slasher, at, d)
 			shots += 1
 		"wave":
-			WindBlade.wave(_slasher, at, d)
+			var b := WindBlade.wave(_slasher, at, d)
+			var path := PackedVector3Array()
+			for p in st.pts:
+				path.append(_slasher.hero_pos() + p + Vector3.UP * 0.95)
+			b.path = path
 			shots += 1
 		_:
 			fizzles += 1

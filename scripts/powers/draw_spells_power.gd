@@ -85,6 +85,8 @@ func cast(at: Vector3) -> void:
 	Power.scene_of(self).add_child(field)
 	field.start(at, reach, hold, slow, _spawner)
 	Power.burst_ring(self, at, reach, SlowField.COL, 0.5)
+	Sfx.play_at(self, "power_vortex", at)
+	if _slasher != null and _slasher.juice != null: _slasher.juice.shake(0.3, 0.3)
 
 
 static func is_star(pts: PackedVector3Array, length: float, corner := 95.0) -> bool:

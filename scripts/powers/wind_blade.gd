@@ -17,6 +17,8 @@ var flown := 0.0
 var cuts := 0
 var hit_junk := false
 var done := false
+var path := PackedVector3Array()   # world points of the drawn line, empty = straight
+var _path_i := 0
 
 var _mat: StandardMaterial3D
 var _wisps: CPUParticles3D
@@ -148,6 +150,13 @@ func _physics_process(dt: float) -> void:
 		return
 	var step := speed * dt
 	var from := global_position
+	if _path_i < path.size():   # rides the drawn line first
+		var seg := path[_path_i] - from
+		seg.y = 0.0
+		if seg.length() <= step: _path_i += 1
+		elif seg.length() > 1e-3:
+			dir = seg.normalized()
+			look_at(from + dir, Vector3.UP)
 	var to := from + dir * step
 
 	var space := get_world_3d().direct_space_state
