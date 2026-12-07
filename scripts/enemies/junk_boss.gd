@@ -6,7 +6,7 @@ signal destroyed
 
 @export var regrow_wait := 6.0
 @export var pull_time := 0.7
-@export var speed := 1.6
+@export var speed := 1.9
 @export var swing_range := 3.6
 @export var damage := 1
 @export var bits_per_limb := 25
@@ -105,6 +105,7 @@ func _break(n: String, dir: Vector3) -> void:
 	var limb: Dictionary = limbs[n]
 	limb["on"] = false
 	breaks += 1
+	Wallet.add(3)   # a limb is worth a bit
 	var at: Vector3 = limb["node"].global_position
 	var d := Vector3(dir.x, 0, dir.z)
 	d = d.normalized() if d.length() > 0.01 else Vector3.BACK
@@ -226,6 +227,7 @@ func _swinging(dt: float, to: Vector3, dist: float) -> void:
 
 func _die() -> void:
 	alive = false
+	Wallet.add(25)   # boss scrap
 	for n in LIMBS:
 		if not limbs[n]["on"]: continue
 		limbs[n]["on"] = false

@@ -552,8 +552,10 @@ func _test_boss() -> void:
 	check("boss: the button spawns one", boss != null)
 	if boss == null: return
 	var c := boss.centre("ArmL")
+	var w0 := Wallet.balance()
 	boss.blade_capsule(c + Vector2(-2, 0), c + Vector2(2, 0), 0.3, Vector3.BACK, 5.0)
 	check("boss: a cut arm falls apart", not boss.limbs["ArmL"]["on"])
+	check("boss: a limb pays scrap", Wallet.balance() >= w0 + 3, str(Wallet.balance() - w0))
 	check("boss: every bit is loose on the floor", boss._loose["ArmL"].size() == boss.limbs["ArmL"]["bits"].size())
 	var h := boss.centre("Head")
 	boss.blade_capsule(h + Vector2(-2, 0), h + Vector2(2, 0), 0.3, Vector3.BACK, 5.0)
