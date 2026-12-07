@@ -20,6 +20,14 @@ var play_panel: Control
 var shop_panel: Control
 var chapters_panel: Control
 var _t := 0.0
+var slot := 0
+var slot_lbl: Label
+var prev_btn: Button
+var next_btn: Button
+var blade: Node3D
+var gun: Node3D
+var _swipe_x := -1.0
+var _dark := StandardMaterial3D.new()
 
 
 func _ready() -> void:
@@ -29,6 +37,7 @@ func _ready() -> void:
 	_build_hero()
 	_build_top()
 	_build_bottom()
+	_build_slot()
 	play_panel = _panel("PlayPanel", "WHERE TO", SCENES.keys(), _go)
 	shop_panel = _panel("ShopPanel", "SHOP   %d SCRAP" % Wallet.balance(), ["KATANA SKINS   soon", "PLAYER SKINS   soon", "NEW POWERS   soon"], _soon)
 	chapters_panel = _chapters()
@@ -46,6 +55,7 @@ func _build_bg() -> void:
 	var bg := ColorRect.new()
 	bg.name = "Bg"
 	bg.color = UIStyle.BG
+	bg.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bg.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(bg)
 
@@ -213,6 +223,14 @@ func _soon(_what: String) -> void:
 func _unhandled_input(e: InputEvent) -> void:
 	if e.is_action_pressed("ui_cancel"):
 		_show("")
+	if e is InputEventScreenTouch:
+		if e.pressed:
+			_swipe_x = e.position.x
+		elif _swipe_x >= 0.0:
+			var dx: float = e.position.x - _swipe_x
+			_swipe_x = -1.0
+			if absf(dx) > 60.0:
+				_step(1 if dx < 0.0 else -1)
 
 
 func _layout() -> void:
@@ -241,6 +259,12 @@ func _layout() -> void:
 		view.size = Vector2(s.x, s.y - top - 120 - bot - bh - m)
 	toast.position = Vector2(0, view.position.y + view.size.y - 70)
 	toast.size = Vector2(left_w, 60)
+	slot_lbl.size = Vector2(360, 64)
+	slot_lbl.position = Vector2((left_w - 360) * 0.5, view.position.y + view.size.y - 150)
+	prev_btn.size = Vector2(90, 90)
+	prev_btn.position = slot_lbl.position + Vector2(-110, -13)
+	next_btn.size = Vector2(90, 90)
+	next_btn.position = slot_lbl.position + Vector2(380, -13)
 
 
 func _chapters() -> Control:
@@ -271,3 +295,47 @@ func _play_level(ch: int, lv: int) -> void:
 	Levels.chapter = ch
 	Levels.pending = lv
 	get_tree().change_scene_to_file(Levels.CHAPTERS[ch][1])
+
+
+func _build_slot() -> void:
+	_dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_dark.albedo_color = Color(0.03, 0.03, 0.04)
+	blade = hero.sword_node
+	slot = 0 if Loadout.fists() else Loadout.picked
+	slot_lbl = _label("Slot", "", 30, UIStyle.INK)
+	ScrapLook.plate(slot_lbl, 6.0, 3.0)
+	prev_btn = _button(self, "Prev", "<", 40)
+	prev_btn.pressed.connect(_step.bind(-1))
+	next_btn = _button(self, "Next", ">", 40)
+	next_btn.pressed.connect(_step.bind(1))
+	gun = load("res://props/big_gun.tscn").instantiate()
+	blade.get_parent().add_child(gun)
+	_show_slot()
+
+
+func _step(d: int) -> void:
+	Sfx.play(self, "tap", 0.0)
+	slot = wrapi(slot + d, 0, Loadout.WEAPONS.size())
+	_show_slot()
+
+
+func _show_slot() -> void:
+	var own := Loadout.owned(slot)
+	blade.visible = slot == 1 or slot == 2
+	blade.scale = Vector3.ONE * (1.6 if slot == 2 else 1.0)
+	gun.visible = slot == 3
+	_silhouette(blade, not own)
+	_silhouette(gun, not own)
+	var txt: String = Loadout.name_of(slot)
+	if Loadout.soon(slot):
+		txt += "   SOON"
+	elif not own:
+		txt += "   %d SCRAP" % Loadout.price(slot)
+	slot_lbl.text = txt
+	if own:
+		Loadout.pick(slot)
+
+
+func _silhouette(n: Node3D, on: bool) -> void:
+	for c in n.find_children("*", "GeometryInstance3D", true, false):
+		c.material_overlay = _dark if on else null
