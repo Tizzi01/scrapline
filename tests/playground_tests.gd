@@ -56,6 +56,7 @@ func _ready() -> void:
 	await _test_new_powers()
 	await _test_blade_voice()
 	await _test_blink()
+	await _test_gravity()
 	await _test_boss()
 
 	print("PLAYGROUND: %d passed, %d failed" % [passed, failed])
@@ -77,7 +78,7 @@ func _test_level_is_playground() -> void:
 		level.scene_file_path == "res://scenes/chapters/playground.tscn", level.scene_file_path)
 	check("playground: it has a floor", level.get_node_or_null("FloorMesh") != null)
 	check("playground: no junk in the way", level.get_node("Props").get_child_count() == 0)
-	check("playground: every power is there", powers.get_children().filter(func(c): return c is Power).size() == 14)
+	check("playground: every power is there", powers.get_children().filter(func(c): return c is Power).size() == 15)
 
 
 func _test_bar_is_there() -> void:
@@ -561,3 +562,19 @@ func _test_boss() -> void:
 	h = boss.centre("Head")
 	boss.blade_capsule(h + Vector2(-2, 0), h + Vector2(2, 0), 0.3, Vector3.BACK, 5.0)
 	check("boss: no arms, the head goes and he dies", not boss.alive)
+
+
+func _test_gravity() -> void:
+	admin.press("clear")
+	var d := spawner.spawn_walker(player.global_position + Vector3(2, 0, 2))
+	var g: Node = powers.get_node("Gravity")
+	g._cd = 0.0
+	g.use(powers._ctx)
+	for i in 12:
+		await get_tree().physics_frame
+	check("gravity: a robot next to you gets crushed flat", d.model.scale.y < 0.5 and d.process_mode == Node.PROCESS_MODE_DISABLED, str(d.model.scale.y))
+	g._release()
+	for i in 30:
+		await get_tree().physics_frame
+	check("gravity: it gets up after", d.model.scale.y > 0.9 and d.process_mode == Node.PROCESS_MODE_INHERIT, str(d.model.scale.y))
+	admin.press("clear")

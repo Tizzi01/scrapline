@@ -54,6 +54,7 @@
 [ext_resource type="Script" uid="uid://5dqm7oeiw6tr" path="res://scripts/powers/extra_lives_power.gd" id="52_kkgwb"]
 [ext_resource type="Script" uid="uid://bdbwgm45guwxi" path="res://scripts/powers/windcut_power.gd" id="53_v0mba"]
 [ext_resource type="Script" uid="uid://dbcj1ticudst6" path="res://scripts/powers/draw_spells_power.gd" id="54_pt1qn"]
+[ext_resource type="Script" uid="uid://koi0tbmx3qtj" path="res://scripts/powers/gravity_power.gd" id="55_ffx62"]
 [ext_resource type="Script" uid="uid://1vlpbeb1nld7" path="res://scripts/powers/blink_power.gd" id="55_pt1qn"]
 
 [node name="Main4" type="Node3D" unique_id=385516659]
@@ -221,3 +222,6 @@ script = ExtResource("54_pt1qn")
 
 [node name="Blink" type="Node" parent="Powers" unique_id=596321865]
 script = ExtResource("55_pt1qn")
+
+[node name="Gravity" type="Node" parent="Powers" unique_id=1376485046]
+script = ExtResource("55_ffx62")
