@@ -230,6 +230,7 @@ func _test_pages() -> void:
 	var c1 := lobby.get_node("ChaptersPanel/Box/Chapter1") as Button
 	check("chapters: the junkyard is open, chapter 2 is locked", not c0.disabled and c1.disabled and c1.text.ends_with("LOCKED"))
 	check("chapters: four chapters", lobby.get_node_or_null("ChaptersPanel/Box/Chapter3") != null)
+	check("chapters: the junkyard tile shows a cover", c0.get_node_or_null("Cover") != null)
 	var l1 := lobby.get_node("LevelsPanel/Box/L1") as Button
 	var l2 := lobby.get_node("LevelsPanel/Box/L2") as Button
 	check("levels: level 1 open with its kill target, level 2 soon", not l1.disabled and l1.text == "LEVEL 1   10 KILLS" and l2.disabled and l2.text.ends_with("SOON"), l1.text)

@@ -8,6 +8,13 @@ const SCENES := {
 	"POWERS LAB": "res://scenes/main2.tscn",
 	"PLAYGROUND": "res://scenes/main4.tscn",
 }
+const COVER := [
+	["car_shell", Vector3(2.6, 0, -0.8), 2.3],
+	["tire_stack", Vector3(-3.2, 0, 0.2), 0.4],
+	["barrel", Vector3(-1.3, 0, 0.8), 1.1],
+	["crate", Vector3(0.4, 0, 0.9), 0.3],
+	["scrap_pile", Vector3(-5.2, 0, -0.6), 0.9],
+]
 
 var hero: Node3D
 var view: SubViewportContainer
@@ -281,6 +288,7 @@ func _chapters() -> Control:
 		b.custom_minimum_size = Vector2(560, 220 if open else 84)
 		b.disabled = not open
 		b.pressed.connect(_open_chapter.bind(ch))
+		if open: _build_cover(b)
 	box.move_child(box.get_node("Back"), box.get_child_count() - 1)
 	levels_panel = _panel("LevelsPanel", Levels.CHAPTERS[0][0], [], _go)
 	_level_rows(levels_panel.get_node("Box") as VBoxContainer, 0)
@@ -389,3 +397,53 @@ func _toast(msg: String) -> void:
 	var tw := create_tween()
 	tw.tween_interval(0.6)
 	tw.tween_property(toast, "modulate:a", 0.0, 0.4)
+
+
+func _build_cover(b: Button) -> void:
+	var vc := SubViewportContainer.new()
+	vc.name = "Cover"
+	vc.stretch = true
+	vc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vc.position = Vector2(14, 14)
+	vc.size = Vector2(532, 118)
+	b.add_child(vc)
+	var vp := SubViewport.new()
+	vp.transparent_bg = true
+	vp.own_world_3d = true
+	vc.add_child(vp)
+	var world := Node3D.new()
+	vp.add_child(world)
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color(0.5, 0.47, 0.5)
+	world.add_child(env)
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-50, 30, 0)
+	sun.light_energy = 1.3
+	world.add_child(sun)
+	var ground := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3(30, 0.05, 16)
+	ground.mesh = bm
+	var gm := StandardMaterial3D.new()
+	gm.albedo_color = Color(0.22, 0.17, 0.13)
+	ground.material_override = gm
+	world.add_child(ground)
+	for row in COVER:
+		var p := load("res://props/%s.tscn" % row[0]).instantiate() as Node3D
+		p.position = row[1]
+		p.rotation.y = row[2]
+		world.add_child(p)
+	var cam := Camera3D.new()
+	cam.position = Vector3(0, 1.7, 4.6)
+	cam.fov = 32
+	world.add_child(cam)
+	cam.look_at(Vector3(0, 0.5, 0))
+	var l := _label("Name", b.text, 26, UIStyle.INK)
+	l.reparent(b, false)
+	l.position = Vector2(0, 136)
+	l.size = Vector2(560, 72)
+	l.add_theme_constant_override("outline_size", 8)
+	l.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.04))
+	b.text = ""
