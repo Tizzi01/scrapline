@@ -95,16 +95,20 @@ func _build_hero() -> void:
 func _build_top() -> void:
 	title = _label("Title", "SCRAPLINE", 60, UIStyle.INK)
 	title.add_theme_font_override("font", UIStyle.bold(10))
+	ScrapLook.plate(title, 4.0, 7.0, Color(0.3, 0.27, 0.25))
+	title.add_theme_constant_override("outline_size", 10)
+	title.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.04))
 	run_lbl = _label("Run", Progress.peek_caption(), 24, UIStyle.MUTED)
 	scrap_lbl = _label("Scrap", "%d SCRAP" % Wallet.balance(), 30, UIStyle.accent())
 	var pill := StyleBoxFlat.new()
-	pill.bg_color = Color(0.17, 0.155, 0.15, 0.96)
+	pill.draw_center = false
 	pill.set_corner_radius_all(24)
 	pill.content_margin_left = 22
 	pill.content_margin_right = 22
 	pill.content_margin_top = 10
 	pill.content_margin_bottom = 10
 	scrap_lbl.add_theme_stylebox_override("normal", pill)
+	ScrapLook.plate(scrap_lbl, 9.0, 3.0)
 	toast = _label("Toast", "", 34, UIStyle.INK)
 	toast.modulate.a = 0.0
 
@@ -128,16 +132,8 @@ func _build_bottom() -> void:
 	bottom.name = "Bottom"
 	bottom.add_theme_constant_override("separation", 26)
 	add_child(bottom)
-	var play := _button(bottom, "Play", "PLAY", 52)
+	var play := _button(bottom, "Play", "PLAY", 52, 5.0, UIStyle.accent().darkened(0.35))
 	play.custom_minimum_size = Vector2(0, 150)
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = UIStyle.accent()
-	sb.set_corner_radius_all(26)
-	var sp := sb.duplicate()
-	sp.bg_color = UIStyle.accent().darkened(0.25)
-	play.add_theme_stylebox_override("normal", sb)
-	play.add_theme_stylebox_override("hover", sb)
-	play.add_theme_stylebox_override("pressed", sp)
 	play.add_theme_color_override("font_color", UIStyle.BG)
 	play.add_theme_color_override("font_hover_color", UIStyle.BG)
 	play.add_theme_color_override("font_pressed_color", UIStyle.BG)
@@ -153,13 +149,14 @@ func _build_bottom() -> void:
 		b.pressed.connect(_show.bind("ShopPanel") if n == "SHOP" else _soon.bind(n))
 
 
-func _button(parent: Control, n: String, text: String, size: int) -> Button:
+func _button(parent: Control, n: String, text: String, size: int, plates := 4.0, tint := Color(0.46, 0.42, 0.38)) -> Button:
 	var b := Button.new()
 	b.name = n
 	b.text = text
 	b.add_theme_font_size_override("font_size", size)
 	b.focus_mode = Control.FOCUS_NONE
 	parent.add_child(b)
+	ScrapLook.button(b, float(parent.get_child_count()), plates, tint)
 	return b
 
 
