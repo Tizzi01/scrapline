@@ -183,3 +183,6 @@ func _make_ring(player: Node3D) -> void:
 	hand.material_override = m
 	hand.position = Vector3(0, 0.1, -1.4)
 	pivot.add_child(hand)
+	_ring.global_position = player.global_position
+	_ring.scale = Vector3(0.1, 1.0, 0.1)
+	create_tween().tween_property(_ring, "scale", Vector3.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
