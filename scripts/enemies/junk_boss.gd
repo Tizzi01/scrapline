@@ -93,10 +93,12 @@ func blade_capsule(a: Vector2, b: Vector2, r: float, dir: Vector3, _speed: float
 
 func centre(n: String) -> Vector2:
 	var p := Vector3.ZERO
-	var bits: Array = limbs[n]["bits"]
-	for b in bits:
+	var k := 0
+	for b in limbs[n]["bits"]:
+		if b.name.begins_with("Bit"): continue   # the scatter wobbles the middle
 		p += b.global_position
-	p /= bits.size()
+		k += 1
+	p /= maxf(1.0, k)
 	return Vector2(p.x, p.z)
 
 
