@@ -159,6 +159,7 @@ script = ExtResource("33_ws")
 
 [node name="VoidPull" type="Node" parent="Powers" unique_id=461529578]
 script = ExtResource("34_vp")
+enabled = false
 
 [node name="Shield" type="Node" parent="Powers" unique_id=1892347014]
 script = ExtResource("47_sh")

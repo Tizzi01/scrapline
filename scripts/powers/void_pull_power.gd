@@ -66,6 +66,8 @@ func _activate(ctx: Dictionary) -> void:
 	var center := player.global_position
 	Power.burst_ring(self, center, kill_radius, Color(0.35, 0.1, 0.6), 0.22)
 	var shattered := 0
+	var kill_parts: Array[String] = ["torso", "head", "arm_l", "arm_r"]
+	var arm: Array[String] = ["arm_l"]
 	for e in enemies:
 		if not is_instance_valid(e) or not e.alive:
 			continue
@@ -73,10 +75,10 @@ func _activate(ctx: Dictionary) -> void:
 		var dir := (e.global_position - center).normalized()
 		dir.y = 0.4
 		if dist <= kill_radius:
-			e.apply_cut(["torso", "head", "arm_l", "arm_r"], dir, 2.0)
+			e.apply_cut(kill_parts, dir, 2.0)
 			shattered += 1
 		else:
-			e.apply_cut(["arm_l"], dir, 1.2)
+			e.apply_cut(arm, dir, 1.2)
 
 	if juice != null and shattered > 0:
 		juice.hitstop(70.0)

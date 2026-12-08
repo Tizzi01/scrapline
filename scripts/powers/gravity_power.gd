@@ -114,7 +114,8 @@ func _shatter() -> void:
 	for e in _crushing:
 		if is_instance_valid(e) and e.alive:
 			e.process_mode = Node.PROCESS_MODE_INHERIT
-			e.apply_cut(["torso", "head", "arm_l", "arm_r"], Vector3.DOWN, 2.2)
+			var parts: Array[String] = ["torso", "head", "arm_l", "arm_r"]
+			e.apply_cut(parts, Vector3.DOWN, 2.2)
 	_crushing.clear()
 
 # bright bars pressing straight down on the body

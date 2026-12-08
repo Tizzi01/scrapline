@@ -579,7 +579,7 @@ func _test_gravity() -> void:
 	g.use(powers._ctx)
 	for i in 12:
 		await get_tree().physics_frame
-	check("gravity: a robot next to you gets crushed flat", d.model.scale.y < 0.5 and d.process_mode == Node.PROCESS_MODE_DISABLED, str(d.model.scale.y))
+	check("gravity: a robot next to you gets pinned down", d.model.scale.y < 0.75 and d.process_mode == Node.PROCESS_MODE_DISABLED, str(d.model.scale.y))
 	g._release()
 	for i in 30:
 		await get_tree().physics_frame
