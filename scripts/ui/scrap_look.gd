@@ -29,6 +29,13 @@ void fragment() {
 	vec2 e = abs(UV - 0.5) * 2.0;
 	float chip = 0.03 * hash(floor(UV * 24.0));
 	float alpha = 1.0 - smoothstep(0.95, 1.0, max(e.x, e.y) + chip);
+	float bev = smoothstep(0.0, 0.16, min(min(UV.x, UV.y), min(1.0 - UV.x, 1.0 - UV.y)));
+	col *= mix(0.4, 1.08, bev);
+	col += (1.0 - bev) * (0.5 - UV.y) * 0.5;
+	col += smoothstep(0.4, 0.0, UV.y) * 0.07;
+	vec2 sc = abs(UV - 0.5);
+	float bolt = smoothstep(0.05, 0.034, length(sc - vec2(0.45, 0.33)));
+	col = mix(col, vec3(0.1, 0.09, 0.08), bolt);
 	col *= 1.0 - press * 0.35;
 	COLOR = vec4(col, alpha);
 }
