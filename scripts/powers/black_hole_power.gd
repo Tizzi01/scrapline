@@ -91,7 +91,7 @@ func _detonate(player: Player) -> void:
 
 func _spawn_ring(player: Player) -> void:
 	# cpu particles for mobile webgl
-	var p := CPUParticles3D.new()
+	var p := Power.puff()
 	p.name = "VortexRing"
 	p.emitting = true
 	p.one_shot = true

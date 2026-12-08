@@ -42,6 +42,19 @@ static func fx_amount(base: int) -> int:
 	return maxi(4, roundi(base * k))
 
 
+static func puff() -> CPUParticles3D:
+	var p := CPUParticles3D.new()
+	var bm := BoxMesh.new()
+	bm.size = Vector3.ONE
+	p.mesh = bm
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	p.material_override = m
+	p.local_coords = true   # global mode draws it in the wrong spot
+	return p
+
+
 # under the buttons, still shows in P photo mode
 static func fx_layer(n: Node) -> CanvasLayer:
 	return scene_of(n).get_node_or_null("HUD/Fx") as CanvasLayer

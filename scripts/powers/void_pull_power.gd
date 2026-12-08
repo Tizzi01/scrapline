@@ -83,7 +83,7 @@ func _activate(ctx: Dictionary) -> void:
 
 
 func _vortex(center: Vector3) -> void:
-	var p := CPUParticles3D.new()
+	var p := Power.puff()
 	p.emitting = true
 	p.one_shot = false
 	p.amount = Power.fx_amount(60)

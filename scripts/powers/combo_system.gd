@@ -237,7 +237,7 @@ func _fire(combo_name: String) -> void:
 
 
 func _ring_burst(pos: Vector3, col: Color) -> void:
-	var p := CPUParticles3D.new()
+	var p := Power.puff()
 	p.one_shot = true
 	p.emitting = true
 	p.amount = Power.fx_amount(64)

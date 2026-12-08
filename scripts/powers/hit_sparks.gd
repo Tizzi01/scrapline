@@ -50,7 +50,7 @@ func _on_part_cut(_part: String, d: CyborgDummy) -> void:
 
 
 func _burst(pos: Vector3, col: Color) -> void:
-	var p := CPUParticles3D.new()
+	var p := Power.puff()
 	p.one_shot = true
 	p.emitting = true
 	p.amount = Power.fx_amount(16)

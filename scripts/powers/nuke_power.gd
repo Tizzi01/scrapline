@@ -60,7 +60,7 @@ func _flash() -> void:
 
 
 func _shockwave(player: Player) -> void:
-	var p := CPUParticles3D.new()
+	var p := Power.puff()
 	p.name = "NukeShockwave"
 	p.emitting = true
 	p.one_shot = true

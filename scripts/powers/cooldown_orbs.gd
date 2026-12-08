@@ -144,7 +144,7 @@ func _expire(orb: Node3D) -> void:
 
 
 func _burst(pos: Vector3) -> void:
-	var p := CPUParticles3D.new()
+	var p := Power.puff()
 	p.one_shot = true
 	p.emitting = true
 	p.amount = Power.fx_amount(28)

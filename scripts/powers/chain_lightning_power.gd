@@ -121,7 +121,7 @@ func _segment(bolt: Node3D, from: Vector3, to: Vector3, mat: Material) -> void:
 
 
 func _sparks(pos: Vector3) -> void:
-	var p := CPUParticles3D.new()
+	var p := Power.puff()
 	p.emitting = true
 	p.one_shot = true
 	p.amount = Power.fx_amount(20)
