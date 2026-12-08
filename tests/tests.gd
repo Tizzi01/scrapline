@@ -1656,7 +1656,7 @@ func _test_slash_mode_b() -> void:
 		sl.state == Slasher.DASH and x_live > x0 + 0.4,
 		"dx=%.2f state=%d" % [x_live - x0, sl.state])
 
-	for i in 30:
+	for i in 40:
 		_drag(p0 + Vector2(300.0 + 40.0 * i, 0.0))
 		await steps(1)
 	check("ONE FINGER: the dash line obeys the same 270 degree length",
