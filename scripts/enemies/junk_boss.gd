@@ -114,6 +114,10 @@ func _break(n: String, dir: Vector3) -> void:
 		loose.append(_drop(b, d))
 	_loose[n] = loose
 	Sfx.play_at(self, "cut", at)
+	var j := _juice()
+	if j != null:
+		j.shake(0.35, 0.3)
+		j.hitstop(45.0)
 	if n == "Head": _die()
 	else: _regrow[n] = regrow_wait
 
@@ -234,6 +238,10 @@ func _die() -> void:
 		for b in limbs[n]["bits"]: _drop(b, Vector3.UP)
 	_drop($Body, Vector3.UP)
 	Sfx.play_at(self, "die", global_position + Vector3.UP * 2.0)
+	var j := _juice()
+	if j != null:
+		j.shake(0.7, 0.6)
+		j.slowmo(0.3, 0.7)
 	destroyed.emit()
 	var tw := create_tween()
 	tw.tween_interval(4.0)
@@ -269,3 +277,7 @@ func _assemble() -> void:
 			tw.tween_interval(0.02 * i)
 			tw.tween_property(b, "transform", home, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 			i += 1
+
+
+func _juice() -> Juice:
+	return get_tree().current_scene.get_node_or_null("Slash/Juice") as Juice
