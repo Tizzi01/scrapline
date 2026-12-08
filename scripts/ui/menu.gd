@@ -48,7 +48,7 @@ func _ready() -> void:
 	_build_bottom()
 	_build_slot()
 	play_panel = _panel("PlayPanel", "WHERE TO", SCENES.keys(), _go)
-	shop_panel = _panel("ShopPanel", "SHOP   %d SCRAP" % Wallet.balance(), ["KATANA SKINS   soon", "PLAYER SKINS   soon", "NEW POWERS   soon"], _soon)
+	shop_panel = _panel("ShopPanel", "SHOP   %d SCRAP" % Wallet.balance(), ["BIG SWORD   soon", "BIG GUN   soon", "KATANA SKINS   soon", "PLAYER SKINS   soon", "NEW POWERS   soon"], _soon)
 	chapters_panel = _chapters()
 	katana_btn = _button(shop_panel.get_node("Box"), "Katana", "", 32)
 	katana_btn.custom_minimum_size = Vector2(560, 100)
