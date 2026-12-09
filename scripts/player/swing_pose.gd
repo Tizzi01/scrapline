@@ -26,6 +26,7 @@ var weapon := 0:   # 0 fists, 1 sword, 2 big sword, 3 gun
 			_stance_t = 0.0
 		weapon = v
 var _stance_t := 1.0
+var aim := Vector3.ZERO   # world point the gun looks at
 
 var w := 0.0                      # 0 animation, 1 full solve
 var root_off := Vector3.ZERO
@@ -193,14 +194,16 @@ func _weapon_pose(sk: Skeleton3D, k: float, dt: float) -> void:
 	var y := (sk.get_bone_global_pose(bones["Head"]).origin - sk.get_bone_global_pose(bones["Hips"]).origin).normalized()
 	var z := y.cross(x).normalized()
 	match weapon:
-		0:  # boxing
-			_rot(sk, "UpperArm.R", Quaternion(x, 0.8 * k))
-			_rot(sk, "LowerArm.R", Quaternion(x, 1.6 * k))
-			_rot(sk, "UpperArm.L", Quaternion(x, 0.8 * k))
-			_rot(sk, "LowerArm.L", Quaternion(x, 1.6 * k))
-			_rot(sk, "UpperArm.R", Quaternion(z, -0.5 * k))
-			_rot(sk, "UpperArm.L", Quaternion(z, 0.5 * k))
+		0:  # boxing, fists at the chin
+			_rot(sk, "UpperArm.R", Quaternion(x, 0.9 * k))
+			_rot(sk, "LowerArm.R", Quaternion(x, 2.3 * k))
+			_rot(sk, "UpperArm.L", Quaternion(x, 1.1 * k))
+			_rot(sk, "LowerArm.L", Quaternion(x, 2.2 * k))
+			_rot(sk, "UpperArm.R", Quaternion(z, 0.5 * k))
+			_rot(sk, "UpperArm.L", Quaternion(z, -0.5 * k))
 			_rot(sk, "Chest", Quaternion(y, 0.35 * k))
+			_rot(sk, "Head", Quaternion(x, -0.25 * k))
+			_rot(sk, "Hips", Quaternion(y, 0.25 * k))
 		1:  # two hands on the sword
 			_rot(sk, "UpperArm.R", Quaternion(x, 0.9 * k))
 			_rot(sk, "LowerArm.R", Quaternion(x, 0.5 * k))
@@ -208,14 +211,33 @@ func _weapon_pose(sk: Skeleton3D, k: float, dt: float) -> void:
 			_rot(sk, "LowerArm.L", Quaternion(x, 1.0 * k))
 			_rot(sk, "UpperArm.L", Quaternion(z, 0.6 * k))
 			_rot(sk, "UpperArm.R", Quaternion(z, -0.5 * k))
-		2:  # over the shoulder
-			_rot(sk, "UpperArm.R", Quaternion(x, 1.6 * k))
-			_rot(sk, "LowerArm.R", Quaternion(x, -3.9 * k))
-			_rot(sk, "Hand.R", Quaternion(x, 3.0 * k))
-			_rot(sk, "Chest", Quaternion(y, -0.3 * k))
-		3:  # gun at the hip
+		2:  # ichigo, blade resting on the shoulder
 			_rot(sk, "UpperArm.R", Quaternion(x, 1.3 * k))
-			_rot(sk, "UpperArm.L", Quaternion(x, -0.3 * k))
+			_rot(sk, "UpperArm.R", Quaternion(z, -0.4 * k))
+			_rot(sk, "LowerArm.R", Quaternion(x, 1.7 * k))
+			_rot(sk, "Hand.R", Quaternion(x, 1.2 * k))
+			_rot(sk, "Chest", Quaternion(y, -0.25 * k))
+		3:  # pistol up by the head, both hands
+			if aim != Vector3.ZERO:
+				_aim_arm(sk, k)
+			else:
+				_rot(sk, "UpperArm.R", Quaternion(x, 0.7 * k))
+				_rot(sk, "LowerArm.R", Quaternion(x, 2.4 * k))
+				_rot(sk, "UpperArm.R", Quaternion(z, 0.4 * k))
+			_rot(sk, "UpperArm.L", Quaternion(x, 0.9 * k))
+			_rot(sk, "LowerArm.L", Quaternion(x, 2.0 * k))
+			_rot(sk, "UpperArm.L", Quaternion(z, -0.4 * k))
+			_rot(sk, "Chest", Quaternion(y, 0.4 * k))
+
+
+func _aim_arm(sk: Skeleton3D, k: float) -> void:
+	var sh := sk.get_bone_global_pose(bones["UpperArm.R"]).origin
+	var d := (sk.global_transform.affine_inverse() * aim - sh).normalized()
+	var a := (sk.get_bone_global_pose(bones["LowerArm.R"]).origin - sh).normalized()
+	_rot(sk, "UpperArm.R", Quaternion(a, d).slerp(Quaternion.IDENTITY, 1.0 - k))
+	var el := sk.get_bone_global_pose(bones["LowerArm.R"]).origin
+	var f := (sk.get_bone_global_pose(bones["Hand.R"]).origin - el).normalized()
+	_rot(sk, "LowerArm.R", Quaternion(f, d).slerp(Quaternion.IDENTITY, 1.0 - k))
 
 
 static func _spring(x: float, v: float, target: float, om: float, z: float, dt: float) -> Vector2:

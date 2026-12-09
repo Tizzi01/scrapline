@@ -83,7 +83,7 @@ var _arc_bulge := 0.0
 const PROF_N := 24
 
 const LAST_RESORT_REACH := 0.3   # m, cant be reached even pulled in
-const FIST_REACH := 0.9   # m, a punch stops here
+const FIST_REACH := 0.45   # m, a punch stops here
 var _over_time := 0.09
 var _grip := 0.0
 var punch := -1   # -1 sword, 0 jab, 1 hook, 2 uppercut
@@ -230,7 +230,10 @@ func stunned() -> bool:
 	return state == STUN
 
 
+
 func press(screen: Vector2) -> void:
+	if Loadout.picked == 3:
+		return   # the gun shoots, no drawing
 	_finger_down = true
 	if state != IDLE:
 		return

@@ -39,11 +39,14 @@ func _ready() -> void:
 
 var _swipe_from := Vector2.INF
 
+var _tap_from := Vector2.ZERO
+var _shot_ms := 0
 
 func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_Q:
 		_switch_weapon(1)
 	elif ev is InputEventScreenTouch:
+		_tap(ev.pressed, ev.position)
 		if ev.pressed:
 			_swipe_from = ev.position if ev.position.y < get_viewport().get_visible_rect().size.y * 0.16 else Vector2.INF
 		elif _swipe_from != Vector2.INF:
@@ -51,7 +54,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 			_swipe_from = Vector2.INF
 			if absf(dx) > 80.0:
 				_switch_weapon(1 if dx > 0.0 else -1)
-
+	elif ev is InputEventMouseButton and ev.button_index == MOUSE_BUTTON_LEFT:
+		_tap(ev.pressed, ev.position)
+	elif ev is InputEventMouseMotion or ev is InputEventScreenDrag:
+		_look(ev.position)
 
 func _switch_weapon(d: int) -> void:
 	var i := Loadout.picked
@@ -61,6 +67,51 @@ func _switch_weapon(d: int) -> void:
 			break
 	Loadout.pick(i)
 	pivot.model.call("go_weapon", i)
+
+
+func _tap(pressed: bool, pos: Vector2) -> void:
+	if pressed:
+		_tap_from = pos
+		_look(pos)
+	elif Loadout.picked == 3 and pos.distance_to(_tap_from) < 24.0:
+		_shoot(pos)
+
+
+func _shoot(p: Vector2) -> void:
+	var now := Time.get_ticks_msec()
+	if now - _shot_ms < 80:
+		return
+	_shot_ms = now
+	var at := _aim_point(p)
+	if at == Vector3.INF:
+		return
+	var from: Vector3 = pivot.model.call("muzzle")
+	var b := Bullet.new()
+	b.dir = (at - from).normalized()
+	var sp := get_node_or_null("../Dummies")
+	b.targets = sp.all() if sp != null else get_tree().get_nodes_in_group("enemy")
+	get_parent().add_child(b)
+	b.global_position = from + b.dir * 0.5
+	facing = atan2(-b.dir.x, -b.dir.z)
+
+
+func _aim_point(p: Vector2) -> Vector3:
+	var cam := get_viewport().get_camera_3d()
+	if cam == null:
+		return Vector3.INF
+	var o := cam.project_ray_origin(p)
+	var n := cam.project_ray_normal(p)
+	if absf(n.y) < 0.001:
+		return Vector3.INF
+	return o + n * ((0.8 - o.y) / n.y)
+
+
+func _look(p: Vector2) -> void:
+	if Loadout.picked != 3:
+		return
+	var a := _aim_point(p)
+	if a != Vector3.INF:
+		pivot.model.call("aim_at", a)
 
 
 static func ensure_actions() -> void:

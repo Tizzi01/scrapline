@@ -86,7 +86,7 @@ func _test_bar_is_there() -> void:
 	check("admin: the bar is built", admin != null and admin.bar != null)
 	if admin == null:
 		return
-	check("admin: twenty one buttons", admin.buttons.size() == 21, str(admin.buttons.size()))
+	check("admin: twenty two buttons", admin.buttons.size() == 22, str(admin.buttons.size()))
 	var hud_layer := main.get_node_or_null("HUD/Controls")
 	check("admin: the bar lives in the hud", hud_layer != null and admin.bar.get_parent() == hud_layer)
 	var stick := main.get_node_or_null("HUD/Controls/Stick")

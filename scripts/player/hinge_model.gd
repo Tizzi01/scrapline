@@ -32,6 +32,7 @@ var sword_axis := Vector3.FORWARD   # socket space, measured
 var blade_len := 0.9   # grip to tip, measured
 var _full_blade := 0.9
 var sword_node: Node3D
+var gun_node: Node3D
 var sword_mats: Array[BaseMaterial3D] = []
 
 
@@ -191,17 +192,45 @@ func go_fists() -> void:
 func set_weapon(i: int) -> void:
 	if swing_pose != null:
 		swing_pose.weapon = i
+		if i != 3:
+			swing_pose.aim = Vector3.ZERO
 
 
 func go_weapon(i: int) -> void:
 	if i == 0 or i == 3:
 		go_fists()
 	elif sword_node != null:
-		var s := 1.6 if i == 2 else 1.0
+		var s := 1.5 if i == 2 else 1.0
 		sword_node.visible = true
 		sword_node.scale = Vector3.ONE * s
 		blade_len = _full_blade * s
 	set_weapon(i)
+	if gun_node == null and sword_node != null:
+		gun_node = load("res://props/pistol.tscn").instantiate()
+		sword_node.get_parent().add_child(gun_node)
+		gun_node.scale = Vector3.ONE * 0.5
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.16, 0.17, 0.2)
+		m.diffuse_mode = BaseMaterial3D.DIFFUSE_TOON
+		m.specular_mode = BaseMaterial3D.SPECULAR_DISABLED
+		m.roughness = 0.3
+		m.next_pass = Looks.outline_mat()
+		for c in gun_node.get_children():
+			if c is CSGShape3D:
+				c.material = m
+	if gun_node != null:
+		gun_node.visible = i == 3
+
+
+func aim_at(p: Vector3) -> void:
+	if swing_pose != null:
+		swing_pose.aim = p
+
+
+func muzzle() -> Vector3:
+	if gun_node == null or not gun_node.visible:
+		return global_position + Vector3.UP * 0.8
+	return gun_node.get_node("Muzzle").global_position
 
 
 func _make_materials() -> void:

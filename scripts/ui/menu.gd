@@ -329,8 +329,14 @@ func _build_slot() -> void:
 	prev_btn.pressed.connect(_step.bind(-1))
 	next_btn = _button(self, "Next", ">", 40)
 	next_btn.pressed.connect(_step.bind(1))
-	gun = load("res://props/big_gun.tscn").instantiate()
-	blade.get_parent().add_child(gun)
+	var white := StyleBoxFlat.new()
+	white.bg_color = Color(0.93, 0.93, 0.9)
+	white.set_corner_radius_all(6)
+	for b in [prev_btn, next_btn]:
+		b.add_theme_stylebox_override("normal", white)
+		b.add_theme_color_override("font_color", Color(0.12, 0.12, 0.14))
+	hero.go_weapon(3)
+	gun = hero.gun_node
 	_show_slot()
 
 

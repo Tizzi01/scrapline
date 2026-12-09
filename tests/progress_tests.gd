@@ -42,6 +42,7 @@ func _ready() -> void:
 	_test_fists()
 	await _test_shop()
 	await _test_pages()
+	await _test_gun()
 	check("progress: the menu caption stays quiet while saving is off", Progress.peek_caption() == "")
 
 	print("PROGRESS: %d passed, %d failed" % [passed, failed])
@@ -206,7 +207,7 @@ func _test_fists() -> void:
 	st.add(Vector3(0.0, 0, 1.4))
 	st.add(Vector3(1.2, 0, 0.8))
 	check("fists: a long curve is a hook", sl._punch_kind() == 1, str(sl._punch_kind()))
-	check("fists: a punch reaches 0.9 m, not the drawn line", sl._fist_reach(Vector2.ZERO, Vector2(3, 0)).is_equal_approx(Vector2(0.9, 0)))
+	check("fists: a punch reaches 0.45 m, not the drawn line", sl._fist_reach(Vector2.ZERO, Vector2(3, 0)).is_equal_approx(Vector2(0.45, 0)))
 	st.reset()
 	Loadout._owned[1] = true
 	var before := Loadout.picked
@@ -250,3 +251,17 @@ func _test_pages() -> void:
 	Levels.set_stars(0, 1, 1)
 	check("levels: clearing level 1 opens level 2", Levels.level_open(0, 2) and not Levels.level_open(0, 3))
 	Levels._stars.clear()
+
+func _test_gun() -> void:
+	Loadout._owned[3] = true
+	Loadout.pick(3)
+	player.pivot.model.call("go_weapon", 3)
+	var d := spawner.spawn_walker(player.global_position + Vector3(0, 0, -3))
+	d.walking = false
+	var cam := get_viewport().get_camera_3d()
+	player._shoot(cam.unproject_position(d.global_position + Vector3.UP * 0.8))
+	var shots := 0
+	for c in player.get_parent().get_children():
+		if c is Bullet:
+			shots += 1
+	check("gun: a tap fires a bullet", shots == 1, str(shots))

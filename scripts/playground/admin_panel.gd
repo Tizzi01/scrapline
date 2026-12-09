@@ -9,7 +9,7 @@ const BUTTONS := [
 	["spawn", "SPAWN 1", false],
 	["spawn4", "SPAWN 4", false],
 	["clear", "CLEAR", false],
-	["reset", "RESET CD", false],
+	["weapon", "WEAPON", false],
 	["od", "OVERDRIVE", false],
 	["heal", "HEAL", false],
 	["waves", "WAVES", true],
@@ -27,6 +27,7 @@ const BUTTONS := [
 	["cam", "CAM", true],
 	["sfx", "SOUNDS", false],
 	["boss", "BOSS", false],
+	["lobby", "LOBBY", false],
 ]
 
 const SOUND_TOUR := ["swing", "cut", "kill", "clang", "hurt", "die", "spawn", "levelup", "tap",
@@ -91,9 +92,13 @@ func press(id: String) -> void:
 		"clear":
 			if _tools != null:
 				_tools.clear_yard()
-		"reset":
-			if _tools != null:
-				_tools.reset_cooldowns()
+		"weapon":
+			var p := get_tree().current_scene.get_node_or_null("Player")
+			if p != null:
+				Loadout.pick(wrapi(Loadout.picked + 1, 0, 4))
+				p.pivot.model.call("go_weapon", Loadout.picked)
+		"lobby":
+			get_tree().change_scene_to_file("res://scenes/menu.tscn")
 		"od":
 			if _tools != null:
 				_tools.fill_overdrive()
@@ -361,6 +366,14 @@ func _build(layer: CanvasLayer) -> void:
 		b.focus_mode = Control.FOCUS_NONE
 		b.add_theme_font_override("font", UIStyle.bold())
 		b.add_theme_font_size_override("font_size", 18)
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.25, 0.5, 0.95, 0.5)
+		st.set_corner_radius_all(6)
+		b.add_theme_stylebox_override("normal", st)
+		var lit := st.duplicate()
+		lit.bg_color = Color(0.4, 0.65, 1.0, 0.65)
+		b.add_theme_stylebox_override("hover", lit)
+		b.add_theme_stylebox_override("pressed", lit)
 		b.pressed.connect(press.bind(row[0]))
 		grid.add_child(b)
 		buttons[row[0]] = b
