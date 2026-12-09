@@ -3,7 +3,7 @@ extends RefCounted
 
 const SAVE_PATH := "user://levels.cfg"
 const CHAPTERS := [["JUNKYARD", "res://scenes/main.tscn"], ["FOUNDRY", "res://scenes/main3.tscn"], ["DOCKS", ""], ["CRUSHER", ""]]
-const PER_CHAPTER := 5
+const PER_CHAPTER := 3
 const STARS := 3
 
 static var chapter := 0
@@ -59,4 +59,4 @@ static func chapter_open(ch: int) -> bool:
 
 
 static func level_open(ch: int, lv: int) -> bool:
-	return chapter_open(ch) and lv == 1   # the rest say soon
+	return chapter_open(ch) and unlocked(ch, lv)

@@ -296,7 +296,7 @@ func _chapters() -> Control:
 func _level_rows(box: VBoxContainer, ch: int) -> void:
 	for lv in range(1, Levels.PER_CHAPTER + 1):
 		var open := Levels.level_open(ch, lv)
-		var b := _button(box, "L%d" % lv, "LEVEL %d   %s" % [lv, "%d KILLS" % Levels.kills_needed(lv) if open else "SOON"], 30)
+		var b := _button(box, "L%d" % lv, "LEVEL %d   %s" % [lv, "%d KILLS" % Levels.kills_needed(lv) if open else "LOCKED"], 30)
 		b.custom_minimum_size = Vector2(560, 96)
 		b.disabled = not open
 		b.pressed.connect(_play_level.bind(ch, lv))

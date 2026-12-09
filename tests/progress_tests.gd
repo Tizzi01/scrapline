@@ -220,6 +220,7 @@ func _test_shop() -> void:
 
 
 func _test_pages() -> void:
+	Levels._stars.clear()
 	var lobby: Control = load("res://scenes/menu.tscn").instantiate()
 	add_child(lobby)
 	await get_tree().process_frame
@@ -230,5 +231,8 @@ func _test_pages() -> void:
 	check("chapters: chapter 2 says not here yet", c1.text.ends_with("NOT HERE YET"), c1.text)
 	var l1 := lobby.get_node("LevelsPanel/Box/L1") as Button
 	var l2 := lobby.get_node("LevelsPanel/Box/L2") as Button
-	check("levels: level 1 open with its kill target, level 2 soon", not l1.disabled and l1.text == "LEVEL 1   10 KILLS" and l2.disabled and l2.text.ends_with("SOON"), l1.text)
+	check("levels: level 1 open with its kill target, level 2 locked", not l1.disabled and l1.text == "LEVEL 1   10 KILLS" and l2.disabled and l2.text.ends_with("LOCKED"), l1.text)
 	lobby.queue_free()
+	Levels.set_stars(0, 1, 1)
+	check("levels: clearing level 1 opens level 2", Levels.level_open(0, 2) and not Levels.level_open(0, 3))
+	Levels._stars.clear()

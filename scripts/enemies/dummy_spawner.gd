@@ -45,8 +45,8 @@ func all() -> Array[CyborgDummy]:
 	return out
 
 
-func _make(at: Vector3) -> CyborgDummy:
-	var d := CyborgDummy.new()
+func _make(at: Vector3, kind := 0) -> CyborgDummy:
+	var d: CyborgDummy = ChargerBot.new() if kind == 1 else CyborgDummy.new()
 	d.name = "CyborgDummy"
 	d.settings = settings
 	d.goo = goo
@@ -78,11 +78,11 @@ func _on_standing_destroyed(d: CyborgDummy) -> void:
 			spawn_standing(true))
 
 
-func spawn_walker(near: Vector3) -> CyborgDummy:
+func spawn_walker(near: Vector3, kind := 0) -> CyborgDummy:
 	var at := near + Vector3(0, 0, -4.0)
 	at.x = clampf(at.x, -8.0, 8.0)
 	at.z = clampf(at.z, -9.0, 9.0)
-	var w := _make(at)
+	var w := _make(at, kind)
 	w.walking = true
 	w.pop_in()
 	walkers.append(w)

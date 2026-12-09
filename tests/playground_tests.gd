@@ -57,6 +57,7 @@ func _ready() -> void:
 	await _test_blade_voice()
 	await _test_blink()
 	await _test_gravity()
+	await _test_charger()
 	await _test_boss()
 
 	print("PLAYGROUND: %d passed, %d failed" % [passed, failed])
@@ -584,4 +585,16 @@ func _test_gravity() -> void:
 	for i in 30:
 		await get_tree().physics_frame
 	check("gravity: it gets up after", d.model.scale.y > 0.9 and d.process_mode == Node.PROCESS_MODE_INHERIT, str(d.model.scale.y))
+	admin.press("clear")
+
+
+func _test_charger() -> void:
+	admin.press("clear")
+	var c := spawner.spawn_walker(player.global_position + Vector3(0, 0, 3), 1)
+	check("charger: the level 3 bot is its own kind", c is ChargerBot)
+	var near := 99.0
+	for i in 240:
+		await get_tree().physics_frame
+		near = minf(near, c.global_position.distance_to(player.global_position))
+	check("charger: it winds up and rams the player", near < 1.2, str(near))
 	admin.press("clear")
