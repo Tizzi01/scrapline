@@ -4,7 +4,7 @@ class_name Loadout
 
 const SAVE_PATH := "user://loadout.cfg"
 # name, scrap price, level needed, 0 level = not in the game yet
-const WEAPONS := [["FISTS", 0, 1], ["KATANA", 60, 2], ["BIG SWORD", 0, 0], ["BIG GUN", 0, 0]]
+const WEAPONS := [["FISTS", 0, 1], ["KATANA", 60, 2], ["BIG SWORD", 120, 3], ["BIG GUN", 200, 4]]
 
 static var picked := 0
 static var _owned := [true, false, false, false]

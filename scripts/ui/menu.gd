@@ -323,6 +323,8 @@ func _build_slot() -> void:
 	slot = 0 if Loadout.fists() else Loadout.picked
 	slot_lbl = _label("Slot", "", 30, UIStyle.INK)
 	ScrapLook.plate(slot_lbl, 6.0, 3.0)
+	slot_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
+	slot_lbl.gui_input.connect(_slot_tap)
 	prev_btn = _button(self, "Prev", "<", 40)
 	prev_btn.pressed.connect(_step.bind(-1))
 	next_btn = _button(self, "Next", ">", 40)
@@ -359,34 +361,25 @@ func _silhouette(n: Node3D, on: bool) -> void:
 	for c in n.find_children("*", "GeometryInstance3D", true, false):
 		c.material_overlay = _dark if on else null
 
+func _slot_tap(ev: InputEvent) -> void:
+	if (ev is InputEventMouseButton or ev is InputEventScreenTouch) and ev.is_pressed():
+		_buy()
+
 
 func _buy() -> void:
 	Sfx.play(self, "tap", 0.0)
 	var lv := Progress.peek_level()
-	if Loadout.owned(1):
+	if Loadout.owned(slot) or Loadout.soon(slot):
 		return
-	if lv < 2:
-		_toast("LEVEL 2 FIRST")
+	if lv < Loadout.WEAPONS[slot][2]:
+		_toast("LEVEL %d FIRST" % Loadout.WEAPONS[slot][2])
 		return
-	if not Loadout.buy(1, lv):
-		_toast("NEED %d SCRAP" % Loadout.price(1))
+	if not Loadout.buy(slot, lv):
+		_toast("NEED %d SCRAP" % Loadout.price(slot))
 		return
-	Loadout.pick(1)
-	slot = 1
+	Loadout.pick(slot)
 	_show_slot()
-	_refresh_shop()
-
-
-func _refresh_shop() -> void:
-	if Loadout.owned(1):
-		katana_btn.text = "KATANA   OWNED"
-	elif Progress.peek_level() < 2:
-		katana_btn.text = "KATANA   LEVEL 2"
-	else:
-		katana_btn.text = "KATANA   %d SCRAP" % Loadout.price(1)
-	katana_btn.disabled = Loadout.owned(1)
 	scrap_lbl.text = "%d SCRAP" % Wallet.balance()
-	shop_panel.get_node("Box/Head").text = "SHOP   %d SCRAP" % Wallet.balance()
 
 
 func _toast(msg: String) -> void:

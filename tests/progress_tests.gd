@@ -216,6 +216,12 @@ func _test_shop() -> void:
 	check("shop: the shop page only says not here yet", lobby.get_node_or_null("ShopPanel/Box/Not Here Yet") != null and lobby.get_node_or_null("ShopPanel/Box/Katana") == null)
 	Wallet.add(60)
 	check("shop: level 2 with the scrap buys the katana", Loadout.buy(1, 2) and Loadout.owned(1))
+	Wallet.add(400)
+	check("shop: level 3 with the scrap buys the big sword", Loadout.buy(2, 3) and Loadout.owned(2))
+	check("shop: the big gun needs level 4", not Loadout.buy(3, 3) and Loadout.buy(3, 4))
+	lobby.slot = 2
+	lobby._show_slot()
+	check("shop: the plate shows the owned big sword", lobby.slot_lbl.text == "BIG SWORD", lobby.slot_lbl.text)
 	lobby.queue_free()
 
 
