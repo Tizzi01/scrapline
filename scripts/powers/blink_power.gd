@@ -48,3 +48,6 @@ func _activate(ctx: Dictionary) -> void:
 	Power.burst_ring(self, to, 3.0, Color(0.24, 0.45, 1.0), 0.3)
 	Sfx.play_at(self, "power_step", to + Vector3.UP * 0.8, 0.1)
 	_spawn_afterimages(player, 2)
+	for e in get_tree().get_nodes_in_group("enemy"):
+		if e is CyborgDummy:
+			e.dazed = 0.5

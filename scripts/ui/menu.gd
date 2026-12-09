@@ -111,20 +111,18 @@ func _build_hero() -> void:
 func _build_top() -> void:
 	title = _label("Title", "SCRAPLINE", 60, UIStyle.INK)
 	title.add_theme_font_override("font", UIStyle.bold(10))
-	ScrapLook.plate(title, 4.0, 7.0, Color(0.3, 0.27, 0.25))
 	title.add_theme_constant_override("outline_size", 10)
 	title.add_theme_color_override("font_outline_color", Color(0.05, 0.04, 0.04))
 	run_lbl = _label("Run", Progress.peek_caption(), 24, UIStyle.MUTED)
 	scrap_lbl = _label("Scrap", "%d SCRAP" % Wallet.balance(), 30, UIStyle.accent())
 	var pill := StyleBoxFlat.new()
-	pill.draw_center = false
+	pill.bg_color = Color(0.2, 0.45, 0.85)
 	pill.set_corner_radius_all(24)
 	pill.content_margin_left = 22
 	pill.content_margin_right = 22
 	pill.content_margin_top = 10
 	pill.content_margin_bottom = 10
 	scrap_lbl.add_theme_stylebox_override("normal", pill)
-	ScrapLook.plate(scrap_lbl, 9.0, 3.0)
 	toast = _label("Toast", "", 34, UIStyle.INK)
 	toast.modulate.a = 0.0
 
@@ -322,7 +320,11 @@ func _build_slot() -> void:
 	blade = hero.sword_node
 	slot = 0 if Loadout.fists() else Loadout.picked
 	slot_lbl = _label("Slot", "", 30, UIStyle.INK)
-	ScrapLook.plate(slot_lbl, 6.0, 3.0)
+	var box := StyleBoxFlat.new()
+	box.bg_color = Color(0.2, 0.45, 0.85)
+	box.set_corner_radius_all(6)
+	box.set_content_margin_all(14)
+	slot_lbl.add_theme_stylebox_override("normal", box)
 	slot_lbl.mouse_filter = Control.MOUSE_FILTER_STOP
 	slot_lbl.gui_input.connect(_slot_tap)
 	prev_btn = _button(self, "Prev", "<", 40)

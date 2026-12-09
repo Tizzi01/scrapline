@@ -15,7 +15,7 @@ const BUTTONS := [
 	["waves", "WAVES", true],
 	["god", "GOD", true],
 	["free", "FREE CD", true],
-	["hold", "HOLD", true],
+	["hold", "FREEZE", true],
 	["slow", "SLOW", true],
 	["home", "RESPAWN", false],
 	["hook", "HOOK", true],

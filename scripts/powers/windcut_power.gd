@@ -3,7 +3,6 @@ extends Power
 # 12 s of long range slashing, every swing throws wind
 
 @export var duration := 12.0
-@export var turn := 0.25   # share of a full circle
 @export var straight_min := 0.98   # chord / length
 @export var scribble_deg := 200.0
 @export var reel_time := 0.5
@@ -48,7 +47,6 @@ func _activate(ctx: Dictionary) -> void:
 	if _active:
 		return
 	_active = true
-	_slasher.ink_scale = turn / maxf(_slasher.settings.stroke_turns, 0.01)
 	if not _slasher.swing_ended.is_connected(_on_swing):
 		_slasher.swing_ended.connect(_on_swing)
 
@@ -58,7 +56,6 @@ func _end() -> void:
 		return   # older timer
 	_active = false
 	if _slasher != null and is_instance_valid(_slasher):
-		_slasher.ink_scale = 1.0
 		if _slasher.swing_ended.is_connected(_on_swing):
 			_slasher.swing_ended.disconnect(_on_swing)
 
@@ -67,7 +64,7 @@ func _on_swing(_len: float) -> void:
 	if not _active or _slasher == null or _slasher.state != Slasher.RECOVER:
 		return
 	var st := _slasher.stroke
-	if st.size() < 2 or st.length < 0.4:
+	if st.size() < 2 or st.length < 0.25:
 		return
 	var kind := classify(st.pts, st.length, straight_min, scribble_deg)
 	last_kind = kind
@@ -82,11 +79,15 @@ func _on_swing(_len: float) -> void:
 			WindBlade.needle(_slasher, at, d)
 			shots += 1
 		"wave":
-			var b := WindBlade.wave(_slasher, at, d)
-			var path := PackedVector3Array()
-			for p in st.pts:
-				path.append(_slasher.hero_pos() + p + Vector3.UP * 0.95)
-			b.path = path
+			# the arc he drew, thrown out away from him
+			var mid := st.at(st.length * 0.5)
+			var out := Vector3(mid.x, 0.0, mid.z)
+			if out.length() < 0.2:
+				out = Vector3(-d.z, 0.0, d.x)   # chord through him, throw it sideways
+			var b := WindBlade.wave(_slasher, _slasher.hero_pos() + mid + Vector3.UP * 0.95, out)
+			var k := clampf(chord.length() / 2.4, 0.6, 1.6)
+			b.scale = Vector3(k, 1.0, 1.0)
+			b.half_w *= k
 			shots += 1
 		_:
 			fizzles += 1

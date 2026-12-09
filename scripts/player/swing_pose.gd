@@ -204,13 +204,14 @@ func _weapon_pose(sk: Skeleton3D, k: float, dt: float) -> void:
 			_rot(sk, "Chest", Quaternion(y, 0.35 * k))
 			_rot(sk, "Head", Quaternion(x, -0.25 * k))
 			_rot(sk, "Hips", Quaternion(y, 0.25 * k))
-		1:  # two hands on the sword
-			_rot(sk, "UpperArm.R", Quaternion(x, 0.9 * k))
-			_rot(sk, "LowerArm.R", Quaternion(x, 0.5 * k))
-			_rot(sk, "UpperArm.L", Quaternion(x, 0.8 * k))
-			_rot(sk, "LowerArm.L", Quaternion(x, 1.0 * k))
-			_rot(sk, "UpperArm.L", Quaternion(z, 0.6 * k))
-			_rot(sk, "UpperArm.R", Quaternion(z, -0.5 * k))
+		1:  # asta, blade low in one hand, open hand out
+			_rot(sk, "UpperArm.R", Quaternion(x, -0.4 * k))
+			_rot(sk, "LowerArm.R", Quaternion(x, -0.7 * k))
+			_rot(sk, "UpperArm.L", Quaternion(x, 1.3 * k))
+			_rot(sk, "LowerArm.L", Quaternion(x, -0.6 * k))
+			_rot(sk, "UpperArm.L", Quaternion(z, -0.5 * k))
+			_rot(sk, "UpperArm.R", Quaternion(z, 0.6 * k))
+			_rot(sk, "Hand.R", Quaternion(x, 0.3 * k))
 		2:  # ichigo, blade resting on the shoulder
 			_rot(sk, "UpperArm.R", Quaternion(x, 1.3 * k))
 			_rot(sk, "UpperArm.R", Quaternion(z, -0.4 * k))

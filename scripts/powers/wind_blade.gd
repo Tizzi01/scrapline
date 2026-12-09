@@ -39,8 +39,8 @@ static func wave(sl: Slasher, at: Vector3, d: Vector3) -> WindBlade:
 	var b := WindBlade.new()
 	b.name = "WindWave"
 	b.kind = WAVE
-	b.speed = 15.0
-	b.range_m = 14.0
+	b.speed = 26.0
+	b.range_m = 16.0
 	b.half_w = 1.1
 	b._launch(sl, at, d)
 	return b

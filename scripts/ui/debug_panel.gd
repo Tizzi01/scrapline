@@ -36,7 +36,6 @@ var style_buttons := {}
 var quality_buttons := {}   # -1 auto, 0 low, 1 med, 2 high
 var quality: Quality
 var walker_btn: Button
-var slash_copy_box: TextEdit
 var slash_last_copy := ""
 
 const ROWS := [
@@ -319,11 +318,6 @@ func setup_slash(sl: Slasher, sp: DummySpawner, st: FloatStick) -> void:
 	bh.add_child(slash_reset_btn)
 	v.add_child(bh)
 
-	slash_copy_box = TextEdit.new()
-	slash_copy_box.editable = false
-	slash_copy_box.custom_minimum_size = Vector2(0, 150)
-	slash_copy_box.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
-	v.add_child(slash_copy_box)
 	var note := Label.new()
 	note.text = "tap a value to reset it, RESET resets all"
 	note.autowrap_mode = TextServer.AUTOWRAP_WORD
@@ -529,14 +523,11 @@ func sync_slash() -> void:
 		)
 
 	slash_last_copy = st.copy_text()
-	slash_copy_box.text = slash_last_copy
 
 
 func _on_slash_copy() -> void:
 	slash_last_copy = slasher.settings.copy_text()
-	slash_copy_box.text = slash_last_copy
 	_to_clipboard(slash_last_copy)
-	slash_copy_box.select_all()
 
 
 func _on_slider(key: String, val: float) -> void:

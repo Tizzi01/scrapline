@@ -463,6 +463,7 @@ func attached_count() -> int:
 			n += 1
 	return n
 
+var dazed := 0.0   # teleport confusion timer
 
 func _physics_process(delta: float) -> void:
 	if not alive:
@@ -472,8 +473,9 @@ func _physics_process(delta: float) -> void:
 	_wobble_v += acc * delta
 	_wobble += _wobble_v * delta
 	torso.rotation = Vector3(_wobble.x, 0, _wobble.y)
+	dazed -= delta
 
-	if walking:
+	if walking and dazed <= 0.0:
 		_walk(delta)
 	else:
 		velocity = Vector3.ZERO

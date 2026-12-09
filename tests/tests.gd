@@ -1089,9 +1089,9 @@ func _test_slash_mode_a() -> void:
 	var inside := true
 	for p in sl.stroke.pts:
 		inside = inside and p.length() <= r + 0.001
-	check("the part of a line outside the ring is clamped to its edge",
-		sl.state == Slasher.DRAW and inside and sl.stroke.clamped > 0,
-		"clamped=%d" % sl.stroke.clamped)
+	check("a line that leaves the ring stops at the edge",
+		sl.state == Slasher.DRAW and inside and sl.stroke.clamped > 0 and sl.stroke.full,
+		"clamped=%d full=%s" % [sl.stroke.clamped, sl.stroke.full])
 	_touch(Vector2.ZERO, false)
 	await _wait_idle()
 

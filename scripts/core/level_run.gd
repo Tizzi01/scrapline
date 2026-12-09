@@ -24,6 +24,7 @@ func _ready() -> void:
 	_spawner = get_node_or_null("../Dummies")
 	if Levels.pending > 0:
 		begin(Levels.pending)
+		_corner_buttons()
 
 
 func begin(lv: int) -> void:
@@ -180,6 +181,35 @@ func _finish() -> void:
 func _lobby() -> void:
 	Levels.pending = -1
 	get_tree().change_scene_to_file("res://scenes/menu.tscn")
+
+
+func _corner_buttons() -> void:
+	var layer := get_node_or_null("../HUD/Combat")
+	if layer == null:
+		return
+	var row := HBoxContainer.new()
+	row.theme = UIStyle.gui_theme()
+	row.offset_left = 16
+	row.offset_top = 200
+	row.process_mode = Node.PROCESS_MODE_ALWAYS
+	for t in ["PAUSE", "LOBBY"]:
+		var b := Button.new()
+		b.text = t
+		b.name = t.capitalize()
+		b.custom_minimum_size = Vector2(200, 90)
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(_corner.bind(b))
+		row.add_child(b)
+	layer.add_child(row)
+
+
+func _corner(b: Button) -> void:
+	if b.text == "LOBBY":
+		get_tree().paused = false
+		_lobby()
+		return
+	get_tree().paused = not get_tree().paused
+	b.text = "GO" if get_tree().paused else "PAUSE"
 
 
 func _spawn_boss() -> void:

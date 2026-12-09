@@ -171,6 +171,9 @@ func _test_level() -> void:
 	check("level: the run node is in the yard", run != null)
 	Levels.chapter = 0
 	run.begin(1)
+	run._corner_buttons()
+	var hud := main.get_node("HUD/Combat")
+	check("level: pause and lobby buttons are on the hud", hud.find_child("Pause", true, false) != null and hud.find_child("Lobby", true, false) != null)
 	check("level: three stars hidden in the yard", run.stars.size() == 3)
 	check("level: level 1 needs 10 kills", run.needed == 10, str(run.needed))
 	player.teleport(run.stars[0].global_position * Vector3(1, 0, 1))

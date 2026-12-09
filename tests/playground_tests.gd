@@ -472,7 +472,7 @@ func _test_new_powers() -> void:
 		loop.append(Vector3(sin(i * 0.4) * 0.6, 0, -1.0 - cos(i * 0.4) * 0.6))
 	check("windcut: a loop is a scribble", WindcutPower.classify(loop, 9.6) == "scribble")
 	wind.use(powers._ctx)
-	check("windcut: on, a line is a quarter turn", wind.is_on() and absf(slasher.max_rot() - TAU * 0.25) < 0.01)
+	check("windcut: on, the full line stays drawable", wind.is_on() and absf(slasher.max_rot() - slasher.settings.max_rotation()) < 0.01)
 	spawner.spawn_walker(player.global_position)
 	var cuts := slasher.cuts
 	WindBlade.needle(slasher, player.global_position + Vector3.UP * 0.95, Vector3.FORWARD)
@@ -484,6 +484,8 @@ func _test_new_powers() -> void:
 	for i in 30:
 		await get_tree().physics_frame
 	check("windcut: the wave bends along the drawn line", wv.dir.x > 0.9, str(wv.dir) + " at " + str(wv.global_position))
+	wind._ends_at = 0.0
+	wind._end()   # or every swing after this throws wind
 	var star := PackedVector3Array()
 	for k in 5:
 		var a := deg_to_rad(90.0 + 144.0 * k)

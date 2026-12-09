@@ -15,6 +15,7 @@ var cooldown := 0.0
 var hit_done := false
 var tell_light: OmniLight3D
 var circle_sign := 1.0
+var seen := Vector3.INF   # where he thinks the player is
 
 
 func _ready() -> void:
@@ -39,7 +40,9 @@ func _physics_process(delta: float) -> void:
 	cooldown = maxf(0.0, cooldown - delta)
 	timer += delta
 
-	var to := player.global_position - robot.global_position
+	if robot.dazed <= 0.0 or seen == Vector3.INF:
+		seen = player.global_position
+	var to := seen - robot.global_position
 	to.y = 0.0
 	var dist := to.length()
 
@@ -129,7 +132,7 @@ func _swing(to: Vector3, dist: float) -> void:
 		hit_done = true
 		var in_front := to.normalized().dot(_forward()) > 0.3
 		var dodging := player.dash_to != Vector3.INF
-		if dist <= settings.attack_range + 0.35 and in_front and not dodging:
+		if dist <= settings.attack_range + 0.35 and in_front and not dodging and robot.dazed <= 0.0:
 			health.take_hit(settings.damage, to.normalized())
 
 	if timer >= settings.swing_time:

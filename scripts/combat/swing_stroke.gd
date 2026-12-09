@@ -70,8 +70,9 @@ func add(p: Vector3) -> bool:
 
 	p.y = 0.0
 	if p.length() > radius:
-		p = p.normalized() * radius * 0.999
 		clamped += 1
+		full = true   # the line stops at the ring
+		return false
 
 	var last := pts[pts.size() - 1]
 	var d := last.distance_to(p)
