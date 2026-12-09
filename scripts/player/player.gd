@@ -35,9 +35,32 @@ func _ready() -> void:
 	var have := pivot.model.scene_file_path if pivot.model != null else ""
 	if model_scene != null and have != model_scene.resource_path:
 		pivot.set_model(model_scene.instantiate() as Node3D)
-	if Loadout.fists():
-		pivot.model.call("go_fists")
-	pivot.model.call("set_weapon", 0 if Loadout.fists() else maxi(Loadout.picked, 1))
+	pivot.model.call("go_weapon", 0 if Loadout.fists() else maxi(Loadout.picked, 1))
+
+var _swipe_from := Vector2.INF
+
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_Q:
+		_switch_weapon(1)
+	elif ev is InputEventScreenTouch:
+		if ev.pressed:
+			_swipe_from = ev.position if ev.position.y < get_viewport().get_visible_rect().size.y * 0.16 else Vector2.INF
+		elif _swipe_from != Vector2.INF:
+			var dx: float = ev.position.x - _swipe_from.x
+			_swipe_from = Vector2.INF
+			if absf(dx) > 80.0:
+				_switch_weapon(1 if dx > 0.0 else -1)
+
+
+func _switch_weapon(d: int) -> void:
+	var i := Loadout.picked
+	for n in Loadout.WEAPONS.size():
+		i = wrapi(i + d, 0, Loadout.WEAPONS.size())
+		if Loadout.owned(i):
+			break
+	Loadout.pick(i)
+	pivot.model.call("go_weapon", i)
 
 
 static func ensure_actions() -> void:

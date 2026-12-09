@@ -337,6 +337,8 @@ func _build_slot() -> void:
 func _step(d: int) -> void:
 	Sfx.play(self, "tap", 0.0)
 	slot = wrapi(slot + d, 0, Loadout.WEAPONS.size())
+	var tw := create_tween()
+	tw.tween_property(hero, "rotation:y", hero.rotation.y + TAU * d, 0.5).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_show_slot()
 
 

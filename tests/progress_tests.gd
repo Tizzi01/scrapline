@@ -208,6 +208,13 @@ func _test_fists() -> void:
 	check("fists: a long curve is a hook", sl._punch_kind() == 1, str(sl._punch_kind()))
 	check("fists: a punch reaches 0.9 m, not the drawn line", sl._fist_reach(Vector2.ZERO, Vector2(3, 0)).is_equal_approx(Vector2(0.9, 0)))
 	st.reset()
+	Loadout._owned[1] = true
+	var before := Loadout.picked
+	player._switch_weapon(1)
+	check("switch: a swipe picks the next owned weapon", Loadout.picked != before and Loadout.owned(Loadout.picked), str(Loadout.picked))
+	Loadout.pick(before)
+	player.pivot.model.call("go_weapon", maxi(before, 1))
+	Loadout._owned[1] = false
 
 
 func _test_shop() -> void:

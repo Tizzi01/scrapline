@@ -20,7 +20,12 @@ var stance_on := false
 var roll := 0.0
 var lean_extra := 0.0
 var grip_target := 0.0
-var weapon := 0   # 0 fists, 1 sword, 2 big sword, 3 gun
+var weapon := 0:   # 0 fists, 1 sword, 2 big sword, 3 gun
+	set(v):
+		if v != weapon:
+			_stance_t = 0.0
+		weapon = v
+var _stance_t := 1.0
 
 var w := 0.0                      # 0 animation, 1 full solve
 var root_off := Vector3.ZERO
@@ -151,7 +156,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if w < 0.05:
 		_clear_tip(sk, delta)
 	_measure(sk)
-	_weapon_pose(sk, 1.0 - w)
+	_weapon_pose(sk, 1.0 - w, delta)
 
 
 func _rest() -> void:
@@ -177,9 +182,11 @@ func _rest() -> void:
 	hinge.set("swing_hold", false)
 
 
-func _weapon_pose(sk: Skeleton3D, k: float) -> void:
+func _weapon_pose(sk: Skeleton3D, k: float, dt: float) -> void:
 	if k < 0.001:
 		return
+	_stance_t = minf(_stance_t + dt * 3.0, 1.0)
+	k *= smoothstep(0.0, 1.0, _stance_t)
 	var pr := sk.get_bone_global_pose(bones["UpperArm.R"]).origin
 	var pl := sk.get_bone_global_pose(bones["UpperArm.L"]).origin
 	var x := (pr - pl).normalized()

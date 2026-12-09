@@ -30,6 +30,7 @@ var swing_hold := false
 var edge_axis := Vector3.LEFT   # socket space, measured
 var sword_axis := Vector3.FORWARD   # socket space, measured
 var blade_len := 0.9   # grip to tip, measured
+var _full_blade := 0.9
 var sword_node: Node3D
 var sword_mats: Array[BaseMaterial3D] = []
 
@@ -119,6 +120,7 @@ func _make_swing() -> void:
 		return
 	var sk := sks[0] as Skeleton3D
 	sword_axis = _measure_sword(sk)
+	_full_blade = blade_len
 
 	swing_pose = sk.get_node_or_null("SwingPose") as SwingPose
 	if swing_pose == null:
@@ -180,6 +182,8 @@ func drive_swing(active: bool, tip: Vector3, tan: Vector3, off: Vector3, drop: f
 
 func go_fists() -> void:
 	if sword_node != null:
+		if sword_node.visible:
+			_full_blade = blade_len / sword_node.scale.x
 		sword_node.visible = false
 	blade_len = 0.35   # the fist sits a forearm short of the line
 
@@ -187,6 +191,17 @@ func go_fists() -> void:
 func set_weapon(i: int) -> void:
 	if swing_pose != null:
 		swing_pose.weapon = i
+
+
+func go_weapon(i: int) -> void:
+	if i == 0 or i == 3:
+		go_fists()
+	elif sword_node != null:
+		var s := 1.6 if i == 2 else 1.0
+		sword_node.visible = true
+		sword_node.scale = Vector3.ONE * s
+		blade_len = _full_blade * s
+	set_weapon(i)
 
 
 func _make_materials() -> void:
