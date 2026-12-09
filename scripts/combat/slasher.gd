@@ -83,6 +83,7 @@ var _arc_bulge := 0.0
 const PROF_N := 24
 
 const LAST_RESORT_REACH := 0.3   # m, cant be reached even pulled in
+const FIST_REACH := 0.9   # m, a punch stops here
 var _over_time := 0.09
 var _grip := 0.0
 var punch := -1   # -1 sword, 0 jab, 1 hook, 2 uppercut
@@ -378,6 +379,13 @@ func blade_len() -> float:
 	if m != null and "blade_len" in m:
 		return float(m.get("blade_len"))
 	return 1.0
+
+
+func _fist_reach(hilt: Vector2, at: Vector2) -> Vector2:
+	var d := at - hilt
+	if d.length() > FIST_REACH:
+		return hilt + d.normalized() * FIST_REACH
+	return at
 
 
 func hero_pos() -> Vector3:
@@ -845,7 +853,12 @@ func _step_path(dt: float) -> void:
 	if _have_prev and cutting and dt > 0.0:
 		var speed := Vector2(line_w.x - _line_prev.x, line_w.z - _line_prev.z).length() / dt
 		if speed >= settings.min_cut_speed:
-			var poly := PackedVector2Array([_v2(_hilt_prev), _v2(_line_prev), _v2(line_w), _v2(hilt_w)])
+			var a := _v2(_line_prev)
+			var b := _v2(line_w)
+			if punch >= 0:
+				a = _fist_reach(_v2(_hilt_prev), a)
+				b = _fist_reach(_v2(hilt_w), b)
+			var poly := PackedVector2Array([_v2(_hilt_prev), a, b, _v2(hilt_w)])
 			var cut_dir := line_w - _line_prev
 			cut_dir.y = 0.0
 			_cut_poly(poly, cut_dir, speed)

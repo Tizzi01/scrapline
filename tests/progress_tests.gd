@@ -206,6 +206,7 @@ func _test_fists() -> void:
 	st.add(Vector3(0.0, 0, 1.4))
 	st.add(Vector3(1.2, 0, 0.8))
 	check("fists: a long curve is a hook", sl._punch_kind() == 1, str(sl._punch_kind()))
+	check("fists: a punch reaches 0.9 m, not the drawn line", sl._fist_reach(Vector2.ZERO, Vector2(3, 0)).is_equal_approx(Vector2(0.9, 0)))
 	st.reset()
 
 
