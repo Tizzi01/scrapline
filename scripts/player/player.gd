@@ -37,6 +37,7 @@ func _ready() -> void:
 		pivot.set_model(model_scene.instantiate() as Node3D)
 	if Loadout.fists():
 		pivot.model.call("go_fists")
+	pivot.model.call("set_weapon", 0 if Loadout.fists() else maxi(Loadout.picked, 1))
 
 
 static func ensure_actions() -> void:

@@ -184,6 +184,11 @@ func go_fists() -> void:
 	blade_len = 0.35   # the fist sits a forearm short of the line
 
 
+func set_weapon(i: int) -> void:
+	if swing_pose != null:
+		swing_pose.weapon = i
+
+
 func _make_materials() -> void:
 	body_mat = StandardMaterial3D.new()
 	body_mat.vertex_color_use_as_albedo = true

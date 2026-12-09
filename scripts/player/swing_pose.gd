@@ -20,6 +20,7 @@ var stance_on := false
 var roll := 0.0
 var lean_extra := 0.0
 var grip_target := 0.0
+var weapon := 0   # 0 fists, 1 sword, 2 big sword, 3 gun
 
 var w := 0.0                      # 0 animation, 1 full solve
 var root_off := Vector3.ZERO
@@ -150,6 +151,7 @@ func _process_modification_with_delta(delta: float) -> void:
 	if w < 0.05:
 		_clear_tip(sk, delta)
 	_measure(sk)
+	_weapon_pose(sk, 1.0 - w)
 
 
 func _rest() -> void:
@@ -173,6 +175,40 @@ func _rest() -> void:
 		f["planted"] = false
 		f.erase("to")
 	hinge.set("swing_hold", false)
+
+
+func _weapon_pose(sk: Skeleton3D, k: float) -> void:
+	if k < 0.001:
+		return
+	var pr := sk.get_bone_global_pose(bones["UpperArm.R"]).origin
+	var pl := sk.get_bone_global_pose(bones["UpperArm.L"]).origin
+	var x := (pr - pl).normalized()
+	var y := (sk.get_bone_global_pose(bones["Head"]).origin - sk.get_bone_global_pose(bones["Hips"]).origin).normalized()
+	var z := y.cross(x).normalized()
+	match weapon:
+		0:  # boxing
+			_rot(sk, "UpperArm.R", Quaternion(x, 0.8 * k))
+			_rot(sk, "LowerArm.R", Quaternion(x, 1.6 * k))
+			_rot(sk, "UpperArm.L", Quaternion(x, 0.8 * k))
+			_rot(sk, "LowerArm.L", Quaternion(x, 1.6 * k))
+			_rot(sk, "UpperArm.R", Quaternion(z, -0.5 * k))
+			_rot(sk, "UpperArm.L", Quaternion(z, 0.5 * k))
+			_rot(sk, "Chest", Quaternion(y, 0.35 * k))
+		1:  # two hands on the sword
+			_rot(sk, "UpperArm.R", Quaternion(x, 0.9 * k))
+			_rot(sk, "LowerArm.R", Quaternion(x, 0.5 * k))
+			_rot(sk, "UpperArm.L", Quaternion(x, 0.8 * k))
+			_rot(sk, "LowerArm.L", Quaternion(x, 1.0 * k))
+			_rot(sk, "UpperArm.L", Quaternion(z, 0.6 * k))
+			_rot(sk, "UpperArm.R", Quaternion(z, -0.5 * k))
+		2:  # over the shoulder
+			_rot(sk, "UpperArm.R", Quaternion(x, 1.6 * k))
+			_rot(sk, "LowerArm.R", Quaternion(x, -3.9 * k))
+			_rot(sk, "Hand.R", Quaternion(x, 3.0 * k))
+			_rot(sk, "Chest", Quaternion(y, -0.3 * k))
+		3:  # gun at the hip
+			_rot(sk, "UpperArm.R", Quaternion(x, 1.3 * k))
+			_rot(sk, "UpperArm.L", Quaternion(x, -0.3 * k))
 
 
 static func _spring(x: float, v: float, target: float, om: float, z: float, dt: float) -> Vector2:

@@ -347,6 +347,7 @@ func _show_slot() -> void:
 	gun.visible = slot == 3
 	_silhouette(blade, not own)
 	_silhouette(gun, not own)
+	hero.set_weapon(slot)
 	var txt: String = Loadout.name_of(slot)
 	if Loadout.soon(slot):
 		txt += "   SOON"
