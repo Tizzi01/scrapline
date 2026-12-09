@@ -3,9 +3,6 @@ extends Control
 
 const SCENES := {
 	"CHAPTERS": "",
-	"JUNKYARD": "res://scenes/main.tscn",
-	"FOUNDRY": "res://scenes/main3.tscn",
-	"POWERS LAB": "res://scenes/main2.tscn",
 	"PLAYGROUND": "res://scenes/main4.tscn",
 }
 const COVER := [
@@ -48,13 +45,8 @@ func _ready() -> void:
 	_build_bottom()
 	_build_slot()
 	play_panel = _panel("PlayPanel", "WHERE TO", SCENES.keys(), _go)
-	shop_panel = _panel("ShopPanel", "SHOP   %d SCRAP" % Wallet.balance(), ["BIG SWORD   soon", "BIG GUN   soon", "KATANA SKINS   soon", "PLAYER SKINS   soon", "NEW POWERS   soon"], _soon)
+	shop_panel = _panel("ShopPanel", "SHOP", ["NOT HERE YET"], _soon)
 	chapters_panel = _chapters()
-	katana_btn = _button(shop_panel.get_node("Box"), "Katana", "", 32)
-	katana_btn.custom_minimum_size = Vector2(560, 100)
-	katana_btn.pressed.connect(_buy)
-	shop_panel.get_node("Box").move_child(katana_btn, 1)
-	_refresh_shop()
 	resized.connect(_layout)
 	_layout()
 
@@ -166,7 +158,7 @@ func _build_bottom() -> void:
 	row.name = "Row"
 	row.add_theme_constant_override("separation", 20)
 	bottom.add_child(row)
-	for n in ["SHOP", "SKINS", "POWERS"]:
+	for n in ["SHOP"]:
 		var b := _button(row, n.capitalize(), n, 28)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.custom_minimum_size = Vector2(0, 96)
@@ -180,7 +172,14 @@ func _button(parent: Control, n: String, text: String, size: int, plates := 4.0,
 	b.add_theme_font_size_override("font_size", size)
 	b.focus_mode = Control.FOCUS_NONE
 	parent.add_child(b)
-	ScrapLook.button(b, float(parent.get_child_count()), plates, tint)
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = Color(0.2, 0.45, 0.85)
+	sb.set_corner_radius_all(6)
+	b.add_theme_stylebox_override("normal", sb)
+	var sb2 := sb.duplicate()
+	sb2.bg_color = Color(0.3, 0.55, 0.95)
+	b.add_theme_stylebox_override("hover", sb2)
+	b.add_theme_stylebox_override("pressed", sb2)
 	return b
 
 
@@ -281,14 +280,13 @@ func _layout() -> void:
 func _chapters() -> Control:
 	var dim := _panel("ChaptersPanel", "CHAPTERS", [], _go)
 	var box := dim.get_node("Box") as VBoxContainer
-	for ch in Levels.CHAPTERS.size():
-		var open := Levels.chapter_open(ch)
-		var b := _button(box, "Chapter%d" % ch, "", 34, 6.0 if open else 3.0, UIStyle.accent().darkened(0.3) if open else Color(0.3, 0.28, 0.27))
-		b.text = "%s\nCHAPTER %d, %d LEVELS" % [Levels.CHAPTERS[ch][0], ch + 1, Levels.PER_CHAPTER] if open else "CHAPTER %d   LOCKED" % (ch + 1)
-		b.custom_minimum_size = Vector2(560, 220 if open else 84)
+	for ch in 5:
+		var open := ch == 0
+		var b := _button(box, "Chapter%d" % ch, "", 34)
+		b.text = "CHAPTER %d   %s" % [ch + 1, Levels.CHAPTERS[0][0] if open else "NOT HERE YET"]
+		b.custom_minimum_size = Vector2(560, 100)
 		b.disabled = not open
 		b.pressed.connect(_open_chapter.bind(ch))
-		if open: _build_cover(b)
 	box.move_child(box.get_node("Back"), box.get_child_count() - 1)
 	levels_panel = _panel("LevelsPanel", Levels.CHAPTERS[0][0], [], _go)
 	_level_rows(levels_panel.get_node("Box") as VBoxContainer, 0)

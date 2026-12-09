@@ -146,7 +146,7 @@ func _test_lobby() -> void:
 	play.pressed.emit()
 	await get_tree().process_frame
 	check("lobby: play opens the where to list", lobby.get_node("PlayPanel").visible)
-	check("lobby: the list has the junkyard", lobby.get_node_or_null("PlayPanel/Box/Junkyard") != null)
+	check("lobby: the list has chapters and the playground", lobby.get_node_or_null("PlayPanel/Box/Chapters") != null and lobby.get_node_or_null("PlayPanel/Box/Playground") != null)
 	lobby.get_node("Bottom/Row/Shop").pressed.emit()
 	await get_tree().process_frame
 	check("lobby: shop opens and play closes", lobby.get_node("ShopPanel").visible and not lobby.get_node("PlayPanel").visible)
@@ -213,12 +213,9 @@ func _test_shop() -> void:
 	var lobby: Control = load("res://scenes/menu.tscn").instantiate()
 	add_child(lobby)
 	await get_tree().process_frame
-	var btn := lobby.get_node("ShopPanel/Box/Katana") as Button
-	check("shop: the katana row waits for level 2", btn.text == "KATANA   LEVEL 2", btn.text)
+	check("shop: the shop page only says not here yet", lobby.get_node_or_null("ShopPanel/Box/Not Here Yet") != null and lobby.get_node_or_null("ShopPanel/Box/Katana") == null)
 	Wallet.add(60)
 	check("shop: level 2 with the scrap buys the katana", Loadout.buy(1, 2) and Loadout.owned(1))
-	lobby._refresh_shop()
-	check("shop: the row says owned", btn.text == "KATANA   OWNED" and btn.disabled, btn.text)
 	lobby.queue_free()
 
 
@@ -228,9 +225,9 @@ func _test_pages() -> void:
 	await get_tree().process_frame
 	var c0 := lobby.get_node("ChaptersPanel/Box/Chapter0") as Button
 	var c1 := lobby.get_node("ChaptersPanel/Box/Chapter1") as Button
-	check("chapters: the junkyard is open, chapter 2 is locked", not c0.disabled and c1.disabled and c1.text.ends_with("LOCKED"))
+	check("chapters: the junkyard is open, chapter 2 is locked", not c0.disabled and c1.disabled)
 	check("chapters: four chapters", lobby.get_node_or_null("ChaptersPanel/Box/Chapter3") != null)
-	check("chapters: the junkyard tile shows a cover", c0.get_node_or_null("Cover") != null)
+	check("chapters: chapter 2 says not here yet", c1.text.ends_with("NOT HERE YET"), c1.text)
 	var l1 := lobby.get_node("LevelsPanel/Box/L1") as Button
 	var l2 := lobby.get_node("LevelsPanel/Box/L2") as Button
 	check("levels: level 1 open with its kill target, level 2 soon", not l1.disabled and l1.text == "LEVEL 1   10 KILLS" and l2.disabled and l2.text.ends_with("SOON"), l1.text)
