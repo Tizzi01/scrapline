@@ -191,7 +191,7 @@ func _hint_text() -> String:
 	var slo := "ON" if slow else "off"
 	var gd := "ON" if god else "off"
 	var hd := "ON" if hold else "off"
-	return "E spawn 4   X clear   R reset   C free cooldowns %s   M slow %s   I no damage %s   F hold robots %s   P hide HUD   G fill overdrive   Q overdrive   T rush   K combo challenge   H help" % [free, slo, gd, hd]
+	return "E spawn 4   X clear   R reset   C free cooldowns %s   M slow %s   I no damage %s   F hold robots %s   P hide HUD   G fill overdrive   Q overdrive   T rush   K combo challenge" % [free, slo, gd, hd]
 
 
 func _exit_tree() -> void:

@@ -45,7 +45,6 @@
 [ext_resource type="Script" uid="uid://blhmib7s47ebo" path="res://scripts/powers/hit_sparks.gd" id="43_hs"]
 [ext_resource type="Script" uid="uid://cwvllobdwqjby" path="res://scripts/powers/multi_kill.gd" id="44_mk"]
 [ext_resource type="Script" uid="uid://b7v4q08g1ofto" path="res://scripts/powers/combo_hints.gd" id="45_ch"]
-[ext_resource type="Script" uid="uid://j4gib8u0s3bu" path="res://scripts/powers/power_help.gd" id="46_ph"]
 [ext_resource type="Script" uid="uid://bt8o205x535gc" path="res://scripts/powers/shield_power.gd" id="47_sh"]
 [ext_resource type="Script" uid="uid://dcetk8pkvi2hu" path="res://scripts/powers/power_tuning.gd" id="48_pt"]
 [ext_resource type="Script" uid="uid://ctpwa04x4wdbt" path="res://scripts/powers/rush_mode.gd" id="49_rm"]
@@ -191,9 +190,6 @@ script = ExtResource("44_mk")
 
 [node name="ComboHints" type="Node" parent="Powers" unique_id=1829662540]
 script = ExtResource("45_ch")
-
-[node name="PowerHelp" type="Node" parent="Powers" unique_id=1713985562]
-script = ExtResource("46_ph")
 
 [node name="PowerTuning" type="Node" parent="Powers" unique_id=1003270757]
 script = ExtResource("48_pt")

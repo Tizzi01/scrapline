@@ -530,7 +530,6 @@ func _test_hud_buttons() -> void:
 	if shield != null and shield.btn != null:
 		var key_lbl := shield.btn.get_node_or_null("KeyLbl") as Label
 		check("hud: shield button shows key 0", key_lbl != null and key_lbl.text == "0")
-	check("hud: ? help button exists", layer.get_node_or_null("HelpButton") != null)
 	var stick := layer.get_node_or_null("Stick") as FloatStick
 	var grid_wrap := layer.get_node_or_null("PowerButtons") as Control
 	if stick != null and grid_wrap != null:
