@@ -72,9 +72,7 @@ func set_progress(p: float) -> void:
 
 
 func set_step(text: String) -> void:
-	steps_seen.append(text)
-	if step_label != null:
-		step_label.text = text
+	steps_seen.append(text)   # the bar alone on screen, the words only go to the log
 
 
 func _process(delta: float) -> void:

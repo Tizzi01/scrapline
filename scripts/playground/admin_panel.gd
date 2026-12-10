@@ -95,7 +95,7 @@ func press(id: String) -> void:
 		"weapon":
 			var p := get_tree().current_scene.get_node_or_null("Player")
 			if p != null:
-				Loadout.pick(wrapi(Loadout.picked + 1, 0, 4))
+				Loadout.picked = wrapi(Loadout.picked + 1, 0, 4)   # the yard lets you try the locked ones too
 				p.pivot.model.call("go_weapon", Loadout.picked)
 		"lobby":
 			get_tree().change_scene_to_file("res://scenes/menu.tscn")
@@ -380,6 +380,18 @@ func _build(layer: CanvasLayer) -> void:
 
 	layer.add_child(bar)
 
+	# big one under the hearts, same spot as in a level
+	var back := Button.new()
+	back.name = "Back"
+	back.text = "LOBBY"
+	back.theme = UIStyle.gui_theme()
+	back.custom_minimum_size = Vector2(200, 90)
+	back.offset_left = 16
+	back.offset_top = 200
+	back.focus_mode = Control.FOCUS_NONE
+	back.pressed.connect(press.bind("lobby"))
+	layer.add_child(back)
+
 	bar.anchor_left = 0.5
 	bar.anchor_right = 0.5
 	bar.anchor_top = 0.0
@@ -397,6 +409,7 @@ func _build(layer: CanvasLayer) -> void:
 		var n := scene.get_node_or_null(path)
 		if n != null and n.get("blockers") is Array:
 			(n.get("blockers") as Array).append(bar)
+			(n.get("blockers") as Array).append(back)
 	_refresh()
 
 
