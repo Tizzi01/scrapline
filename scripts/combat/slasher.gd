@@ -1153,8 +1153,9 @@ func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3, speed: float) -
 	last_hit_speed = speed
 
 	var hi := settings.hit_impact
-	juice.hitstop(settings.hitstop_ms * hi * clampf(0.5 + 0.5 * k, 0.6, 1.5))
-	juice.shake(settings.shake * hi * k * (1.6 if res == "kill" else 1.0), settings.shake_time, dir)
+	var wf := 0.7 if Loadout.picked == 0 else (1.4 if Loadout.picked == 2 else 1.0)
+	juice.hitstop(settings.hitstop_ms * hi * wf * clampf(0.5 + 0.5 * k, 0.6, 1.5))
+	juice.shake(settings.shake * hi * wf * k * (1.6 if res == "kill" else 1.0), settings.shake_time, dir)
 	_impact(at, res == "kill", k, Color(0, 0, 0, 0), clampf(0.6 + 0.4 * hi, 0.4, 1.6))
 	if res == "kill":
 		kills += 1
