@@ -1159,6 +1159,7 @@ func _resolve(d: CyborgDummy, hits: Array[String], dir: Vector3, speed: float) -
 	if res == "kill":
 		kills += 1
 		juice.slowmo(settings.kill_slowmo, settings.kill_slowmo_time)
+		_impact(at, true, k, Color(1, 0.95, 0.8, 1), 1.4, 0.18)
 	cut.emit(d, res)
 
 
