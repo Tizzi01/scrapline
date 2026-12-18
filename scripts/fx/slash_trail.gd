@@ -89,8 +89,8 @@ func _process(delta: float) -> void:
 		var m0 := h0.lerp(t0, 0.8)
 		var m1 := h1.lerp(t1, 0.8)
 		var ca := Color(th.slash_trail, 0.0)
-		_quad(h0, m0, m1, h1, ca, Color(th.slash_trail, 0.9 * pow(ka, 1.3)),
-				Color(th.slash_trail, 0.9 * pow(kb, 1.3)), ca)
+		_quad(h0, m0, m1, h1, ca, Color(th.slash_trail, 0.9 * pow(ka, 0.8)),
+				Color(th.slash_trail, 0.9 * pow(kb, 0.8)), ca)
 		_quad(m0, t0, t1, m1, Color(th.slash_core, ka), Color(th.slash_core, 0.6 * ka),
 				Color(th.slash_core, 0.6 * kb), Color(th.slash_core, kb))
 
