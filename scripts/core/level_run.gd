@@ -74,7 +74,13 @@ func _process(dt: float) -> void:
 	_spawn_t += dt
 	if _spawn_t > 4.0 and _spawner != null and _spawner.all().size() < 3:
 		_spawn_t = 0.0
-		_spawner.spawn_walker(_player.global_position + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-2.0, 4.0)), 1 if level >= 3 and randi() % 3 == 0 else 0)
+		var at := _player.global_position + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-2.0, 4.0))
+		var kind := 0
+		if level >= 3:
+			kind = [0, 0, 1, 2, 3][randi() % 5]
+		elif level >= 2 and randi() % 4 == 0:
+			kind = 2
+		_spawner.spawn_walker(at, kind)
 
 
 func _pick(s: Node3D) -> void:

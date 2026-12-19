@@ -46,7 +46,13 @@ func all() -> Array[CyborgDummy]:
 
 
 func _make(at: Vector3, kind := 0) -> CyborgDummy:
-	var d: CyborgDummy = ChargerBot.new() if kind == 1 else CyborgDummy.new()
+	var d: CyborgDummy = CyborgDummy.new()
+	if kind == 1:
+		d = ChargerBot.new()
+	elif kind == 2:
+		d = RangedBot.new()
+	elif kind == 3:
+		d = ShieldBot.new()
 	d.name = "CyborgDummy"
 	d.settings = settings
 	d.goo = goo
