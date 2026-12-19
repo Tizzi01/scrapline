@@ -209,6 +209,13 @@ func _finish() -> void:
 	head.add_theme_font_size_override("font_size", 56)
 	head.add_theme_color_override("font_color", STAR_COL)
 	box.add_child(head)
+	if level < Levels.PER_CHAPTER:
+		var nx := Button.new()
+		nx.name = "NextLevel"
+		nx.text = "NEXT LEVEL"
+		nx.custom_minimum_size = Vector2(500, 110)
+		nx.pressed.connect(_next)
+		box.add_child(nx)
 	var next := Button.new()
 	next.name = "Next"
 	next.text = "BACK TO LOBBY"
@@ -218,6 +225,11 @@ func _finish() -> void:
 	var layer := get_node_or_null("../HUD/Combat")
 	if layer != null: layer.add_child(dim)
 	else: add_child(dim)
+
+
+func _next() -> void:
+	Levels.pending = level + 1
+	get_tree().reload_current_scene()
 
 
 func _lobby() -> void:
