@@ -53,6 +53,8 @@ func _make(at: Vector3, kind := 0) -> CyborgDummy:
 		d = RangedBot.new()
 	elif kind == 3:
 		d = ShieldBot.new()
+	elif kind == 4:
+		d = BomberBot.new()
 	d.name = "CyborgDummy"
 	d.settings = settings
 	d.goo = goo

@@ -83,6 +83,7 @@ func _process(dt: float) -> void:
 		if level >= 2: pool.append(2)
 		if level >= 3: pool.append(1)
 		if level >= 4: pool.append(3)
+		if level >= 4: pool.append(4)
 		var kind: int = pool[randi() % pool.size()]
 		_intro(kind)
 		_spawner.spawn_walker(at, kind)
@@ -162,7 +163,7 @@ func _intro(kind: int) -> void:
 	if kind == 0 or _seen.has(kind):
 		return
 	_seen[kind] = true
-	var names := {1: "CHARGER\nit rushes, step aside", 2: "GUNNER\nclose the distance", 3: "SHIELD BOT\nhit it from behind"}
+	var names := {1: "CHARGER\nit rushes, step aside", 2: "GUNNER\nclose the distance", 3: "SHIELD BOT\nhit it from behind", 4: "BOMBER\ncut it before it blows"}
 	_banner(names.get(kind, ""), Color(1.0, 0.5, 0.35))
 
 
