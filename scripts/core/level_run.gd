@@ -72,14 +72,14 @@ func _process(dt: float) -> void:
 		s.position.y = 0.9 + sin(_t * 3.0 + s.position.x) * 0.15
 		if s.global_position.distance_to(_player.global_position + Vector3.UP * 0.9) < 1.1: _pick(s)
 	_spawn_t += dt
-	if _spawn_t > 4.0 and _spawner != null and _spawner.all().size() < 3:
+	if _spawn_t > 4.0 and _spawner != null and _spawner.all().size() < 2 + level:
 		_spawn_t = 0.0
 		var at := _player.global_position + Vector3(randf_range(-4.0, 4.0), 0.0, randf_range(-2.0, 4.0))
-		var kind := 0
-		if level >= 3:
-			kind = [0, 0, 1, 2, 3][randi() % 5]
-		elif level >= 2 and randi() % 4 == 0:
-			kind = 2
+		var pool := [0]
+		if level >= 2: pool.append(2)
+		if level >= 3: pool.append(1)
+		if level >= 4: pool.append(3)
+		var kind: int = pool[randi() % pool.size()]
 		_spawner.spawn_walker(at, kind)
 
 

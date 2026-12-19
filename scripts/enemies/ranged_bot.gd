@@ -5,6 +5,23 @@ extends CyborgDummy
 var _cool := 1.5
 
 
+func _ready() -> void:
+	super()
+	var m := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.16
+	sm.height = 0.32
+	m.mesh = sm
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Color(0.8, 0.3, 1.0)
+	mat.emission_enabled = true
+	mat.emission = Color(0.7, 0.2, 0.9)
+	m.material_override = mat
+	model.add_child(m)
+	m.position = Vector3(0, 1.55, 0)
+
+
 func _walk(delta: float) -> void:
 	var p := get_node_or_null("../../Player") as Node3D
 	if p == null:

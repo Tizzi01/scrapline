@@ -3,7 +3,7 @@ extends RefCounted
 
 const SAVE_PATH := "user://levels.cfg"
 const CHAPTERS := [["JUNKYARD", "res://scenes/main.tscn"], ["FOUNDRY", "res://scenes/main3.tscn"], ["DOCKS", ""], ["CRUSHER", ""]]
-const PER_CHAPTER := 3
+const PER_CHAPTER := 5
 const STARS := 3
 
 static var chapter := 0

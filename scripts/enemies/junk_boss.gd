@@ -16,6 +16,7 @@ const HIT_R := {"Head": 0.9, "ArmL": 0.8, "ArmR": 0.8, "LegL": 0.7, "LegR": 0.7}
 
 var alive := true
 var breaks := 0
+var _rage := 1.0
 var player: Node3D
 var health: HingeHealth
 var limbs := {}
@@ -107,6 +108,8 @@ func _break(n: String, dir: Vector3) -> void:
 	var limb: Dictionary = limbs[n]
 	limb["on"] = false
 	breaks += 1
+	if breaks >= 3 and _rage < 1.4:
+		_enrage()
 	Wallet.add(3)   # a limb is worth a bit
 	var at: Vector3 = limb["node"].global_position
 	var d := Vector3(dir.x, 0, dir.z)
@@ -194,6 +197,22 @@ func _snap(n: String, i: int) -> void:
 	Sfx.play_at(self, "clang", limb["node"].global_position)
 
 
+func _enrage() -> void:
+	_rage = 1.6
+	var j := _juice()
+	if j != null:
+		j.shake(0.8, 0.6)
+		j.hitstop(120.0)
+	Sfx.play_at(self, "clang", global_position + Vector3.UP * 3.0)
+	for n in limbs.keys():
+		for b in limbs[n]["bits"]:
+			var mat = b.get("material")
+			if mat is StandardMaterial3D:
+				mat.emission_enabled = true
+				mat.emission = Color(1.0, 0.15, 0.1)
+				mat.emission_energy_multiplier = 1.4
+
+
 func _fight(dt: float) -> void:
 	if player == null: return
 	var to := player.global_position - global_position
@@ -210,13 +229,13 @@ func _fight(dt: float) -> void:
 	var legs: bool = limbs["LegL"]["on"] and limbs["LegR"]["on"]
 	if dist > swing_range * 0.8:
 		var k := 1.0 if legs else 0.45
-		global_position += to.normalized() * speed * k * dt
+		global_position += to.normalized() * speed * k * _rage * dt
 		_bob += dt * 6.0 * k
 		$Body.position.y = 2.4 + absf(sin(_bob)) * 0.12
 	elif _cool <= 0.0 and (limbs["ArmL"]["on"] or limbs["ArmR"]["on"]):
 		_swing = 0.8
 		_hit_done = false
-		_cool = 2.5
+		_cool = 2.5 / _rage
 		Sfx.play_at(self, "swing", global_position + Vector3.UP * 3.0)
 
 
