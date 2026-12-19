@@ -17,6 +17,7 @@ var _spawner: DummySpawner
 var _label: Label
 var _t := 0.0
 var _spawn_t := 0.0
+var _seen := {}
 
 
 func _ready() -> void:
@@ -33,6 +34,7 @@ func begin(lv: int) -> void:
 	kills = 0
 	picked = 0
 	done = false
+	_seen.clear()
 	for s in stars:
 		s.queue_free()
 	stars.clear()
@@ -45,6 +47,8 @@ func begin(lv: int) -> void:
 	if lv == Levels.PER_CHAPTER: _spawn_boss()
 	_build_hud()
 	_refresh()
+	if boss != null:
+		_banner("JUNK BOSS\nbreak every limb", Color(1.0, 0.35, 0.3))
 
 
 func _watch(r: Node) -> void:
@@ -80,6 +84,7 @@ func _process(dt: float) -> void:
 		if level >= 3: pool.append(1)
 		if level >= 4: pool.append(3)
 		var kind: int = pool[randi() % pool.size()]
+		_intro(kind)
 		_spawner.spawn_walker(at, kind)
 
 
@@ -151,6 +156,36 @@ func _build_hud() -> void:
 
 func _refresh() -> void:
 	if _label != null: _label.text = "LEVEL %d   SCRAP %d ROBOTS   %d / %d" % [level, needed, kills, needed] + ("   BOSS" if boss != null else "")
+
+
+func _intro(kind: int) -> void:
+	if kind == 0 or _seen.has(kind):
+		return
+	_seen[kind] = true
+	var names := {1: "CHARGER\nit rushes, step aside", 2: "GUNNER\nclose the distance", 3: "SHIELD BOT\nhit it from behind"}
+	_banner(names.get(kind, ""), Color(1.0, 0.5, 0.35))
+
+
+func _banner(text: String, col: Color) -> void:
+	var layer := get_node_or_null("../HUD/Combat")
+	if layer == null:
+		return
+	var lb := Label.new()
+	lb.text = text
+	lb.set_anchors_preset(Control.PRESET_CENTER)
+	lb.position = Vector2(-320, -30)
+	lb.size = Vector2(640, 120)
+	lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lb.add_theme_font_size_override("font_size", 38)
+	lb.add_theme_color_override("font_color", col)
+	lb.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05))
+	lb.add_theme_constant_override("outline_size", 10)
+	lb.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(lb)
+	var tw := create_tween()
+	tw.tween_interval(1.7)
+	tw.tween_property(lb, "modulate:a", 0.0, 0.6)
+	tw.tween_callback(lb.queue_free)
 
 
 func _finish() -> void:
