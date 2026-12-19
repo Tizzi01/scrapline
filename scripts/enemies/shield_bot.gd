@@ -2,6 +2,8 @@ class_name ShieldBot
 extends CyborgDummy
 # shield on its front, only cuttable from behind
 
+var _shield_mat: StandardMaterial3D
+
 
 func _ready() -> void:
 	super()
@@ -13,6 +15,7 @@ func _ready() -> void:
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.albedo_color = Color(0.55, 0.58, 0.68)
 	sh.material_override = m
+	_shield_mat = m
 	model.add_child(sh)
 	sh.position = Vector3(0, 0.7, 0.72)
 
@@ -39,5 +42,15 @@ func apply_cut(hits: Array[String], dir: Vector3, power := 1.0) -> String:
 		to.y = 0.0
 		var fwd := Vector3(sin(rotation.y), 0.0, cos(rotation.y))
 		if to.normalized().dot(fwd) > 0.25:
+			_block()
 			return ""
 	return super(hits, dir, power)
+
+
+func _block() -> void:
+	Sfx.play_at(self, "clang", global_position + Vector3.UP * 1.0)
+	if _shield_mat != null:
+		_shield_mat.emission_enabled = true
+		_shield_mat.emission = Color(1.0, 0.95, 0.8)
+		var tw := create_tween()
+		tw.tween_property(_shield_mat, "emission_energy_multiplier", 0.0, 0.25).from(3.0)

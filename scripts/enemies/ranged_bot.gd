@@ -54,3 +54,4 @@ func _fire(p: Node3D) -> void:
 	orb.target = p
 	get_parent().add_child(orb)
 	orb.global_position = from + orb.dir * 0.5
+	Sfx.play_at(self, "swing", from)
