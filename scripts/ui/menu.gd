@@ -275,6 +275,7 @@ func _refresh_shop() -> void:
 			b.disabled = true
 		else:
 			b.text = "%s   LV %d/%d   %d SCRAP" % [nm, lv, Upgrades.MAX_LV, pr]
+			b.modulate = Color(1, 1, 1) if pr <= Wallet.balance() else Color(0.55, 0.55, 0.55)
 
 
 func _buy_up(key: String) -> void:
