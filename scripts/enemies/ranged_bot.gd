@@ -3,6 +3,7 @@ extends CyborgDummy
 # backs off and lobs orbs, makes you close the gap
 
 var _cool := 1.5
+var _mark: StandardMaterial3D
 
 
 func _ready() -> void:
@@ -18,6 +19,7 @@ func _ready() -> void:
 	mat.emission_enabled = true
 	mat.emission = Color(0.7, 0.2, 0.9)
 	m.material_override = mat
+	_mark = mat
 	model.add_child(m)
 	m.position = Vector3(0, 1.55, 0)
 
@@ -42,6 +44,9 @@ func _walk(delta: float) -> void:
 	if dir.length() > 0.1:
 		rotation.y = atan2(dir.x, dir.z)
 	_cool -= delta
+	if _mark != null:
+		var charge := clampf(1.0 - _cool / 0.6, 0.0, 1.0) if d < 12.0 else 0.0
+		_mark.emission_energy_multiplier = 1.0 + charge * 4.0
 	if _cool <= 0.0 and d < 12.0 and dazed <= 0.0:
 		_cool = 2.2
 		_fire(p)
