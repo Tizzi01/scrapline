@@ -52,6 +52,8 @@ func begin(lv: int) -> void:
 	_refresh()
 	if boss != null:
 		_banner("JUNK BOSS\nbreak every limb", Color(1.0, 0.35, 0.3))
+	else:
+		_banner("LEVEL %d" % lv, STAR_COL)
 
 
 func _watch(r: Node) -> void:
