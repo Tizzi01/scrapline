@@ -270,7 +270,7 @@ func _corner_buttons() -> void:
 	row.offset_left = 16
 	row.offset_top = 200
 	row.process_mode = Node.PROCESS_MODE_ALWAYS
-	for t in ["PAUSE", "LOBBY"]:
+	for t in ["PAUSE", "RESTART", "LOBBY"]:
 		var b := Button.new()
 		b.text = t
 		b.name = t.capitalize()
@@ -285,6 +285,11 @@ func _corner(b: Button) -> void:
 	if b.text == "LOBBY":
 		get_tree().paused = false
 		_lobby()
+		return
+	if b.text == "RESTART":
+		get_tree().paused = false
+		Levels.pending = level
+		get_tree().reload_current_scene()
 		return
 	get_tree().paused = not get_tree().paused
 	b.text = "GO" if get_tree().paused else "PAUSE"
