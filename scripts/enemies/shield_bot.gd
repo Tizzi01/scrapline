@@ -44,7 +44,10 @@ func apply_cut(hits: Array[String], dir: Vector3, power := 1.0) -> String:
 		if to.normalized().dot(fwd) > 0.25:
 			_block()
 			return ""
-	return super(hits, dir, power)
+	var res := super(hits, dir, power)
+	if res == "part":
+		dazed = maxf(dazed, 0.6)
+	return res
 
 
 func _block() -> void:
