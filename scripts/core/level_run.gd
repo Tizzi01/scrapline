@@ -305,6 +305,8 @@ func _on_boss() -> void:
 func _on_hp(hp: int, mx: int) -> void:
 	if _hp != null:
 		_hp.text = "HP %d / %d" % [hp, mx]
+		var frac := clampf(float(hp) / float(maxi(1, mx)), 0.0, 1.0)
+		_hp.add_theme_color_override("font_color", Color(0.3, 0.9, 0.4).lerp(Color(1.0, 0.25, 0.2), 1.0 - frac))
 
 
 func _warn(at: Vector3, kind: int) -> void:
