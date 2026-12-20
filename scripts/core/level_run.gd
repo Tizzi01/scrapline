@@ -221,7 +221,7 @@ func _finish() -> void:
 	box.add_theme_constant_override("separation", 24)
 	dim.add_child(box)
 	var head := Label.new()
-	head.text = "LEVEL %d CLEAR\n%d ROBOTS SCRAPPED" % [level, kills]
+	head.text = "CHAPTER CLEAR\nthe junkyard is yours" if level >= Levels.PER_CHAPTER else "LEVEL %d CLEAR\n%d ROBOTS SCRAPPED" % [level, kills]
 	head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	head.add_theme_font_size_override("font_size", 56)
 	head.add_theme_color_override("font_color", STAR_COL)
