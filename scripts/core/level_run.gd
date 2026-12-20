@@ -88,8 +88,7 @@ func _process(dt: float) -> void:
 		if level >= 4: pool.append(3)
 		if level >= 4: pool.append(4)
 		var kind: int = pool[randi() % pool.size()]
-		_intro(kind)
-		_spawner.spawn_walker(at, kind)
+		_warn(at, kind)
 
 
 func _pick(s: Node3D) -> void:
@@ -306,3 +305,29 @@ func _on_boss() -> void:
 func _on_hp(hp: int, mx: int) -> void:
 	if _hp != null:
 		_hp.text = "HP %d / %d" % [hp, mx]
+
+
+func _warn(at: Vector3, kind: int) -> void:
+	var ring := TorusMesh.new()
+	ring.inner_radius = 0.5
+	ring.outer_radius = 0.75
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.0, 0.4, 0.25, 0.85)
+	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var mi := MeshInstance3D.new()
+	mi.mesh = ring
+	mi.material_override = m
+	add_child(mi)
+	mi.global_position = Vector3(at.x, 0.1, at.z)
+	var tw := create_tween()
+	tw.tween_property(mi, "scale", Vector3(1.6, 1.0, 1.6), 0.6).from(Vector3(0.5, 1.0, 0.5))
+	tw.parallel().tween_property(m, "albedo_color:a", 0.0, 0.6)
+	tw.tween_callback(_spawn_done.bind(at, kind, mi))
+
+func _spawn_done(at: Vector3, kind: int, ring: Node3D) -> void:
+	ring.queue_free()
+	if _spawner == null or done:
+		return
+	_intro(kind)
+	_spawner.spawn_walker(at, kind)
