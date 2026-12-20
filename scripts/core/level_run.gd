@@ -18,6 +18,7 @@ var _label: Label
 var _t := 0.0
 var _spawn_t := 0.0
 var _seen := {}
+var _scrap0 := 0
 
 
 func _ready() -> void:
@@ -32,6 +33,7 @@ func begin(lv: int) -> void:
 	level = lv
 	needed = Levels.kills_needed(lv)
 	kills = 0
+	_scrap0 = Wallet.balance()
 	picked = 0
 	done = false
 	_seen.clear()
@@ -209,6 +211,13 @@ func _finish() -> void:
 	head.add_theme_font_size_override("font_size", 56)
 	head.add_theme_color_override("font_color", STAR_COL)
 	box.add_child(head)
+	var earned := Wallet.balance() - _scrap0
+	var scrap := Label.new()
+	scrap.text = "+%d SCRAP  (TOTAL %d)" % [earned, Wallet.balance()]
+	scrap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	scrap.add_theme_font_size_override("font_size", 34)
+	scrap.add_theme_color_override("font_color", STAR_COL)
+	box.add_child(scrap)
 	if level < Levels.PER_CHAPTER:
 		var nx := Button.new()
 		nx.name = "NextLevel"
