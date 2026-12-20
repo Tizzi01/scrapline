@@ -225,7 +225,7 @@ func _test_shop() -> void:
 	var lobby: Control = load("res://scenes/menu.tscn").instantiate()
 	add_child(lobby)
 	await get_tree().process_frame
-	check("shop: the shop page only says not here yet", lobby.get_node_or_null("ShopPanel/Box/Not Here Yet") != null and lobby.get_node_or_null("ShopPanel/Box/Katana") == null)
+	check("shop: the shop sells upgrades now", lobby.get_node_or_null("ShopPanel/Box/ShopScrap") != null and lobby.get_node_or_null("ShopPanel/Box/Not Here Yet") == null)
 	Wallet.add(60)
 	check("shop: level 2 with the scrap buys the katana", Loadout.buy(1, 2) and Loadout.owned(1))
 	Wallet.add(400)
