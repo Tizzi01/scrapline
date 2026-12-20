@@ -19,6 +19,8 @@ func _walk(delta: float) -> void:
 		velocity = _aim * settings.walk_speed * 5.0 * slow_k
 		move_and_slide()
 		position.y = 0.0
+		if _rush <= 0.0:
+			dazed = 0.5
 		return
 	if _wind > 0.0:
 		_wind -= delta
