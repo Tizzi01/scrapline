@@ -31,6 +31,9 @@ func _walk(delta: float) -> void:
 	velocity = dir * settings.walk_speed * 0.8 * slow_k if to.length() > 1.6 else Vector3.ZERO
 	move_and_slide()
 	position.y = 0.0
+	var hh := p.get_node_or_null("HingeHealth") as HingeHealth
+	if hh != null and to.length() < 1.9:
+		hh.take_hit(1, dir)
 	if dir.length() > 0.1:
 		rotation.y = atan2(dir.x, dir.z)
 
