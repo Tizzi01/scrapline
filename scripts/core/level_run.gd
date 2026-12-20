@@ -238,6 +238,12 @@ func _finish() -> void:
 	scrap.add_theme_font_size_override("font_size", 34)
 	scrap.add_theme_color_override("font_color", STAR_COL)
 	box.add_child(scrap)
+	var stars_lb := Label.new()
+	stars_lb.text = "STARS %d / %d" % [picked, Levels.STARS]
+	stars_lb.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stars_lb.add_theme_font_size_override("font_size", 30)
+	stars_lb.add_theme_color_override("font_color", STAR_COL)
+	box.add_child(stars_lb)
 	if level < Levels.PER_CHAPTER:
 		var nx := Button.new()
 		nx.name = "NextLevel"
