@@ -21,6 +21,9 @@ func _ready() -> void:
 	m.emission = Color(0.7, 0.2, 0.9)
 	mi.material_override = m
 	add_child(mi)
+	var tw := create_tween().set_loops()
+	tw.tween_property(mi, "scale", Vector3.ONE * 1.3, 0.3)
+	tw.tween_property(mi, "scale", Vector3.ONE * 0.85, 0.3)
 
 
 func _physics_process(dt: float) -> void:
