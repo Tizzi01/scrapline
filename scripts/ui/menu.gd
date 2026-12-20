@@ -450,6 +450,7 @@ func _buy() -> void:
 		_toast("NEED %d SCRAP" % Loadout.price(slot))
 		return
 	Loadout.pick(slot)
+	_toast("UNLOCKED!")
 	_show_slot()
 	scrap_lbl.text = "%d SCRAP" % Wallet.balance()
 
