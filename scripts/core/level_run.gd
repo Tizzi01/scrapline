@@ -68,6 +68,10 @@ func _on_kill() -> void:
 		return
 	kills += 1
 	_refresh()
+	if _label != null:
+		_label.modulate = Color(1.0, 0.85, 0.2)
+		var tw := create_tween()
+		tw.tween_property(_label, "modulate", Color(1, 1, 1), 0.3)
 	if kills >= needed and boss == null:
 		_finish()
 
