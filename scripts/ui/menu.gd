@@ -1,6 +1,7 @@
 extends Control
 # the lobby
 
+const Upgrades := preload("res://scripts/core/upgrades.gd")
 const SCENES := {
 	"CHAPTERS": "",
 	"PLAYGROUND": "res://scenes/main4.tscn",
@@ -34,6 +35,8 @@ var _swipe_x := -1.0
 var _dark := StandardMaterial3D.new()
 var katana_btn: Button
 var levels_panel: Control
+var _shop_rows := {}
+var _shop_scrap: Label
 
 
 func _ready() -> void:
@@ -45,7 +48,7 @@ func _ready() -> void:
 	_build_bottom()
 	_build_slot()
 	play_panel = _panel("PlayPanel", "WHERE TO", SCENES.keys(), _go)
-	shop_panel = _panel("ShopPanel", "SHOP", ["NOT HERE YET"], _soon)
+	shop_panel = _shop()
 	chapters_panel = _chapters()
 	resized.connect(_layout)
 	_layout()
@@ -226,6 +229,63 @@ func _go(where: String) -> void:
 func _soon(_what: String) -> void:
 	Sfx.play(self, "tap", 0.0)
 	_toast("NOT YET")
+
+
+func _shop() -> Control:
+	var dim := ColorRect.new()
+	dim.name = "ShopPanel"
+	dim.color = Color(0, 0, 0, 0.74)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	dim.visible = false
+	add_child(dim)
+	var box := VBoxContainer.new()
+	box.name = "Box"
+	box.add_theme_constant_override("separation", 16)
+	box.set_anchors_preset(Control.PRESET_CENTER)
+	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.grow_vertical = Control.GROW_DIRECTION_BOTH
+	dim.add_child(box)
+	var h := _label("Head", "SHOP", 46, UIStyle.INK)
+	h.reparent(box, false)
+	_shop_scrap = _label("ShopScrap", "", 30, UIStyle.accent())
+	_shop_scrap.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_shop_scrap.reparent(box, false)
+	for key in Upgrades.KEYS:
+		var b := _button(box, "Up_" + key, "", 26)
+		b.custom_minimum_size = Vector2(640, 92)
+		b.pressed.connect(_buy_up.bind(key))
+		_shop_rows[key] = b
+	var back := _button(box, "Back", "BACK", 28)
+	back.custom_minimum_size = Vector2(640, 80)
+	back.pressed.connect(_show.bind(""))
+	_refresh_shop()
+	return dim
+
+
+func _refresh_shop() -> void:
+	if _shop_scrap != null:
+		_shop_scrap.text = "%d SCRAP" % Wallet.balance()
+	for key in _shop_rows:
+		var b: Button = _shop_rows[key]
+		var lv: int = Upgrades.level(key)
+		var pr: int = Upgrades.price(key)
+		var nm: String = Upgrades.LABELS[key]
+		if pr < 0:
+			b.text = "%s   LV %d/%d   MAXED" % [nm, lv, Upgrades.MAX_LV]
+			b.disabled = true
+		else:
+			b.text = "%s   LV %d/%d   %d SCRAP" % [nm, lv, Upgrades.MAX_LV, pr]
+
+
+func _buy_up(key: String) -> void:
+	Sfx.play(self, "tap", 0.0)
+	if Upgrades.price(key) < 0:
+		return
+	if not Upgrades.buy(key):
+		_toast("NEED %d SCRAP" % Upgrades.price(key))
+		return
+	Sfx.play(self, "levelup", 0.0)
+	_refresh_shop()
 
 
 func _unhandled_input(e: InputEvent) -> void:

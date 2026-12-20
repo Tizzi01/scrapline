@@ -6,6 +6,7 @@ signal gained(xp: int, at: Vector3)
 signal leveled(level: int)
 
 const SAVE_PATH := "user://progress.cfg"
+const Upgrades := preload("res://scripts/core/upgrades.gd")
 static var save_enabled := true   # tests turn this off
 
 @export var xp_per_kill := 10
@@ -60,7 +61,7 @@ func _on_kill(r: Node3D) -> void:
 	var perfect := brain != null and brain.state in [RobotAttack.State.WINDUP, RobotAttack.State.SWING]
 	kills += 1
 	add_xp(xp_per_kill + (perfect_bonus if perfect else 0), r.global_position)
-	Wallet.add(Wallet.PER_KILL + (Wallet.PERFECT_BONUS if perfect else 0))
+	Wallet.add(int((Wallet.PER_KILL + (Wallet.PERFECT_BONUS if perfect else 0)) * Upgrades.scrap_mult()))
 
 
 func add_xp(amount: int, at := Vector3.ZERO) -> void:

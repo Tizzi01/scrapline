@@ -1,6 +1,8 @@
 class_name HingeHealth
 extends Node
 
+const Upgrades := preload("res://scripts/core/upgrades.gd")
+
 signal changed(hp: int, max_hp: int)
 signal died
 
@@ -16,11 +18,15 @@ var base_scale := Vector3.ONE
 var _die_tween: Tween = null
 
 
+func max_hp() -> int:
+	return int(settings.get("max_hp")) + Upgrades.hp_bonus()
+
+
 func _ready() -> void:
 	player = get_parent() as Player
 	base_scale = player.pivot.scale
-	hp = settings.max_hp
-	changed.emit.call_deferred(hp, settings.max_hp)
+	hp = max_hp()
+	changed.emit.call_deferred(hp, max_hp())
 
 
 func _physics_process(delta: float) -> void:
@@ -38,8 +44,8 @@ func take_hit(dmg: int, dir: Vector3) -> void:
 		return
 
 	hp = maxi(0, hp - dmg)
-	invuln = settings.invuln_time
-	changed.emit(hp, settings.max_hp)
+	invuln = settings.invuln_time * Upgrades.guard_mult()
+	changed.emit(hp, max_hp())
 
 	player.stunned = true
 	knock = dir * settings.knockback / 0.15
@@ -92,13 +98,13 @@ func _respawn_elsewhere() -> void:
 
 
 func _respawn() -> void:
-	hp = settings.max_hp
+	hp = max_hp()
 	alive = true
 	player.stunned = false
 	player.pivot.scale = base_scale
 	player.pivot.visible = true
 	invuln = maxf(invuln, 0.8)   # the flicker is a grace period too
-	changed.emit(hp, settings.max_hp)
+	changed.emit(hp, max_hp())
 	_flicker_in()
 	_erupt(Color(0.55, 0.85, 1.0))
 
