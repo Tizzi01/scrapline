@@ -334,7 +334,7 @@ func _warn(at: Vector3, kind: int) -> void:
 	ring.outer_radius = 0.75
 	var m := StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.albedo_color = Color(1.0, 0.4, 0.25, 0.85)
+	m.albedo_color = Color(1.0, 0.15, 0.12, 0.95)
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	var mi := MeshInstance3D.new()
 	mi.mesh = ring
