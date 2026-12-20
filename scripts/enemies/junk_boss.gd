@@ -3,6 +3,7 @@ extends Node3D
 # junk boss, every limb is a pile of scrap
 
 signal destroyed
+signal enraged
 
 @export var regrow_wait := 6.0
 @export var pull_time := 0.7
@@ -199,6 +200,7 @@ func _snap(n: String, i: int) -> void:
 
 func _enrage() -> void:
 	_rage = 1.6
+	enraged.emit()
 	var j := _juice()
 	if j != null:
 		j.shake(0.8, 0.6)

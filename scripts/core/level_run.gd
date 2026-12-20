@@ -313,6 +313,7 @@ func _spawn_boss() -> void:
 	var p := _open_spot()
 	boss.global_position = Vector3(p.x, 0.0, p.z)
 	boss.destroyed.connect(_on_boss)
+	boss.enraged.connect(_on_enrage)
 
 
 func _on_boss() -> void:
@@ -351,3 +352,7 @@ func _spawn_done(at: Vector3, kind: int, ring: Node3D) -> void:
 		return
 	_intro(kind)
 	_spawner.spawn_walker(at, kind)
+
+
+func _on_enrage() -> void:
+	_banner("JUNK BOSS\nENRAGED", Color(1.0, 0.2, 0.15))
