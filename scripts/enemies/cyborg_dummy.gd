@@ -20,6 +20,7 @@ var head: Node3D
 var goo: GooFx
 var slash: SlashSettings
 var debris_root: Node3D
+var _stun: Node3D
 var _meshes: Array[MeshInstance3D] = []
 var _stumps := {}            # stump cap per part
 var _wobble := Vector2.ZERO
@@ -474,6 +475,12 @@ func _physics_process(delta: float) -> void:
 	_wobble += _wobble_v * delta
 	torso.rotation = Vector3(_wobble.x, 0, _wobble.y)
 	dazed -= delta
+	if dazed > 0.0:
+		if not is_instance_valid(_stun):
+			_stun = _make_stun()
+		_stun.rotation.y += delta * 5.0
+	elif is_instance_valid(_stun):
+		_stun.queue_free()
 
 	if walking and dazed <= 0.0:
 		_walk(delta)
@@ -531,3 +538,10 @@ func pop_in() -> void:
 	var grow := tw.tween_property(model, "scale", Vector3.ONE * settings.size * 1.12, 0.14)
 	grow.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	tw.tween_property(model, "scale", Vector3.ONE * settings.size, 0.1)
+
+
+func _make_stun() -> Node3D:
+	var tm := TorusMesh.new()
+	tm.inner_radius = 0.12
+	tm.outer_radius = 0.2
+	return _glow(self, tm, Transform3D(Basis(Vector3.RIGHT, 0.5), Vector3(0, 1.9 * settings.size, 0)), "Stun")
