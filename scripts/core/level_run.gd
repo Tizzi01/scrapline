@@ -16,6 +16,7 @@ var _player: Node3D
 var _spawner: DummySpawner
 var _label: Label
 var _hp: Label
+var _pause_lbl: Label
 var _t := 0.0
 var _spawn_t := 0.0
 var _seen := {}
@@ -279,6 +280,14 @@ func _corner_buttons() -> void:
 		b.pressed.connect(_corner.bind(b))
 		row.add_child(b)
 	layer.add_child(row)
+	_pause_lbl = Label.new()
+	_pause_lbl.text = "PAUSED"
+	_pause_lbl.set_anchors_preset(Control.PRESET_CENTER)
+	_pause_lbl.position = Vector2(-120, -40)
+	_pause_lbl.add_theme_font_size_override("font_size", 64)
+	_pause_lbl.process_mode = Node.PROCESS_MODE_ALWAYS
+	_pause_lbl.visible = false
+	layer.add_child(_pause_lbl)
 
 
 func _corner(b: Button) -> void:
@@ -293,6 +302,8 @@ func _corner(b: Button) -> void:
 		return
 	get_tree().paused = not get_tree().paused
 	b.text = "GO" if get_tree().paused else "PAUSE"
+	if _pause_lbl != null:
+		_pause_lbl.visible = get_tree().paused
 
 
 func _spawn_boss() -> void:
