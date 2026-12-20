@@ -19,6 +19,9 @@ func _walk(delta: float) -> void:
 		velocity = _aim * settings.walk_speed * 5.0 * slow_k
 		move_and_slide()
 		position.y = 0.0
+		var hh := p.get_node_or_null("HingeHealth") as HingeHealth
+		if hh != null and global_position.distance_to(p.global_position) < 1.3:
+			hh.take_hit(1, _aim)
 		if _rush <= 0.0:
 			dazed = 0.5
 		return
