@@ -15,6 +15,7 @@ var boss: JunkBoss
 var _player: Node3D
 var _spawner: DummySpawner
 var _label: Label
+var _hp: Label
 var _t := 0.0
 var _spawn_t := 0.0
 var _seen := {}
@@ -155,6 +156,19 @@ func _build_hud() -> void:
 	_label.add_theme_constant_override("outline_size", 8)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_label)
+	_hp = Label.new()
+	_hp.name = "HpLine"
+	_hp.position = Vector2(24, 24)
+	_hp.add_theme_font_size_override("font_size", 30)
+	_hp.add_theme_color_override("font_color", Color(1.0, 0.4, 0.35))
+	_hp.add_theme_color_override("font_outline_color", Color(0.1, 0.07, 0.05))
+	_hp.add_theme_constant_override("outline_size", 8)
+	_hp.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	layer.add_child(_hp)
+	var hh := _player.get_node_or_null("HingeHealth") as HingeHealth
+	if hh != null:
+		hh.changed.connect(_on_hp)
+		_on_hp(hh.hp, hh.max_hp())
 
 
 func _refresh() -> void:
@@ -287,3 +301,8 @@ func _spawn_boss() -> void:
 func _on_boss() -> void:
 	boss = null
 	if kills >= needed: _finish()
+
+
+func _on_hp(hp: int, mx: int) -> void:
+	if _hp != null:
+		_hp.text = "HP %d / %d" % [hp, mx]
