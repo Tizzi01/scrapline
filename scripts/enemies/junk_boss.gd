@@ -237,6 +237,7 @@ func _fight(dt: float) -> void:
 		_hit_done = false
 		_cool = 2.5 / _rage
 		Sfx.play_at(self, "swing", global_position + Vector3.UP * 3.0)
+		_tell_swing()
 
 
 func _swinging(dt: float, to: Vector3, dist: float) -> void:
@@ -302,3 +303,12 @@ func _assemble() -> void:
 
 func _juice() -> Juice:
 	return get_tree().current_scene.get_node_or_null("Slash/Juice") as Juice
+
+
+func _tell_swing() -> void:
+	var m = $Body.get("material")
+	if m is StandardMaterial3D:
+		m.emission_enabled = true
+		m.emission = Color(1.0, 0.9, 0.3)
+		var tw := create_tween()
+		tw.tween_property(m, "emission_energy_multiplier", 0.0, 0.4).from(2.5)
