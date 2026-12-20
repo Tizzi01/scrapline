@@ -174,7 +174,7 @@ func _build_hud() -> void:
 
 
 func _refresh() -> void:
-	if _label != null: _label.text = "LEVEL %d   SCRAP %d ROBOTS   %d / %d" % [level, needed, kills, needed] + ("   BOSS" if boss != null else "")
+	if _label != null: _label.text = "LEVEL %d   %d / %d ROBOTS" % [level, kills, needed] + ("   BOSS" if boss != null else "")
 
 
 func _intro(kind: int) -> void:
